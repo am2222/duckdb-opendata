@@ -74,6 +74,11 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--test-bbox", required=True, help="w,s,e,n: where the live tests query")
     add.add_argument("--layers", help="comma-separated layer ids (default: every feature layer)")
     add.add_argument("--out", help="recipe path (default: recipes/<id>.yaml)")
+    add.add_argument("--function", help="the function's name, for a service with one layer (default: <id>_<layer>); "
+                     "it must start with the id")
+    add.add_argument("--volatile", action="store_true",
+                     help="the layers' features come and go (current warnings, active fires): tests check the query "
+                          "runs, not a row count")
     add.add_argument("--tags", help="comma-separated tags; the first is the recipe's category, e.g. environment,wildlife")
     sy = gsub.add_parser("sync", help="re-read the services of generated recipes and rewrite them")
     sy.add_argument("paths", nargs="*", help="recipes to sync (default: every generated recipe)")
@@ -136,7 +141,14 @@ def arcgis_main(args: argparse.Namespace) -> int:
         keep = yaml.safe_load(path.read_text())["metadata"]["opendata"] if path.exists() else {}
         if args.tags:
             keep["tags"] = [t.strip() for t in args.tags.split(",") if t.strip()]
+        if args.volatile:
+            keep["generator"] = {**(keep.get("generator") or {}), "volatile": True}
         recipe = arcgis.build_recipe(service, args.id, _bbox(args.test_bbox), only, keep)
+        if args.function:
+            streams = recipe["metadata"]["opendata"]["streams"]
+            if len(streams) != 1:
+                sys.exit(f"opendata arcgis add: --function names one function, but the service has {len(streams)} layers: pick one with --layers")
+            next(iter(streams.values()))["function"] = args.function
         print(f"{path}: {arcgis.write(path, recipe)}")
         return 0
 

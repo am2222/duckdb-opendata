@@ -10,6 +10,7 @@ import yaml
 
 from opendata.compiler import (
     CompileError,
+    build_bundle,
     compile_recipe,
     load_recipe,
     runtime_sql,
@@ -304,3 +305,45 @@ def test_a_secret_header_is_sent_once(con, tmp_path, fake_api, request):
     con.execute("FROM fake_items('x', page_size := 100)").fetchall()
     sent = [v for k, v in FakeAPI.header_lines[0] if k.lower() == "x-api-key"]
     assert sent == ["k"], sent
+
+
+# ---------------------------------------------------------------- function names
+
+
+def test_a_stream_can_name_its_function(tmp_path):
+    m = yaml.safe_load(MANIFEST.format(base="http://x", path="/items"))
+    m["metadata"]["opendata"]["streams"] = {"items": {"function": "fake_things"}}
+    f = tmp_path / "r.yaml"
+    f.write_text(yaml.safe_dump(m))
+    [c] = compile_recipe(load_recipe(f))
+    assert c.macro == "fake_things"
+    assert "MACRO fake_things(" in c.sql
+
+
+@pytest.mark.parametrize("name", ["Things", "1things", "read_parquet", "opendata_catalog"])
+def test_a_bad_function_name_is_refused(tmp_path, name):
+    m = yaml.safe_load(MANIFEST.format(base="http://x", path="/items"))
+    m["metadata"]["opendata"]["streams"] = {"items": {"function": name}}
+    f = tmp_path / "r.yaml"
+    f.write_text(yaml.safe_dump(m))
+    with pytest.raises(CompileError, match="function"):
+        compile_recipe(load_recipe(f))
+
+
+def test_two_recipes_defining_one_function_are_refused(tmp_path):
+    for rid, streams in (("fake", {"items": {"function": "fake_x_items"}}), ("fake_x", {})):
+        m = yaml.safe_load(MANIFEST.format(base="http://x", path="/items"))
+        m["metadata"]["opendata"] = {"id": rid, "streams": streams}  # fake_x_items is fake_x's own name too
+        (tmp_path / f"{rid}.yaml").write_text(yaml.safe_dump(m))
+    with pytest.raises(CompileError, match="fake_x_items"):
+        build_bundle(sorted(tmp_path.glob("*.yaml")))
+
+
+def test_a_null_geometry_is_null(con, tmp_path, fake_api):
+    """GeoJSON features may have no geometry (a zone-based alert): that row's geometry is NULL, not an error."""
+    con.execute("INSTALL spatial; LOAD spatial")
+    m = yaml.safe_load(MANIFEST.format(base=fake_api, path="/items"))
+    m["streams"][0]["schema_loader"]["schema"]["properties"]["shape"] = {"type": "object", "format": "geojson"}
+    _load_manifest(con, tmp_path, m)
+    rows = con.execute("SELECT id, ST_AsText(shape) FROM fake_items('x') ORDER BY id LIMIT 3").fetchall()
+    assert rows == [(0, None), (1, "POINT (1 0)"), (2, "POINT (2 0)")]

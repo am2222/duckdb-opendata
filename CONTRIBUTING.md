@@ -6,13 +6,14 @@ There are three ways in. Pick the first that fits.
 
 ```sh
 uv run opendata arcgis add https://<host>/arcgis/rest/services/<name>/MapServer \
-    --id <agency_name> --test-bbox=<w,s,e,n> --tags <category,tag,...> [--layers 0,3,7]
+    --id <agency_name> --test-bbox=<w,s,e,n> --tags <category,tag,...> [--layers 0,3,7] [--function <name>] [--volatile]
 ```
 
 This writes `recipes/<id>.yaml` with one function per feature layer, field types from the service,
 paging limits from its `maxRecordCount`, and a live test per layer sized from today's counts in the test
 box. Move it under `recipes/<agency>/` if you like, then fill in `homepage`, `license`, `attribution` and
-`maintainers` in `metadata.opendata`: those are yours, and `opendata arcgis sync` (run weekly by CI,
+`maintainers` in `metadata.opendata`: those are yours (see [ArcGIS Services](docs/guide/arcgis.md) for
+`--function` and `--volatile`), and `opendata arcgis sync` (run weekly by CI,
 which opens a PR) keeps them while it rewrites the rest from the service.
 
 ## Files (Parquet, CSV) at https URLs: a Data Package

@@ -234,7 +234,9 @@ def _columns(stream: dict[str, Any], flatten: list[list[str]]) -> list[Column]:
         vals = [f"(_r->{p})" for p in paths]
         expr = vals[0] if len(vals) == 1 else f"COALESCE({', '.join(vals)})"
         if spec.get("format") == "geojson":  # a GeoJSON geometry object -> GEOMETRY (needs spatial)
-            out.append(Column(name, f"ST_GeomFromGeoJSON({expr})", "GEOMETRY", desc))
+            # a feature without a geometry has "geometry": null, which ST_GeomFromGeoJSON rejects
+            geom = f"CASE WHEN json_type({expr}) = 'OBJECT' THEN ST_GeomFromGeoJSON({expr}) END"
+            out.append(Column(name, geom, "GEOMETRY", desc))
         else:  # other objects / arrays stay JSON
             out.append(Column(name, expr, "JSON", desc))
     return out
@@ -429,7 +431,7 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
                                + (", and airbyte_secret: true" if must_be_secret else "")
                                + " (a DuckDB secret can provide it instead)")
 
-    macro = f"{recipe.id}_{name}"
+    macro = function_name(recipe, name, where)
     title = stream.get("title") or (recipe.meta.get("streams") or {}).get(name, {}).get("title") or name
     columns = _columns(stream, flatten)
     sql = _render_macro(
@@ -605,6 +607,19 @@ def runtime_sql(backend: str = "http_client") -> str:
     return "\n".join(out) + "\n"
 
 
+def function_name(recipe: Recipe, stream: str, where: str = "") -> str:
+    """`<id>_<stream>`, or the stream's own `function` in metadata.opendata.streams: the recipe's id, or a name
+    that starts with it, so a recipe can't take a name another recipe or DuckDB owns."""
+    name = ((recipe.meta.get("streams") or {}).get(stream) or {}).get("function")
+    if name is None:
+        return f"{recipe.id}_{stream}"
+    if not (isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]*", name)
+            and (name == recipe.id or name.startswith(recipe.id + "_"))):
+        raise CompileError(f"{where or recipe.path}: function {name!r} must be lower_snake_case and start with the "
+                           f"recipe id {recipe.id!r}")
+    return name
+
+
 def compile_recipe(recipe: Recipe) -> list[CompiledStream]:
     if recipe.kind == "datapackage":
         from opendata import files
@@ -706,6 +721,10 @@ def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime
     compiled: list[CompiledStream] = []
     for r in recipes:
         compiled += compile_recipe(r)
+    names = [c.macro for c in compiled]
+    clashes = {n for n in names if names.count(n) > 1}
+    if clashes:
+        raise CompileError(f"functions defined twice: {sorted(clashes)}")
     if runtime is not None:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)

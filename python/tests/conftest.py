@@ -56,7 +56,8 @@ class FakeAPI(BaseHTTPRequestHandler):
             if k not in (self.headers.get("X-API-Key"), q.get("key")) and self.headers.get("Authorization") not in accepted:
                 return self._send(401, {"message": "missing or wrong API key"})
         if url.path in ("/items", "/private"):
-            items = [{"id": i, "name": f"item {i}", "props": {"colour": "red" if i % 2 else "blue"}} for i in range(25)]
+            items = [{"id": i, "name": f"item {i}", "props": {"colour": "red" if i % 2 else "blue"},
+                      "shape": {"type": "Point", "coordinates": [i, 0]} if i % 3 else None} for i in range(25)]
             if q.get("colour"):
                 items = [i for i in items if i["props"]["colour"] == q["colour"]]
             off, lim = int(q.get("offset", 0)), int(q.get("limit", 1000))

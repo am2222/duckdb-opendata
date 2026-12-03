@@ -106,6 +106,11 @@ From Python it is the same SQL: `con.execute(open("dist/opendata.sql").read())`,
 | `usfws_wetlands(bbox, ...)` | USFWS National Wetlands Inventory |
 | `usfws_critical_habitat_final_critical_habitat_features(bbox, ...)`, `..._proposed_...` | USFWS Critical Habitat (generated) |
 | `road511_events(...)`, `road511_features(feature_type, ...)` | Road511 traffic events and road features (needs an API key) |
+| `bts_bridges`, `bts_tunnels`, `bts_rail_lines`, `bts_grade_crossings`, `bts_amtrak_stations`, `bts_transit_stops`, `bts_airports`, `bts_truck_parking`, `bts_alt_fuel_corridors`, `bts_fatal_crashes` (all `bbox, ...`) | U.S. DOT National Transportation Atlas Database (generated) |
+| `nws_warnings(bbox, ...)` | NWS current watches, warnings and advisories (generated) |
+| `nifc_fire_perimeters(bbox, ...)`, `nifc_fire_incidents(bbox, ...)` | Current wildfires, NIFC (generated) |
+| `usace_dams(bbox, ...)`, `usace_levees_*(bbox, ...)` (18 layers), `usace_locks(bbox, ...)`, `usace_ports(bbox, ...)` | USACE National Inventory of Dams, National Levee Database, locks and principal ports (generated) |
+| `hud_public_housing(bbox, ...)`, `hud_lihtc(bbox, ...)` | HUD public housing buildings and tax-credit properties (generated) |
 | `hifld_hospitals`, `hifld_ems_stations`, `hifld_transmission_lines`, `hifld_electric_retail_territories`, `hifld_cellular_towers`, `hifld_antenna_structures` (all `bbox := NULL`) | HIFLD Open archive on Source Cooperative (GeoParquet) |
 
 ## Add a source

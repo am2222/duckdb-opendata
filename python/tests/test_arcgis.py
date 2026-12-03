@@ -39,10 +39,16 @@ def fake_service(layers):
         if url.endswith("/query") and params and params.get("returnCountOnly"):
             w, s, e, n = map(float, params["geometry"].split(","))
             return {"count": int((e - w) * (n - s) * 10_000)}  # density: features per square degree
+        if url.endswith("/query") and params and params.get("resultRecordCount") == "1":  # the simplify probe
+            layer = int(url.split("/")[-2])
+            broken = "maxAllowableOffset" in params and layer in BREAKS_ON_SIMPLIFY
+            return {"features": [{"geometry": None if broken else {"type": "Point", "coordinates": [0, 0]}}]}
         raise AssertionError(f"unexpected request {url} {params}")
 
     return get_json
 
+
+BREAKS_ON_SIMPLIFY: set[int] = set()  # layers whose geometry comes back null with maxAllowableOffset
 
 LAYERS = [
     {"id": 0, "name": "Parcels", "type": "Feature Layer", "geometryType": "esriGeometryPolygon", "fields": fields()},
@@ -144,3 +150,63 @@ def test_service_without_feature_layers(monkeypatch):
     monkeypatch.setattr(arcgis, "_get_json", fake_service([LAYERS[4], LAYERS[5]]))
     with pytest.raises(arcgis.ArcGISError, match="no feature layers"):
         arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None)
+
+
+def test_volatile_layers_are_tested_without_a_row_floor(monkeypatch):
+    """Current warnings or active fires come and go: the test proves the query runs, and sync keeps the setting."""
+    monkeypatch.setattr(arcgis, "_get_json", fake_service(LAYERS))
+    keep = {"generator": {"volatile": True}}
+    meta = arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None, keep)["metadata"]["opendata"]
+    assert meta["generator"]["volatile"] is True
+    assert {t["min_rows"] for t in meta["tests"]} == {0}
+    again = arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None, meta)["metadata"]["opendata"]
+    assert again["generator"]["volatile"] is True
+
+
+def test_a_layer_keeps_its_function_name_across_syncs(monkeypatch, tmp_path, recipe):
+    recipe["metadata"]["opendata"]["streams"]["parcels"]["function"] = "demo_lots"
+    path = tmp_path / "demo.yaml"
+    arcgis.write(path, recipe)
+    keep = yaml.safe_load(path.read_text())["metadata"]["opendata"]
+    new = arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None, keep)
+    arcgis.write(path, new)
+    assert "demo_lots" in [c.macro for c in compile_recipe(load_recipe(path))]
+
+
+def test_add_names_a_single_layer_function(monkeypatch, tmp_path):
+    from opendata import cli
+
+    monkeypatch.setattr(arcgis, "_get_json", fake_service(LAYERS))
+    out = tmp_path / "lots.yaml"
+    cli.main(["arcgis", "add", SERVICE, "--id", "demo", "--layers", "0", "--test-bbox=-1,-1,1,1",
+              "--function", "demo", "--volatile", "--out", str(out)])
+    meta = yaml.safe_load(out.read_text())["metadata"]["opendata"]
+    assert meta["streams"]["parcels"]["function"] == "demo"
+    assert meta["generator"]["volatile"] is True
+    with pytest.raises(SystemExit):  # one name can't go to several layers
+        cli.main(["arcgis", "add", SERVICE, "--id", "demo", "--test-bbox=-1,-1,1,1", "--function", "demo",
+                  "--out", str(tmp_path / "all.yaml")])
+
+
+def test_long_field_lists_ask_for_every_field(monkeypatch):
+    """ArcGIS Online answers 404 to a GET URL of about 2 KB: a layer with many fields asks for outFields=*."""
+    many = fields(*({"name": f"FIELD_NUMBER_{i:03}_WITH_A_LONG_NAME", "type": "esriFieldTypeString"} for i in range(80)))
+    layers = [{**LAYERS[0], "fields": many}, LAYERS[3]]
+    monkeypatch.setattr(arcgis, "_get_json", fake_service(layers))
+    recipe = arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None)
+    out = {s["name"]: s["$parameters"]["out_fields"] for s in recipe["streams"]}
+    assert out["parcels"] == "*"
+    assert out["points_2020"] == "OBJECTID,NAME,AREA"
+
+
+def test_a_layer_that_loses_its_geometry_when_simplified_is_not_simplified(monkeypatch):
+    monkeypatch.setattr(arcgis, "_get_json", fake_service(LAYERS))
+    props = lambda r: r["spec"]["connection_specification"]["properties"]["max_allowable_offset"]
+    assert props(arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None))["default"] == 0.0001
+    BREAKS_ON_SIMPLIFY.add(2)
+    try:
+        recipe = arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None)
+    finally:
+        BREAKS_ON_SIMPLIFY.clear()
+    assert "default" not in props(recipe)
+    assert recipe["metadata"]["opendata"]["generator"]["simplify"] is False

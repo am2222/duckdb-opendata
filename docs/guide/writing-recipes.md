@@ -63,6 +63,23 @@ streams:
 The supported Airbyte components (paging by offset or page, record selection, error filters, …) are
 listed in [spec/SUBSET.md](https://github.com/am2222/duckdb-opendata/blob/main/spec/SUBSET.md).
 
+## Function names
+
+A stream's function is `<recipe id>_<stream name>`. To name it yourself, set `function` under
+`metadata.opendata.streams.<stream>`:
+
+```yaml
+metadata:
+  opendata:
+    id: bts_bridges
+    streams:
+      national_bridge_inventory:
+        function: bts_bridges     # instead of bts_bridges_national_bridge_inventory
+```
+
+The name must be lower_snake_case and be the recipe id or start with it followed by `_`, so a recipe can't take
+a name that belongs to another recipe or to DuckDB. `opendata build` fails when two streams name the same function.
+
 ## Tags
 
 Every recipe has tags: `metadata.opendata.tags` in an API recipe, `keywords` in a Data Package. They are

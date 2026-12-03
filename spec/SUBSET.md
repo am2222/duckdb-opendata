@@ -50,8 +50,11 @@ metadata:
 ```
 
 A recipe written by `opendata arcgis add` also has `metadata.opendata.generator` (`type: arcgis`, the
-service `url`, `layers`, `test_bbox` and a `snapshot` of layer ids). `opendata arcgis sync` rewrites
-everything except the human-owned keys of `metadata.opendata`.
+service `url`, `layers`, `test_bbox`, `volatile` when the features come and go, and a `snapshot` of layer
+ids). `opendata arcgis sync` rewrites everything except the human-owned keys of `metadata.opendata`.
+
+Any API recipe may name a stream's function with `metadata.opendata.streams.<stream>.function`: the recipe id,
+or a name that starts with `<id>_`. Without it the function is `<id>_<stream>`.
 
 # File recipes: Frictionless Data Package
 
