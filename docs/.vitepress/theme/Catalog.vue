@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The catalog of every function, from catalog.json (written by `opendata build`).
+// The catalog of every function, from catalog.json (written by `opendata docs`).
 import { computed, ref } from 'vue'
 import { withBase } from 'vitepress'
 import rows from '../catalog.json'

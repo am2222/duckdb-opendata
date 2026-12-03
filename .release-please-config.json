@@ -3,11 +3,15 @@
   "release-type": "simple",
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
+  "initial-version": "0.1.0",
   "packages": {
     ".": {
       "extra-files": [
         "CMakeLists.txt",
-        { "type": "generic", "path": "description.yml" }
+        {
+          "type": "generic",
+          "path": "description.yml"
+        }
       ]
     }
   }

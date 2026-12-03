@@ -13,6 +13,7 @@ jobs:
       - run: uv sync
       - run: uv run opendata validate
       - run: uv run opendata build --check   # dist/opendata.sql and the extension's header are current
+      - run: uv run opendata docs            # the docs site's pages generate (the docs workflow publishes them)
       - run: uv run pytest
 
   live:

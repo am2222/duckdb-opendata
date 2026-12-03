@@ -6,7 +6,7 @@ recipes/*.yaml, recipes/*/datapackage.yaml
    ▼
 opendata build ──► dist/opendata.sql                  SQL macros; requests via http_client
                ──► src/include/opendata_macros.hpp    the same macros, embedded in the extension
-               ──► docs/sources/*.md                  these reference pages
+opendata docs  ──► docs/sources/*.md                  these reference pages (the docs workflow runs it)
 ```
 
 ## API recipes
