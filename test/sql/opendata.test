@@ -1,0 +1,61 @@
+# name: test/sql/opendata.test
+# description: the opendata extension registers its HTTP function and the recipe macros (no network)
+# group: [sql]
+
+statement error
+SELECT opendata_http_get('http://localhost/');
+----
+<REGEX>:Catalog Error:.*opendata_http_get does not exist.*
+
+require json
+
+require opendata
+
+query T
+SELECT typeof(opendata_http_get(NULL));
+----
+STRUCT(status INTEGER, reason VARCHAR, body VARCHAR)
+
+query I
+SELECT opendata_http_get(NULL) IS NULL;
+----
+true
+
+# every recipe stream is a table macro, listed in the catalog
+query I
+SELECT count(*) > 0 FROM opendata_catalog() WHERE macro = recipe || '_' || stream;
+----
+true
+
+query I
+SELECT count(*) FROM opendata_catalog() c LEFT JOIN duckdb_functions() f ON f.function_name = c.macro
+WHERE f.function_name IS NULL;
+----
+0
+
+query T
+SELECT usage FROM opendata_catalog() WHERE macro = 'usgs_earthquakes';
+----
+usgs_earthquakes(starttime, endtime := NULL, minmagnitude := NULL, maxmagnitude := NULL, minlatitude := NULL, maxlatitude := NULL, minlongitude := NULL, maxlongitude := NULL, limit := 20000)
+
+query I
+SELECT count(*) > 0 FROM opendata_describe('usfws_wetlands') WHERE name = 'geometry';
+----
+true
+
+# arguments are checked before any request is made
+statement error
+SELECT * FROM usfws_wetlands('-90.19,32.29,-90.18,32.30', page_size := 600);
+----
+<REGEX>:.*page_size must be <= 500.*
+
+statement error
+SELECT * FROM usfws_wetlands('-90.19,32.29,-90.18,32.30', page_size := 0);
+----
+<REGEX>:.*page_size must be >= 1.*
+
+# a required argument is required
+statement error
+SELECT * FROM usgs_earthquakes();
+----
+<REGEX>:Binder Error:.*

@@ -1,0 +1,90 @@
+# USGS earthquake catalog (FDSN event web service). No pagination: one request, capped by `limit`.
+version: 7.49.0
+type: DeclarativeSource
+description: Earthquakes from the USGS ComCat catalog via the FDSN event web service.
+
+metadata:
+  opendata:
+    id: usgs
+    homepage: https://earthquake.usgs.gov/fdsnws/event/1/
+    license: Public Domain (U.S. Government work)
+    attribution: U.S. Geological Survey Earthquake Hazards Program
+    maintainers: [majid]
+    streams:
+      earthquakes: { title: USGS earthquake catalog }
+    tests:
+      - stream: earthquakes
+        config: { starttime: "2024-01-01", endtime: "2024-01-08", minmagnitude: 5 }
+        min_rows: 5
+        columns: { id: VARCHAR, mag: DOUBLE, place: VARCHAR, time: BIGINT, geometry: GEOMETRY }
+        expect_sql: "SELECT bool_and(mag >= 5) FROM result"
+      - stream: earthquakes
+        config: { starttime: "2024-01-01", endtime: "2024-01-02", limit: 3 }
+        expect_sql: "SELECT count(*) = 3 FROM result"
+
+spec:
+  type: Spec
+  documentation_url: https://earthquake.usgs.gov/fdsnws/event/1/
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [starttime]
+    properties:
+      starttime: { type: string, format: date, description: "ISO date or time, e.g. 2024-01-01" }
+      endtime: { type: string, description: defaults to now }
+      minmagnitude: { type: number }
+      maxmagnitude: { type: number }
+      minlatitude: { type: number }
+      maxlatitude: { type: number }
+      minlongitude: { type: number }
+      maxlongitude: { type: number }
+      limit: { type: integer, default: 20000, description: "max events (the service caps at 20000)" }
+
+check:
+  type: CheckStream
+  stream_names: [earthquakes]
+
+streams:
+  - type: DeclarativeStream
+    name: earthquakes
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://earthquake.usgs.gov/fdsnws/event/1
+        path: /query
+        http_method: GET
+        request_parameters:
+          format: geojson
+          orderby: time
+          starttime: "{{ config['starttime'] }}"
+          endtime: "{{ config['endtime'] }}"
+          minmagnitude: "{{ config['minmagnitude'] }}"
+          maxmagnitude: "{{ config['maxmagnitude'] }}"
+          minlatitude: "{{ config['minlatitude'] }}"
+          maxlatitude: "{{ config['maxlatitude'] }}"
+          minlongitude: "{{ config['minlongitude'] }}"
+          maxlongitude: "{{ config['maxlongitude'] }}"
+          limit: "{{ config['limit'] }}"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [features] }
+    transformations:
+      - type: DpathFlattenFields
+        field_path: [properties]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: string }
+          mag: { type: [number, "null"] }
+          magType: { type: [string, "null"] }
+          place: { type: [string, "null"] }
+          time: { type: integer, description: "origin time, ms since epoch (use epoch_ms(time))" }
+          updated: { type: integer }
+          tsunami: { type: integer }
+          sig: { type: integer, description: significance 0-1000 }
+          url: { type: string }
+          geometry: { type: object, format: geojson, description: "epicentre point, EPSG:4326 (z = depth in km)" }

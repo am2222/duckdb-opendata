@@ -1,0 +1,117 @@
+# FEMA National Flood Hazard Layer, as an Airbyte declarative manifest.
+# Runs unchanged in Airbyte; `opendata build` compiles it to the DuckDB macro fema_flood_zones(bbox, ...).
+version: 7.49.0
+type: DeclarativeSource
+description: FEMA National Flood Hazard Layer (NFHL) flood hazard zones, ArcGIS MapServer layer 28.
+
+metadata:
+  opendata:
+    id: fema
+    homepage: https://www.fema.gov/flood-maps/national-flood-hazard-layer
+    license: Public Domain (U.S. Government work)
+    attribution: FEMA National Flood Hazard Layer
+    maintainers: [majid]
+    streams:
+      flood_zones: { title: FEMA flood hazard zones (NFHL) }
+    tests:
+      # Downtown Jackson, MS: 51 polygons on 2026-12-03. page_size 20 forces 3 pages
+      - stream: flood_zones
+        config: { bbox: "-90.20,32.29,-90.17,32.31", page_size: 20 }
+        min_rows: 40
+        columns: { FLD_ZONE: VARCHAR, SFHA_TF: VARCHAR, STATIC_BFE: DOUBLE, geometry: GEOMETRY }
+      - stream: flood_zones
+        config: { bbox: "-90.20,32.29,-90.17,32.31", where: "SFHA_TF = 'T'" }
+        min_rows: 1
+        expect_sql: "SELECT bool_and(SFHA_TF = 'T') FROM result"
+      - stream: flood_zones
+        config: { bbox: "-90.20,32.29,-90.17,32.31", where: "NOT A COLUMN = 1" }
+        expect_error: "API error"
+
+spec:
+  type: Spec
+  documentation_url: https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [bbox]
+    properties:
+      bbox:
+        type: string
+        description: "west,south,east,north in EPSG:4326, e.g. -90.35,32.20,-90.05,32.45"
+      where:  # no default: a query without `where` returns everything in the bbox. Never default to 1=1:
+        # some agency firewalls read `where=1=1` as SQL injection (USGS blocked it from an older HTTP client)
+        type: string
+        description: "ArcGIS WHERE clause. Use A = 'x' OR A = 'y', never IN (...): FEMA's firewall resets IN lists"
+        examples:
+          - "SFHA_TF = 'T'"
+          - "FLD_ZONE = 'A' OR FLD_ZONE = 'AE'"
+      page_size:
+        type: integer
+        default: 1000
+        description: features per request; must not exceed the layer's maxRecordCount
+
+check:
+  type: CheckStream
+  stream_names: [flood_zones]
+
+definitions:
+  arcgis_query:
+    type: HttpRequester
+    url_base: https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer
+    path: "/{{ parameters.layer }}/query"
+    http_method: GET
+    request_parameters:
+      f: geojson
+      outSR: "4326"
+      inSR: "4326"
+      outFields: "*"
+      orderByFields: OBJECTID
+      geometryType: esriGeometryEnvelope
+      spatialRel: esriSpatialRelIntersects
+      geometry: "{{ config['bbox'] }}"
+      where: "{{ config['where'] }}"
+    error_handler:
+      type: DefaultErrorHandler
+      max_retries: 5
+      response_filters:
+        # ArcGIS answers HTTP 200 with {"error": {...}} for a bad query
+        - type: HttpResponseFilter
+          action: FAIL
+          predicate: "{{ 'error' in response }}"
+          error_message: API error
+  arcgis_paginator:
+    type: DefaultPaginator
+    pagination_strategy:
+      type: OffsetIncrement
+      page_size: "{{ config['page_size'] }}"
+    page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: resultRecordCount }
+    page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: resultOffset }
+
+streams:
+  - type: DeclarativeStream
+    name: flood_zones
+    primary_key: [OBJECTID]
+    $parameters:
+      layer: "28"
+    retriever:
+      type: SimpleRetriever
+      requester: { $ref: "#/definitions/arcgis_query" }
+      paginator: { $ref: "#/definitions/arcgis_paginator" }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [features] }
+    transformations:
+      - type: DpathFlattenFields
+        field_path: [properties]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          OBJECTID: { type: integer }
+          FLD_ZONE: { type: [string, "null"], description: "flood zone (A, AE, AO, VE, X, ...)" }
+          ZONE_SUBTY: { type: [string, "null"], description: zone subtype }
+          SFHA_TF: { type: [string, "null"], description: "T inside the Special Flood Hazard Area (100-year floodplain)" }
+          STATIC_BFE: { type: [number, "null"], description: "base flood elevation, -9999 when not set" }
+          DFIRM_ID: { type: [string, "null"], description: flood map (FIRM) id }
+          geometry: { type: object, format: geojson, description: "polygon, EPSG:4326" }

@@ -1,0 +1,61 @@
+# ArcGIS Services
+
+Most public GIS data in the US is served by ArcGIS MapServers and FeatureServers. Their recipes are
+generated, not written.
+
+## Add a service
+
+```sh
+uv run opendata arcgis add \
+  https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer \
+  --id usfws_critical_habitat --test-bbox=-84.5,30.0,-83.5,31.0
+```
+```
+recipes/usfws_critical_habitat.yaml: +final_critical_habitat_features, +proposed_critical_habitat_features
+```
+
+The generator reads the service's layer list and writes one recipe with one function per feature layer:
+
+- **Names** come from the layer names, prefixed by their group layers, so three layers called
+  "Census Tracts" become `census_tracts`, `acs_2025_census_tracts` and `census_2020_census_tracts`.
+  Tables, group layers and raster layers are skipped. `--layers 0,3,7` keeps only those layers.
+- **Columns** come from the layer's fields: integers, doubles, strings and dates (epoch milliseconds),
+  plus `geometry` as `GEOMETRY`.
+- **Arguments** are `bbox` (required), `where` (an ArcGIS WHERE clause, sent to the server),
+  `page_size` (at most the service's `maxRecordCount`) and `max_allowable_offset`: geometry is
+  simplified by 0.0001° (about 10 m) unless you pass `NULL`. Simplifying cut one Critical Habitat
+  query from 27 s to 5 s.
+- **Paging** is stable: pages are ordered by each layer's own object-id field.
+- **Tests**, one per layer, are sized from today's feature count in the test box, which is shrunk
+  until it holds at most 2,000 features. `min_rows` is half of today's count.
+
+Then fill in `homepage`, `license`, `attribution` and `maintainers` under `metadata.opendata`.
+
+## Keep it current
+
+```sh
+uv run opendata arcgis sync
+```
+```
+recipes/usfws/critical_habitat.yaml: +roads, -points_2020, ~parcels (fields)
+```
+
+`sync` re-reads the service of every generated recipe and rewrites it: `+` a new layer, `-` a removed
+one, `~` a layer whose fields changed. It keeps what people own in `metadata.opendata` (homepage,
+license, attribution, maintainers, and any key you add) and rewrites the rest. A service that is down
+fails only its own recipe.
+
+A [scheduled workflow](https://github.com/am2222/duckdb-opendata/blob/main/.github/workflows/arcgis-sync.yml)
+runs `sync` every Monday, live-tests the recipes that changed and opens a pull request. A removed layer
+removes a function: check that before merging.
+
+## Things ArcGIS servers do
+
+- **HTTP 200 with an error.** A bad `where` answers `200 {"error": {"code": 400, ...}}`. Recipes turn
+  it into an error.
+- **Quotas.** ArcGIS Online allows 60 large-geometry requests a minute, then answers
+  `200 {"error": {"code": 429}}`. The extension retries that like an HTTP 429; the SQL bundle fails.
+- **`where=1=1`.** Some agency firewalls read it as SQL injection. Generated recipes never send a
+  `where` you did not pass.
+- **Truncated pages.** A request for more than `maxRecordCount` features is cut short. `page_size`
+  is capped at `maxRecordCount`, checked before the first request.

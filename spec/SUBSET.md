@@ -1,0 +1,75 @@
+# Supported Airbyte components
+
+Recipes are Airbyte declarative manifests, validated against
+`airbyte_declarative_component_schema.yaml` (vendored from airbyte-cdk 7.49.0, MIT licence).
+The compiler supports the components below and **refuses** anything else with an error.
+
+| Component | Supported | Notes |
+|---|---|---|
+| `DeclarativeSource` | `streams`, `definitions`, `spec`, `check`, `metadata`, `description` | `$ref: "#/definitions/..."` resolved, sibling keys override |
+| `DeclarativeStream` | `name`, `primary_key`, `retriever`, `schema_loader`, `transformations`, `$parameters` | name must be lower_snake_case |
+| `SimpleRetriever` | `requester`, `paginator`, `record_selector` | no `partition_router` yet |
+| `HttpRequester` | `url_base` + `path`, or `url`; `http_method: GET`; `request_parameters`; `error_handler` | no `authenticator` / headers / bodies yet |
+| `DefaultPaginator` | `OffsetIncrement`, `PageIncrement` with `page_size`; `RequestOption` into `request_parameter` | stops at the first page shorter than `page_size` (Airbyte's rule) |
+| `RecordSelector` + `DpathExtractor` | `field_path` of plain keys | no wildcards, no `record_filter` |
+| `DpathFlattenFields` | `field_path` | lifts e.g. GeoJSON `properties` to columns |
+| `InlineSchemaLoader` | `properties` → columns | string→VARCHAR, integer→BIGINT, number→DOUBLE, boolean→BOOLEAN, object/array→JSON; `{type: object, format: geojson}`→GEOMETRY |
+| `DefaultErrorHandler` | `HttpResponseFilter` with `action: FAIL` and `predicate: "{{ 'key' in response }}"` | retries are DuckDB's (`http_retries`, back-off, 429/503 honoured); `max_retries` is kept for Airbyte and ignored here |
+
+Interpolation: only `{{ config['x'] }}` / `{{ config.x }}` (each becomes a macro parameter declared in
+`spec.connection_specification`) and `{{ parameters.x }}` (`$parameters`, resolved at build time).
+
+## opendata metadata
+
+Airbyte's `metadata` object takes any keys; ours live under `metadata.opendata`:
+
+```yaml
+metadata:
+  opendata:
+    id: fema                     # macro prefix: fema_<stream>
+    homepage: https://...
+    license: Public Domain (U.S. Government work)
+    attribution: FEMA National Flood Hazard Layer
+    maintainers: [github-handle]
+    streams:
+      flood_zones: { title: FEMA flood hazard zones (NFHL) }
+    tests:                       # run live by `pytest -m live`; every stream needs one
+      - stream: flood_zones
+        config: { bbox: "-90.20,32.29,-90.17,32.31", page_size: 20 }
+        min_rows: 40             # a floor: 0 rows means the service changed, not "no data"
+        columns: { FLD_ZONE: VARCHAR, geometry: GEOMETRY }   # type, and not always NULL
+        expect_sql: "SELECT bool_and(SFHA_TF = 'T') FROM result"   # proves a filter narrows
+        # or: expect_error: "API error"
+```
+
+A recipe written by `opendata arcgis add` also has `metadata.opendata.generator` (`type: arcgis`, the
+service `url`, `layers`, `test_bbox` and a `snapshot` of layer ids). `opendata arcgis sync` rewrites
+everything except the human-owned keys of `metadata.opendata`.
+
+# File recipes: Frictionless Data Package
+
+A `datapackage.yaml` (validated against `frictionless_datapackage_v2.json`, from datapackage.org)
+whose resources DuckDB reads in place. Each resource becomes `<name>_<resource>(bbox := NULL)`.
+
+| Data Package field | Used as |
+|---|---|
+| `name` | recipe id (macro prefix) |
+| `homepage`, `licenses[].title`, `sources[].title` | catalog homepage, license, attribution |
+| resource `name`, `title`, `description` | stream name and title |
+| resource `path` | an http(s) URL or a list of them (no `s3://`: the spec allows URLs and relative paths only) |
+| resource `format` | `parquet` (`read_parquet`) or `csv` (`read_csv`) |
+| `schema.fields[]` `name`, `type`, `description` | output columns, cast with `TRY_CAST`: string, integer, number, boolean, date, datetime, time, year, object/array (JSON), geojson (GEOMETRY) |
+| `missingValues` (field or schema) | values that become NULL, e.g. `["-999"]` |
+
+Ours, under `opendata:` keys (the spec allows extra properties):
+
+```yaml
+opendata:                       # on the package
+  maintainers: [github-handle]
+  tests: [{ stream: hospitals, config: { bbox: "-90.4,32.2,-90.0,32.5" }, min_rows: 8, columns: { geometry: GEOMETRY } }]
+resources:
+  - name: hospitals
+    opendata:
+      bbox_column: bbox         # GeoParquet bbox covering column: the bbox argument filters on it and Parquet
+                                # skips row groups outside it. Without it, bbox uses ST_Intersects on the geometry.
+```
