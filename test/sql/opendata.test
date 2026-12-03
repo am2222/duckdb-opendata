@@ -21,6 +21,12 @@ SELECT opendata_http_get(NULL) IS NULL;
 ----
 true
 
+# the headers overload: a NULL URL is still no request
+query I
+SELECT opendata_http_get(NULL, MAP {'X-API-Key': 'k'}) IS NULL;
+----
+true
+
 # every recipe stream is a table macro, listed in the catalog
 query I
 SELECT count(*) > 0 FROM opendata_catalog() WHERE macro = recipe || '_' || stream;
@@ -59,3 +65,38 @@ statement error
 SELECT * FROM usgs_earthquakes();
 ----
 <REGEX>:Binder Error:.*
+
+# a source that needs a credential says how it is sent, and the secret that sends it
+query III
+SELECT auth, auth_scope, auth_secret FROM opendata_catalog() WHERE macro = 'road511_events';
+----
+header X-API-Key	https://api.road511.com/	CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {'X-API-Key': 'your-key'}, SCOPE 'https://api.road511.com/')
+
+# a public one does not
+query I
+SELECT auth IS NULL AND auth_scope IS NULL FROM opendata_catalog() WHERE macro = 'usgs_earthquakes';
+----
+true
+
+# every function has tags; the recipe's come first
+query I
+SELECT tags FROM opendata_catalog() WHERE macro = 'hifld_ems_stations';
+----
+[infrastructure, health, emergency-services]
+
+# what recipe SQL may call: opendata_update() downloads the recipe file for this runtime
+query I
+SELECT opendata_runtime();
+----
+2
+
+query I
+SELECT current_setting('opendata_recipes_url');
+----
+https://am2222.github.io/duckdb-opendata/recipes/
+
+# opendata_http: a NULL method or URL is no request
+query I
+SELECT opendata_http(NULL, NULL, NULL, NULL) IS NULL;
+----
+true

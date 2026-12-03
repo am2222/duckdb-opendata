@@ -3,6 +3,7 @@ on:
   pull_request:
   push: { branches: [main] }
   schedule: [{ cron: "17 6 * * *" }]   # nightly: every recipe against the live sources
+  workflow_dispatch:
 
 jobs:
   offline:
@@ -19,13 +20,24 @@ jobs:
   live:
     needs: offline
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # publishes status.json to the live-status branch (not on pull requests)
+    env:
+      # each function's result, for the status column of the docs' catalog; the previous run's file
+      # is fetched first, so a failing night keeps the date the function last passed
+      OPENDATA_LIVE_STATUS: ${{ github.event_name != 'pull_request' && 'status.json' || '' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
+      - name: previous live status
+        if: github.event_name != 'pull_request'
+        run: git fetch -q origin live-status && git show origin/live-status:status.json > status.json || echo "first run"
       # through the SQL bundle (http_client); the C++ extension's run is in MainDistributionPipeline
       - name: live tests (changed recipes on PRs, all recipes nightly)
+        env:   # a recipe's credentials (metadata.opendata.credentials); its live tests skip when one is unset
+          ROAD511_API_KEY: ${{ secrets.ROAD511_API_KEY }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ids=$(git diff --name-only --diff-filter=d origin/${{ github.base_ref }}... -- recipes/ \
@@ -39,3 +51,13 @@ jobs:
           else
             uv run pytest -m live -k http_client
           fi
+      - name: publish live status
+        # also when tests failed: a dead source is what the status is for
+        if: always() && github.event_name != 'pull_request' && hashFiles('status.json') != ''
+        run: |
+          # one commit on an orphan branch, replaced each run: the docs' catalog fetches the file from there
+          blob=$(git hash-object -w status.json)
+          tree=$(printf '100644 blob %s\tstatus.json\n' "$blob" | git mktree)
+          commit=$(git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                   commit-tree "$tree" -m "live status: $(date -u +%FT%TZ)")
+          git push -f origin "$commit:refs/heads/live-status"

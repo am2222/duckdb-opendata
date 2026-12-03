@@ -1,0 +1,182 @@
+# Road511: traffic events and road features aggregated from state 511 systems, WZDx and FHWA.
+# Commercial API: every request needs an API key (https://road511.com). Pages are limit/offset.
+version: 7.49.0
+type: DeclarativeSource
+description: >-
+  Road511 traffic events (closures, construction, incidents, weather) and road features (cameras,
+  weigh stations, truck parking, ...) across U.S. states. Needs an API key: store it once in a DuckDB
+  secret scoped to https://api.road511.com/, or pass `api_key := ...`.
+
+metadata:
+  opendata:
+    id: road511
+    homepage: https://road511.com/docs.html
+    license: Road511 Terms of Service (commercial; free trial)
+    attribution: Road511 (aggregating state 511, WZDx, FHWA and NBI sources)
+    maintainers: [am2222]
+    tags: [transportation, traffic]   # the first is the category in the docs menu
+    credentials:
+      api_key: ROAD511_API_KEY     # live tests read the key from this environment variable, and skip without it
+    streams:
+      events: { title: Road511 traffic events, tags: [incidents, closures] }
+      features: { title: Road511 road features, tags: [cameras] }
+    tests:
+      - stream: events
+        config: { jurisdiction: TX, type: closure }   # ~400 statewide: 5 requests (the Free plan allows 20 a minute)
+        min_rows: 1
+        columns: { id: VARCHAR, type: VARCHAR, latitude: DOUBLE, longitude: DOUBLE }
+        expect_sql: "SELECT bool_and(type = 'closure') FROM result"
+      - stream: features
+        config: { feature_type: cameras, jurisdiction: TX, bbox: "-97.8,30.2,-97.6,30.4" }   # Austin: ~100
+        min_rows: 50
+        columns: { id: VARCHAR, feature_type: VARCHAR, latitude: DOUBLE, longitude: DOUBLE }
+      - stream: features
+        config: { feature_type: cameras, jurisdiction: TX, page_size: 500 }
+        expect_error: "page_size must be <= 100"
+
+spec:
+  type: Spec
+  documentation_url: https://road511.com/docs.html
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [feature_type]
+    properties:
+      api_key:
+        type: string
+        airbyte_secret: true
+        description: >-
+          Road511 API key, sent as the X-API-Key header. Leave it out to use a DuckDB secret
+          (see the API Keys guide).
+      jurisdiction:
+        type: string
+        description: "state code, e.g. TX. Required on the Free plan (up to 2, comma-separated)"
+        examples: [TX]
+      bbox:
+        type: string
+        description: "west,south,east,north in EPSG:4326"
+        examples: ["-97.8,30.2,-97.6,30.4"]
+      type:
+        type: string
+        description: event type
+        enum: [incident, construction, closure, weather, special_event, advisory, restriction]
+      severity:
+        type: string
+        enum: [minor, moderate, major, critical]
+      status:
+        type: string
+        description: "active (the service's default), archived or all"
+        enum: [active, archived, all]
+      feature_type:
+        type: string
+        description: "feature type, e.g. cameras, weather_stations, signs, ev_charging, truck_parking, weigh_stations"
+        examples: [cameras]
+      active:
+        type: boolean
+        description: true for active features only
+      page_size:
+        type: integer
+        default: 100
+        minimum: 1
+        maximum: 100
+        description: >-
+          features per request. 100 is the Free plan's page; a larger plan allows more, but Road511 does
+          not document whether it trims a larger page, and a trimmed page would end paging early.
+
+check:
+  type: CheckStream
+  stream_names: [events]
+
+definitions:
+  requester:
+    type: HttpRequester
+    url_base: https://api.road511.com/api/v1
+    http_method: GET
+    authenticator:
+      type: ApiKeyAuthenticator
+      api_token: "{{ config['api_key'] }}"
+      inject_into: { type: RequestOption, inject_into: header, field_name: X-API-Key }
+    error_handler:
+      type: DefaultErrorHandler
+      response_filters:
+        - { type: HttpResponseFilter, action: FAIL, predicate: "{{ 'error' in response }}", error_message: Road511 error }
+  paginator:
+    type: DefaultPaginator
+    pagination_strategy: { type: OffsetIncrement, page_size: "{{ config['page_size'] }}" }
+    page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: limit }
+    page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: offset }
+  record_selector:
+    type: RecordSelector
+    extractor: { type: DpathExtractor, field_path: [data] }
+
+streams:
+  - type: DeclarativeStream
+    name: events
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        $ref: "#/definitions/requester"
+        path: /events
+        request_parameters:
+          jurisdiction: "{{ config['jurisdiction'] }}"
+          bbox: "{{ config['bbox'] }}"
+          type: "{{ config['type'] }}"
+          severity: "{{ config['severity'] }}"
+          status: "{{ config['status'] }}"
+      paginator: { $ref: "#/definitions/paginator" }
+      record_selector: { $ref: "#/definitions/record_selector" }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: string }
+          source: { type: string, description: the 511 system or feed the event came from }
+          jurisdiction: { type: string }
+          type: { type: string, description: "incident, construction, closure, weather, ..." }
+          severity: { type: string, description: "minor, moderate, major or critical" }
+          status: { type: string }
+          title: { type: string }
+          description: { type: string }
+          affected_roads: { type: array, items: { type: string } }
+          direction: { type: string }
+          lanes_affected: { type: string }
+          road_class: { type: string }
+          start_time: { type: string, description: ISO 8601 }
+          end_time: { type: string, description: ISO 8601 }
+          last_updated: { type: string, description: ISO 8601 }
+          latitude: { type: number }
+          longitude: { type: number }
+
+  - type: DeclarativeStream
+    name: features
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        $ref: "#/definitions/requester"
+        path: /features
+        request_parameters:
+          type: "{{ config['feature_type'] }}"
+          jurisdiction: "{{ config['jurisdiction'] }}"
+          bbox: "{{ config['bbox'] }}"
+          active: "{{ config['active'] }}"
+      paginator: { $ref: "#/definitions/paginator" }
+      record_selector: { $ref: "#/definitions/record_selector" }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: string }
+          feature_type: { type: string }
+          name: { type: string }
+          jurisdiction: { type: string }
+          road_name: { type: string }
+          direction: { type: string }
+          is_active: { type: boolean }
+          last_updated: { type: string, description: ISO 8601 }
+          latitude: { type: number }
+          longitude: { type: number }
+          properties: { type: object, description: "type-specific fields, e.g. a camera's image URL" }

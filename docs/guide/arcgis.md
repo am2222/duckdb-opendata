@@ -8,7 +8,7 @@ generated, not written.
 ```sh
 uv run opendata arcgis add \
   https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer \
-  --id usfws_critical_habitat --test-bbox=-84.5,30.0,-83.5,31.0
+  --id usfws_critical_habitat --test-bbox=-84.5,30.0,-83.5,31.0 --tags environment,wildlife
 ```
 ```
 recipes/usfws_critical_habitat.yaml: +final_critical_habitat_features, +proposed_critical_habitat_features
@@ -30,6 +30,20 @@ The generator reads the service's layer list and writes one recipe with one func
   until it holds at most 2,000 features. `min_rows` is half of today's count.
 
 Then fill in `homepage`, `license`, `attribution` and `maintainers` under `metadata.opendata`.
+
+Two options for services that need them:
+
+- **`--function <name>`** names the function of a one-layer service, instead of `<id>_<layer>`:
+  ```sh
+  uv run opendata arcgis add \
+    https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Bridge_Inventory/FeatureServer \
+    --id bts_bridges --function bts_bridges --test-bbox=-95.6,29.6,-95.2,29.9 --tags transportation,bridges
+  ```
+  It is stored as `metadata.opendata.streams.<layer>.function` ([Function names](/guide/writing-recipes#function-names)),
+  and `sync` keeps it.
+- **`--volatile`** is for layers whose features come and go, such as current warnings or active fires: a box
+  full of features today may be empty tomorrow. Their tests have `min_rows: 0`, so they prove the query
+  runs and returns the right columns without counting rows. It is stored as `generator.volatile: true`.
 
 ## Keep it current
 
@@ -57,5 +71,11 @@ removes a function: check that before merging.
   `200 {"error": {"code": 429}}`. The extension retries that like an HTTP 429; the SQL bundle fails.
 - **`where=1=1`.** Some agency firewalls read it as SQL injection. Generated recipes never send a
   `where` you did not pass.
+- **Long URLs.** ArcGIS Online answers `404 Not Found` to a query URL of about 2 KB. A layer with many
+  fields (the National Bridge Inventory has 128) asks for `outFields=*` instead of listing them.
+- **Simplifying drops the geometry.** Some layers with Z values (the National Levee Database's lines)
+  answer `maxAllowableOffset` with `"geometry": null` on every feature. The generator tries one feature
+  with and without it; when that happens, `max_allowable_offset` has no default (full detail) and the
+  recipe records `generator.simplify: false`. A feature with no geometry is a `NULL` geometry, not an error.
 - **Truncated pages.** A request for more than `maxRecordCount` features is cut short. `page_size`
   is capped at `maxRecordCount`, checked before the first request.

@@ -5,6 +5,8 @@ title: HIFLD Open (archived snapshot)
 description: Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went
   offline on 2025-08-25. The snapshot does not change.
 homepage: https://source.coop/seerai/hifld
+keywords:
+- infrastructure
 licenses:
 - name: other-pd
   title: Public Domain (U.S. Government work)
@@ -107,6 +109,8 @@ resources:
       description: EPSG:4326
   opendata:
     bbox_column: bbox
+    tags:
+    - energy
 - name: antenna_structures
   title: FCC antenna structures (subset of the ASR)
   description: A subset of the FCC Antenna Structure Registration, not every tower. 17,666 features.
@@ -183,6 +187,8 @@ resources:
       description: EPSG:4326
   opendata:
     bbox_column: bbox
+    tags:
+    - telecom
 - name: cellular_towers
   title: FCC cellular licence sites
   description: 'FCC cellular licence sites, NOT a tower inventory: most towers are missing. 24,148 features.'
@@ -255,6 +261,8 @@ resources:
       description: EPSG:4326
   opendata:
     bbox_column: bbox
+    tags:
+    - telecom
 - name: hospitals
   title: Hospitals
   description: CMS is the live source; this is a 2025-08 snapshot. 8,340 features.
@@ -341,6 +349,8 @@ resources:
       description: EPSG:4326
   opendata:
     bbox_column: bbox
+    tags:
+    - health
 - name: ems_stations
   title: Fire and EMS stations
   description: 52,057 features.
@@ -408,6 +418,9 @@ resources:
       description: EPSG:4326
   opendata:
     bbox_column: bbox
+    tags:
+    - health
+    - emergency-services
 - name: electric_retail_territories
   title: Electric retail service territories
   description: 2,931 features.
@@ -497,3 +510,6 @@ resources:
       description: EPSG:4326
   opendata:
     bbox_column: bbox
+    tags:
+    - energy
+    - boundaries

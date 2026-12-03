@@ -164,6 +164,32 @@ def _count(service: str, layer: int, bbox: list[float]) -> int:
     return int(data.get("count", 0))
 
 
+SIMPLIFY = 0.0001  # degrees, about 10 m: the default max_allowable_offset
+# ArcGIS Online answers HTTP 404 to a GET URL of about 2 KB, so a long field list becomes outFields=*
+MAX_OUT_FIELDS = 1200
+
+
+def _out_fields(layer: Layer) -> str:
+    names = ",".join(f[0] for f in layer.fields)
+    return names if names and len(names) <= MAX_OUT_FIELDS else "*"
+
+
+def _simplifies(service: str, layer: Layer, bbox: list[float]) -> bool:
+    """False when simplifying makes the server drop the layer's geometry: some Z-enabled layers answer
+    maxAllowableOffset with "geometry": null on every feature. Points are never simplified."""
+    if layer.geometry_type == "esriGeometryPoint":
+        return True
+    params = {"f": "geojson", "outSR": "4326", "inSR": "4326", "geometry": ",".join(map(str, bbox)),
+              "geometryType": "esriGeometryEnvelope", "spatialRel": "esriSpatialRelIntersects",
+              "outFields": layer.oid_field, "resultRecordCount": "1"}
+    try:
+        plain = _get_json(f"{service}/{layer.id}/query", params).get("features") or []
+        simple = _get_json(f"{service}/{layer.id}/query", {**params, "maxAllowableOffset": str(SIMPLIFY)}).get("features") or []
+    except ArcGISError:
+        return True  # can't tell: keep the default
+    return not (plain and plain[0].get("geometry") and simple and not simple[0].get("geometry"))
+
+
 def _shrink(bbox: list[float], factor: float) -> list[float]:
     w, s, e, n = bbox
     cx, cy = (w + e) / 2, (s + n) / 2
@@ -171,8 +197,9 @@ def _shrink(bbox: list[float], factor: float) -> list[float]:
     return [round(cx - hw, 5), round(cy - hh, 5), round(cx + hw, 5), round(cy + hh, 5)]
 
 
-def test_for(service: str, layer: Layer, bbox: list[float]) -> dict[str, Any]:
-    """A live test for one layer: a bbox with some but not too many features, and a floor on the count."""
+def test_for(service: str, layer: Layer, bbox: list[float], volatile: bool = False) -> dict[str, Any]:
+    """A live test for one layer: a bbox with some but not too many features, and a floor on the count. A volatile
+    layer (current warnings, active fires) may be empty any day, so its test only proves the query runs."""
     count = _count(service, layer.id, bbox)
     for _ in range(8):
         if count <= MAX_TEST_FEATURES:
@@ -183,7 +210,7 @@ def test_for(service: str, layer: Layer, bbox: list[float]) -> dict[str, Any]:
     if count == 0:
         test["min_rows"] = 0  # no features here: the test still proves the query and its columns bind
         return test
-    test["min_rows"] = max(1, count // 2)  # data changes; half of today's count catches a broken query
+    test["min_rows"] = 0 if volatile else max(1, count // 2)  # half of today's count catches a broken query
     test["columns"] = {"geometry": "GEOMETRY"}
     return test
 
@@ -210,6 +237,8 @@ def build_recipe(service: str, recipe_id: str, test_bbox: list[float], only: lis
     page_default = min(page_max, 1000)
 
     keep = dict(keep or {})
+    volatile = bool((keep.get("generator") or {}).get("volatile"))
+    simplify = all(_simplifies(service, l, test_bbox) for l in layers)
     meta: dict[str, Any] = {
         "id": recipe_id,
         "homepage": keep.get("homepage") or service,
@@ -221,10 +250,13 @@ def build_recipe(service: str, recipe_id: str, test_bbox: list[float], only: lis
             "url": service,
             "layers": only if only is not None else "all",
             "test_bbox": test_bbox,
+            **({"volatile": True} if volatile else {}),
+            **({} if simplify else {"simplify": False}),  # found by the generator: geometry is null when simplified
             "snapshot": {"layers": {l.stream: l.id for l in layers}},
         },
-        "streams": {l.stream: {"title": l.title} for l in layers},
-        "tests": [test_for(service, l, test_bbox) for l in layers],
+        # a stream's title comes from the service; its other keys (tags) are people's and stay
+        "streams": {l.stream: {**((keep.get("streams") or {}).get(l.stream) or {}), "title": l.title} for l in layers},
+        "tests": [test_for(service, l, test_bbox, volatile) for l in layers],
     }
     for k, v in keep.items():  # anything else people added stays
         if k not in meta:
@@ -236,7 +268,7 @@ def build_recipe(service: str, recipe_id: str, test_bbox: list[float], only: lis
             {
                 "$ref": "#/definitions/layer_stream",
                 "name": l.stream,
-                "$parameters": {"layer": str(l.id), "order_by": l.oid_field, "out_fields": ",".join(f[0] for f in l.fields) or "*"},
+                "$parameters": {"layer": str(l.id), "order_by": l.oid_field, "out_fields": _out_fields(l)},
                 "schema_loader": {"type": "InlineSchemaLoader", "schema": _schema(l)},
             }
         )
@@ -262,9 +294,10 @@ def build_recipe(service: str, recipe_id: str, test_bbox: list[float], only: lis
                     "where": {"type": "string", "description": "ArcGIS WHERE clause on the layer's fields (not sent when NULL)"},
                     "max_allowable_offset": {
                         "type": "number",
-                        "default": 0.0001,
+                        **({"default": SIMPLIFY} if simplify else {}),
                         "minimum": 0,
-                        "description": "simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail",
+                        "description": "simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail"
+                        + ("" if simplify else " (the default: this service drops the geometry when asked to simplify it)"),
                     },
                     "page_size": {
                         "type": "integer",

@@ -13,6 +13,13 @@ docs/.vitepress/cache/
 docs/.vitepress/dist/
 # generated from recipes/ by `opendata docs` (the docs workflow runs it)
 docs/sources/
+docs/public/recipes/
 docs/.vitepress/sources.json
 docs/.vitepress/catalog.json
 .cache/
+
+# local credentials (API keys for live tests)
+.env
+
+# browser screenshots from local docs checks
+.playwright-mcp/

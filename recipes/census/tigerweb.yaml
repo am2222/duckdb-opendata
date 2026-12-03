@@ -10,6 +10,7 @@ metadata:
     license: Public Domain (U.S. Government work)
     attribution: U.S. Census Bureau TIGERweb
     maintainers: [majid]
+    tags: [boundaries, census]   # the first is the category in the docs menu
     streams:
       tracts: { title: "Census tracts (TIGERweb, current)" }
       block_groups: { title: "Census block groups (TIGERweb, current)" }
