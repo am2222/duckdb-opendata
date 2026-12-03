@@ -91,6 +91,9 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
 - Geometry columns are `GEOMETRY` in EPSG:4326.
 - Results are ordinary tables: `CREATE TABLE hospitals AS FROM hifld_hospitals()`.
 
+New and fixed recipes reach an installed extension without a new release: `CALL opendata_update();`
+downloads the latest ([Updating Recipes](https://am2222.github.io/duckdb-opendata/guide/updating-recipes)).
+
 From Python it is the same SQL: `con.execute(open("dist/opendata.sql").read())`, or `LOAD opendata`.
 
 ## Sources

@@ -107,3 +107,12 @@ def test_live(con, compiled, case):
         assert con.execute(f'SELECT count("{col}") FROM result').fetchone()[0] > 0, f"{col} is always NULL: field renamed?"
     if "expect_sql" in case:
         assert con.execute(case["expect_sql"]).fetchone()[0] is True, case["expect_sql"]
+
+
+def test_compiler_and_extension_agree_on_the_runtime():
+    # recipe files are built per runtime; the extension asks for the one matching its OPENDATA_RUNTIME
+    from opendata.compiler import RUNTIME
+    from opendata.cli import ROOT
+
+    source = (ROOT / "src" / "opendata_extension.cpp").read_text()
+    assert f"OPENDATA_RUNTIME = {RUNTIME};" in source, "raise RUNTIME in compiler.py and OPENDATA_RUNTIME together"

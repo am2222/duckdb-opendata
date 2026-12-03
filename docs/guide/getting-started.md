@@ -19,6 +19,12 @@ INSTALL webmacro FROM query_farm; LOAD webmacro FROM query_farm;
 SELECT load_macro_from_url('https://raw.githubusercontent.com/am2222/duckdb-opendata/main/dist/opendata.sql');
 ```
 
+Recipes are added and fixed more often than the extension is released. Get the latest with:
+
+```sql
+CALL opendata_update();
+```
+
 ## Find a source
 
 ```sql

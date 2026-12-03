@@ -165,5 +165,9 @@ uv run pytest
 uv run pytest -m live -k <id>
 ```
 
-Commit the recipe with what `opendata build` wrote, and open a pull request. Its reference page is
+Commit the recipe with what `opendata build` wrote, and open a pull request. Once it is merged, the docs site publishes it, and
+users get it with `CALL opendata_update();`, without a new extension release. Only a compiler change that
+needs something new from the extension's C++ raises the runtime (`RUNTIME` in `compiler.py` and
+`OPENDATA_RUNTIME` in the extension, together); recipes that need it then wait for the next release, and
+older extensions keep receiving the rest. Its reference page is
 generated when the docs site is built; to preview it, run `npm run dev` in `docs/`.

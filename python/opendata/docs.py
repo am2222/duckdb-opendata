@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 
 from opendata.compiler import (
+    RUNTIME,
     CompiledStream,
     Param,
     Recipe,
     _param_sql,
     auth_secret_sql,
     auth_summary,
+    build_bundle,
     compile_recipe,
     load_recipe,
     stream_tags,
@@ -47,6 +50,18 @@ def _signature(c: CompiledStream) -> str:
     return f"TABLE {c.macro}({', '.join(arg(p) for p in c.params)})"
 
 
+@functools.cache
+def _reserved() -> frozenset[str]:
+    import duckdb
+
+    return frozenset(r[0] for r in duckdb.sql("SELECT keyword_name FROM duckdb_keywords() WHERE keyword_category = 'reserved'").fetchall())
+
+
+def _name(name: str) -> str:
+    """An argument name as a call writes it: a reserved word (`limit`, `where`) needs quotes."""
+    return f'"{name}"' if name.lower() in _reserved() else name
+
+
 def _args(c: CompiledStream, config: dict) -> list[str]:
     """A call's arguments: the required ones (from config, else the schema's example), then config's named ones."""
     args = []
@@ -54,7 +69,7 @@ def _args(c: CompiledStream, config: dict) -> list[str]:
         if p.required:
             args.append(_literal(config.get(p.name, (p.schema.get("examples") or ["…"])[0])))
         elif p.name in config:
-            args.append(f"{p.name} := {_literal(config[p.name])}")
+            args.append(f"{_name(p.name)} := {_literal(config[p.name])}")
     return args
 
 
@@ -176,4 +191,7 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
     catalog.sort(key=lambda r: (r["source"].lower(), r["function"]))
     pages[".vitepress/sources.json"] = json.dumps(tree, indent=2) + "\n"
     pages[".vitepress/catalog.json"] = json.dumps(catalog, indent=2) + "\n"
+    # what opendata_update() downloads: one file per extension runtime, each with the streams that runtime runs
+    for runtime in range(1, RUNTIME + 1):
+        pages[f"public/recipes/recipes-r{runtime}.sql"] = build_bundle(recipe_paths, backend="extension", runtime=runtime)
     return pages

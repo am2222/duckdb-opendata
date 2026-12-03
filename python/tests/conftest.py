@@ -23,6 +23,7 @@ class FakeAPI(BaseHTTPRequestHandler):
     requests: list[dict] = []
     headers: list[dict] = []  # the request headers, in order
     header_lines: list[list] = []  # every header line, repeats included
+    files: dict[str, str] = {}  # /files/<name>: text served as is (recipe files for opendata_load)
     fail_first: int = 0  # answer 503 to this many requests, to exercise retries
     throttle_first: int = 0  # answer 200 with an ArcGIS-style {"error": {"code": 429}} to this many requests
 
@@ -38,6 +39,17 @@ class FakeAPI(BaseHTTPRequestHandler):
         if FakeAPI.throttle_first > 0:
             FakeAPI.throttle_first -= 1
             return self._send(200, {"error": {"code": 429, "message": "Too many requests. Retry after 1 sec."}})
+        if url.path.startswith("/files/"):
+            text = FakeAPI.files.get(url.path[len("/files/"):])
+            if text is None:
+                return self._send(404, {"message": "no such file"})
+            raw = text.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if url.path == "/private":
             k = FakeAPI.API_KEY
             accepted = (f"Bearer {k}", "Basic " + base64.b64encode(f"u:{k}".encode()).decode())
@@ -52,6 +64,12 @@ class FakeAPI(BaseHTTPRequestHandler):
         if url.path == "/broken":
             return self._send(200, {"error": {"code": 400, "message": "bad where"}})
         return self._send(404, {"message": "no such path"})
+
+    def do_POST(self):
+        """/echo: the method, body and content type it received."""
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        FakeAPI.requests.append({"path": urlparse(self.path).path, "method": "POST"})
+        return self._send(200, {"method": "POST", "body": body, "content_type": self.headers.get("Content-Type")})
 
     def _send(self, status, body):
         raw = json.dumps(body).encode()

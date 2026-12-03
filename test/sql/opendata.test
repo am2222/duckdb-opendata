@@ -83,3 +83,20 @@ query I
 SELECT tags FROM opendata_catalog() WHERE macro = 'hifld_ems_stations';
 ----
 [infrastructure, health, emergency-services]
+
+# what recipe SQL may call: opendata_update() downloads the recipe file for this runtime
+query I
+SELECT opendata_runtime();
+----
+2
+
+query I
+SELECT current_setting('opendata_recipes_url');
+----
+https://am2222.github.io/duckdb-opendata/recipes/
+
+# opendata_http: a NULL method or URL is no request
+query I
+SELECT opendata_http(NULL, NULL, NULL, NULL) IS NULL;
+----
+true

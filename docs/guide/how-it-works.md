@@ -7,6 +7,7 @@ recipes/*.yaml, recipes/*/datapackage.yaml
 opendata build ──► dist/opendata.sql                  SQL macros; requests via http_client
                ──► src/include/opendata_macros.hpp    the same macros, embedded in the extension
 opendata docs  ──► docs/sources/*.md                  these reference pages (the docs workflow runs it)
+               ──► docs/public/recipes/recipes-r<n>.sql   what opendata_update() downloads, per runtime
 ```
 
 ## API recipes
