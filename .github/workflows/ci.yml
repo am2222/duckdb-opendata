@@ -1,0 +1,40 @@
+name: ci
+on:
+  pull_request:
+  push: { branches: [main] }
+  schedule: [{ cron: "17 6 * * *" }]   # nightly: every recipe against the live sources
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run opendata validate
+      - run: uv run opendata build --check   # dist/opendata.sql and the extension's header are current
+      - run: uv run pytest
+
+  live:
+    needs: offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      # through the SQL bundle (http_client); the C++ extension's run is in MainDistributionPipeline
+      - name: live tests (changed recipes on PRs, all recipes nightly)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            ids=$(git diff --name-only --diff-filter=d origin/${{ github.base_ref }}... -- recipes/ \
+                  | xargs -r uv run python -c '
+          import sys
+          from pathlib import Path
+          from opendata.compiler import load_recipe
+          print(" or ".join(sorted({load_recipe(Path(p)).id for p in sys.argv[1:]})))')
+            [ -z "$ids" ] && { echo "no recipe changed"; exit 0; }
+            uv run pytest -m live -k "http_client and ($ids)"
+          else
+            uv run pytest -m live -k http_client
+          fi

@@ -1,0 +1,91 @@
+"""Every recipe: valid Airbyte manifest, compiles, bundle current. Live checks run with `-m live`."""
+
+from __future__ import annotations
+
+import duckdb
+import pytest
+
+from opendata.cli import BUNDLE, recipe_paths, validate
+from opendata.compiler import build_bundle, compile_recipe, load_recipe
+
+RECIPES = recipe_paths()
+
+
+@pytest.mark.parametrize("path", RECIPES, ids=lambda p: p.stem)
+def test_recipe_is_valid(path):
+    assert validate([path]) == []
+
+
+@pytest.mark.parametrize("path", RECIPES, ids=lambda p: p.stem)
+def test_recipe_has_metadata_and_tests(path):
+    meta = load_recipe(path).meta
+    for key in ("homepage", "license", "attribution", "maintainers"):
+        assert meta.get(key), f"metadata.opendata.{key} is required"
+    streams = {c.stream for c in compile_recipe(load_recipe(path))}
+    tested = {t["stream"] for t in meta.get("tests") or []}
+    assert streams <= tested, f"streams without a test: {sorted(streams - tested)}"
+
+
+def test_bundle_is_up_to_date():
+    assert BUNDLE.read_text() == build_bundle(RECIPES), "run `uv run opendata build`"
+
+
+def test_bundle_loads(con):
+    con.execute(BUNDLE.read_text())
+    macros = {r[0] for r in con.execute("SELECT macro FROM opendata_catalog()").fetchall()}
+    defined = {r[0] for r in con.execute("SELECT function_name FROM duckdb_functions() WHERE function_type = 'table_macro'").fetchall()}
+    assert macros and macros <= defined
+
+
+# ------------------------------------------------------------------ live
+
+
+def _literal(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def _call(compiled, config: dict) -> str:
+    args = []
+    for p in compiled.params:
+        if p.required:
+            args.append(_literal(config[p.name]))
+        elif p.name in config:
+            args.append(f'"{p.name}" := {_literal(config[p.name])}')
+    return f"{compiled.macro}({', '.join(args)})"
+
+
+LIVE_CASES = []
+for path in RECIPES:
+    recipe = load_recipe(path)
+    by_stream = {c.stream: c for c in compile_recipe(recipe)}
+    for i, t in enumerate(recipe.meta.get("tests") or []):
+        LIVE_CASES.append(pytest.param(by_stream[t["stream"]], t, id=f"{recipe.id}_{t['stream']}_{i}"))
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("compiled, case", LIVE_CASES)
+def test_live(con, compiled, case):
+    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_http_get'").fetchone()[0]:
+        con.execute(BUNDLE.read_text())  # the extension embeds the same macros
+    else:
+        con.execute("LOAD spatial")
+    call = _call(compiled, case.get("config") or {})
+    if "expect_error" in case:
+        with pytest.raises(duckdb.Error, match=case["expect_error"]):
+            con.execute(f"FROM {call}").fetchall()
+        return
+    con.execute(f"CREATE TEMP TABLE result AS FROM {call}")
+    n = con.execute("SELECT count(*) FROM result").fetchone()[0]
+    assert n >= case.get("min_rows", 1), f"{call} returned {n} rows"
+    types = dict(con.execute("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'result'").fetchall())
+    for col, typ in (case.get("columns") or {}).items():
+        got = types.get(col) or ""
+        # GEOMETRY matches GEOMETRY('OGC:CRS84'): a recipe may leave the type's parameters out
+        assert got == typ or ("(" not in typ and got.split("(")[0] == typ), f"{col}: expected {typ}, got {got}"
+        assert con.execute(f'SELECT count("{col}") FROM result').fetchone()[0] > 0, f"{col} is always NULL: field renamed?"
+    if "expect_sql" in case:
+        assert con.execute(case["expect_sql"]).fetchone()[0] is True, case["expect_sql"]

@@ -1,0 +1,89 @@
+# Getting Started
+
+## Install
+
+With the extension (DuckDB 2.0):
+
+```sql
+INSTALL opendata FROM community;   -- once it is published; until then, build it (see How It Works)
+LOAD opendata;
+```
+
+Without the extension, load the same functions as SQL macros. Their requests go through Query.Farm's
+`http_client` extension:
+
+```sql
+SET allow_extension_repositories = 'allowed';
+CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';   -- once per machine
+INSTALL webmacro FROM query_farm; LOAD webmacro FROM query_farm;
+SELECT load_macro_from_url('https://raw.githubusercontent.com/am2222/duckdb-opendata/main/dist/opendata.sql');
+```
+
+## Find a source
+
+```sql
+FROM opendata_catalog();
+```
+
+Each row is one function, with how to call it, its license and its attribution. The
+[Catalog](/catalog) lists every function, and the Sources pages list the arguments and columns of every function.
+
+## Query it
+
+```sql
+SELECT FLD_ZONE, count(*) AS polygons
+FROM fema_flood_zones('-90.20,32.29,-90.17,32.31')   -- bbox: west,south,east,north
+GROUP BY ALL ORDER BY polygons DESC;
+```
+```
+┌──────────┬──────────┐
+│ FLD_ZONE │ polygons │
+├──────────┼──────────┤
+│ AE       │       29 │
+│ X        │       21 │
+│ A        │        1 │
+└──────────┴──────────┘
+```
+
+- **Required arguments are positional, optional ones are named**: `usgs_earthquakes('2024-01-01', minmagnitude := 5)`.
+  An optional argument left out is not sent to the source.
+- **Arguments filter at the source; `WHERE` filters the result.** `fema_flood_zones(bbox, "where" := 'SFHA_TF = ''T''')`
+  asks FEMA for special flood hazard areas only. `WHERE SFHA_TF = 'T'` after it would download every zone first.
+- **Limits are checked first.** `usfws_wetlands(bbox, page_size := 600)` fails at once with
+  `page_size must be <= 500`, because the server returns at most 500 features per request.
+
+## Join sources
+
+Results are ordinary tables with `GEOMETRY` columns in EPSG:4326, so sources join with each other and
+with your data:
+
+```sql
+-- the largest hospitals in Jackson, MS, and their census tracts: a Parquet file joined with an API
+SELECT t.NAME AS tract, h.NAME AS hospital, h.BEDS
+FROM hifld_hospitals('-90.25,32.28,-90.15,32.36') h
+JOIN census_tracts('-90.25,32.28,-90.15,32.36') t ON ST_Intersects(h.geometry, t.geometry)
+ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
+```
+```
+┌─────────────────┬──────────────────────────────────────────┬────────┐
+│      tract      │                 hospital                 │  BEDS  │
+├─────────────────┼──────────────────────────────────────────┼────────┤
+│ Census Tract 13 │ UNIVERSITY OF MISSISSIPPI MEDICAL CENTER │  697.0 │
+│ Census Tract 16 │ MISSISSIPPI BAPTIST MEDICAL CENTER       │  638.0 │
+│ Census Tract 13 │ ST. DOMINIC - JACKSON MEMORIAL HOSPITAL  │  571.0 │
+└─────────────────┴──────────────────────────────────────────┴────────┘
+```
+
+`ST_Intersects` needs the spatial extension (`INSTALL spatial; LOAD spatial;`).
+
+## When something fails
+
+A query never comes back empty because a source failed:
+
+- An HTTP error, after DuckDB's retries (`SET http_retries`), raises
+  `opendata: HTTP 503 Service Unavailable from <url>`.
+- An API that answers HTTP 200 with an error body (ArcGIS does) raises `API error: {...}` with that body.
+- With the extension, an error body that asks to come back later (`{"error": {"code": 429}}`, ArcGIS
+  Online's per-minute quota) is retried with DuckDB's back-off first.
+
+Keep results you reuse: `CREATE TABLE hospitals AS FROM hifld_hospitals();`.

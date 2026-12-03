@@ -1,0 +1,499 @@
+# A file recipe: a Frictionless Data Package. Each resource becomes hifld_<name>(bbox := NULL).
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: hifld
+title: HIFLD Open (archived snapshot)
+description: Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went
+  offline on 2025-08-25. The snapshot does not change.
+homepage: https://source.coop/seerai/hifld
+licenses:
+- name: other-pd
+  title: Public Domain (U.S. Government work)
+sources:
+- title: HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)
+  path: https://source.coop/seerai/hifld
+opendata:
+  maintainers:
+  - am2222
+  tests:
+  - stream: transmission_lines
+    config:
+      bbox: -90.4,32.2,-90.0,32.5
+    min_rows: 44
+    columns:
+      geometry: GEOMETRY
+  - stream: antenna_structures
+    config:
+      bbox: -90.4,32.2,-90.0,32.5
+    min_rows: 15
+    columns:
+      geometry: GEOMETRY
+  - stream: cellular_towers
+    config:
+      bbox: -90.4,32.2,-90.0,32.5
+    min_rows: 1
+    columns:
+      geometry: GEOMETRY
+  - stream: hospitals
+    config:
+      bbox: -90.4,32.2,-90.0,32.5
+    min_rows: 8
+    columns:
+      geometry: GEOMETRY
+  - stream: ems_stations
+    config:
+      bbox: -90.4,32.2,-90.0,32.5
+    min_rows: 25
+    columns:
+      geometry: GEOMETRY
+  - stream: electric_retail_territories
+    config:
+      bbox: -90.4,32.2,-90.0,32.5
+    min_rows: 3
+    columns:
+      geometry: GEOMETRY
+resources:
+- name: transmission_lines
+  title: Electric transmission lines
+  description: 94,619 features.
+  path: https://data.source.coop/seerai/hifld/transmission-lines/transmission-lines/transmission-lines.parquet/part-00000-tid-2544231510869868098-1f58cb0d-7488-4777-823f-5046fbe7c5a9-163-1-c000.zstd.parquet
+  format: parquet
+  mediatype: application/vnd.apache.parquet
+  schema:
+    fields:
+    - name: ID
+      type: string
+    - name: INFERRED
+      type: string
+    - name: NAICS_CODE
+      type: string
+    - name: NAICS_DESC
+      type: string
+    - name: OBJECTID
+      type: integer
+    - name: OWNER
+      type: string
+      description: owner
+    - name: SOURCE
+      type: string
+    - name: SOURCEDATE
+      type: integer
+    - name: STATUS
+      type: string
+      description: in service, ...
+    - name: SUB_1
+      type: string
+      description: substation at one end
+    - name: SUB_2
+      type: string
+      description: substation at the other end
+    - name: Shape__Length
+      type: number
+    - name: TYPE
+      type: string
+    - name: VAL_DATE
+      type: integer
+    - name: VAL_METHOD
+      type: string
+    - name: VOLTAGE
+      type: number
+      description: voltage, kV
+      missingValues:
+      - '-999999'
+    - name: VOLT_CLASS
+      type: string
+      description: voltage class
+    - name: geometry
+      type: geojson
+      description: EPSG:4326
+  opendata:
+    bbox_column: bbox
+- name: antenna_structures
+  title: FCC antenna structures (subset of the ASR)
+  description: A subset of the FCC Antenna Structure Registration, not every tower. 17,666 features.
+  path: https://data.source.coop/seerai/hifld/antenna-structure-registration-asr/asr/asr.parquet/part-00000-tid-3987512902412550088-701d2064-21ff-441c-bd82-bc1e3ce4e4b7-151-1-c000.zstd.parquet
+  format: parquet
+  mediatype: application/vnd.apache.parquet
+  schema:
+    fields:
+    - name: ContAdd
+      type: string
+    - name: ContCity
+      type: string
+    - name: ContName
+      type: string
+    - name: ContPO
+      type: string
+    - name: ContState
+      type: string
+    - name: ContZip
+      type: number
+    - name: CoordsType
+      type: string
+    - name: Entity
+      type: string
+      description: owner
+    - name: FAAcirc
+      type: string
+    - name: FAAstudy
+      type: string
+    - name: FID
+      type: integer
+    - name: LatDeg
+      type: number
+    - name: LatDir
+      type: string
+    - name: LatMin
+      type: number
+    - name: LatSec
+      type: number
+    - name: LocAdd
+      type: string
+    - name: LocCity
+      type: string
+      description: city
+    - name: LocState
+      type: string
+    - name: LonDeg
+      type: number
+    - name: LonDir
+      type: string
+    - name: LonMin
+      type: number
+    - name: LonSec
+      type: number
+    - name: RegNum
+      type: integer
+      description: ASR registration number
+    - name: StatusCode
+      type: string
+      description: registration status
+    - name: Strucht
+      type: number
+      description: structure height, m
+    - name: UniqSysID
+      type: integer
+    - name: latdec
+      type: number
+    - name: londec
+      type: number
+    - name: url
+      type: string
+    - name: geometry
+      type: geojson
+      description: EPSG:4326
+  opendata:
+    bbox_column: bbox
+- name: cellular_towers
+  title: FCC cellular licence sites
+  description: 'FCC cellular licence sites, NOT a tower inventory: most towers are missing. 24,148 features.'
+  path: https://data.source.coop/seerai/hifld/cellular-towers/cellular/cellular.parquet/part-00000-tid-7046964730588038289-6cf5e1e0-8265-4308-b2b3-a085f6a41bd1-219-1-c000.zstd.parquet
+  format: parquet
+  mediatype: application/vnd.apache.parquet
+  schema:
+    fields:
+    - name: AllStruc
+      type: number
+    - name: Callsign
+      type: string
+      description: call sign
+    - name: FID
+      type: integer
+    - name: LatDeg
+      type: integer
+    - name: LatDir
+      type: string
+    - name: LatMin
+      type: integer
+    - name: LatSec
+      type: number
+    - name: LicStatus
+      type: string
+    - name: Licensee
+      type: string
+      description: licensee
+    - name: LocAdd
+      type: string
+    - name: LocCity
+      type: string
+    - name: LocCounty
+      type: string
+      description: county
+    - name: LocNum
+      type: integer
+    - name: LocState
+      type: string
+      description: state
+    - name: LonDeg
+      type: integer
+    - name: LonDir
+      type: string
+    - name: LonMin
+      type: integer
+    - name: LonSec
+      type: number
+    - name: Nepa
+      type: string
+    - name: QZone
+      type: string
+    - name: StrucType
+      type: string
+      description: structure type
+    - name: SupStruc
+      type: number
+    - name: TowReg
+      type: number
+    - name: UniqSysID
+      type: integer
+    - name: latdec
+      type: number
+    - name: londec
+      type: number
+    - name: url
+      type: string
+    - name: geometry
+      type: geojson
+      description: EPSG:4326
+  opendata:
+    bbox_column: bbox
+- name: hospitals
+  title: Hospitals
+  description: CMS is the live source; this is a 2025-08 snapshot. 8,340 features.
+  path: https://data.source.coop/seerai/hifld/hospitals/hospitals/hospitals.parquet/part-00000-tid-8978295414723239462-2ae7bc80-5966-4613-bce3-0df654e4e41d-155-1-c000.zstd.parquet
+  format: parquet
+  mediatype: application/vnd.apache.parquet
+  schema:
+    fields:
+    - name: ADDRESS
+      type: string
+    - name: ALT_NAME
+      type: string
+    - name: BEDS
+      type: number
+      description: beds
+      missingValues:
+      - '-999'
+      - '-999.0'
+    - name: CITY
+      type: string
+      description: city
+    - name: COUNTRY
+      type: string
+    - name: COUNTY
+      type: string
+    - name: COUNTYFIPS
+      type: string
+    - name: HELIPAD
+      type: string
+    - name: ID
+      type: string
+    - name: LATITUDE
+      type: number
+    - name: LONGITUDE
+      type: number
+    - name: NAICS_CODE
+      type: string
+    - name: NAICS_DESC
+      type: string
+    - name: NAME
+      type: string
+      description: name
+    - name: OBJECTID
+      type: integer
+    - name: OWNER
+      type: string
+    - name: POPULATION
+      type: integer
+    - name: SOURCE
+      type: string
+    - name: SOURCEDATE
+      type: integer
+    - name: STATE
+      type: string
+    - name: STATE_ID
+      type: string
+    - name: STATUS
+      type: string
+      description: open/closed
+    - name: ST_FIPS
+      type: string
+    - name: TELEPHONE
+      type: string
+    - name: TRAUMA
+      type: string
+      description: trauma level
+    - name: TTL_STAFF
+      type: integer
+    - name: TYPE
+      type: string
+      description: hospital type
+    - name: VAL_DATE
+      type: integer
+    - name: VAL_METHOD
+      type: string
+    - name: WEBSITE
+      type: string
+    - name: ZIP
+      type: string
+    - name: ZIP4
+      type: string
+    - name: geometry
+      type: geojson
+      description: EPSG:4326
+  opendata:
+    bbox_column: bbox
+- name: ems_stations
+  title: Fire and EMS stations
+  description: 52,057 features.
+  path: https://data.source.coop/seerai/hifld/fire-and-emergency-medical-service-ems-stations/fire-stationsems-stations/fire-stationsems-stations.parquet/part-00000-tid-7977766793926817672-2a03bc88-2dfd-4a8d-ac3a-1fefd549728e-481-1-c000.zstd.parquet
+  format: parquet
+  mediatype: application/vnd.apache.parquet
+  schema:
+    fields:
+    - name: ADDRESS
+      type: string
+      description: address
+    - name: ADDRESSBUILDINGNAME
+      type: string
+    - name: ADMINTYPE
+      type: integer
+    - name: CITY
+      type: string
+      description: city
+    - name: COMPLEX_ID
+      type: string
+    - name: DATA_SECURITY
+      type: string
+    - name: DISTRIBUTION_POLICY
+      type: string
+    - name: FCODE
+      type: integer
+      description: facility code
+    - name: FOOT_ID
+      type: string
+    - name: FTYPE
+      type: integer
+    - name: GLOBALID
+      type: string
+    - name: GNIS_ID
+      type: string
+    - name: ISLANDMARK
+      type: integer
+    - name: LOADDATE
+      type: integer
+    - name: NAME
+      type: string
+      description: name
+    - name: OBJECTID
+      type: integer
+    - name: PERMANENT_IDENTIFIER
+      type: string
+    - name: POINTLOCATIONTYPE
+      type: integer
+    - name: SHAPE
+      type: string
+    - name: SOURCE_DATADESC
+      type: string
+    - name: SOURCE_DATASETID
+      type: string
+    - name: SOURCE_FEATUREID
+      type: string
+    - name: SOURCE_ORIGINATOR
+      type: string
+    - name: STATE
+      type: string
+    - name: ZIPCODE
+      type: string
+    - name: geometry
+      type: geojson
+      description: EPSG:4326
+  opendata:
+    bbox_column: bbox
+- name: electric_retail_territories
+  title: Electric retail service territories
+  description: 2,931 features.
+  path: https://data.source.coop/seerai/hifld/electric-retail-service-territories/retail-service-territories/retail-service-territories.parquet/part-00000-tid-1573130258782783463-91d0fff2-1ffc-485f-bf7e-aec6ae6ef983-95-1-c000.zstd.parquet
+  format: parquet
+  mediatype: application/vnd.apache.parquet
+  schema:
+    fields:
+    - name: ADDRESS
+      type: string
+    - name: CITY
+      type: string
+    - name: CNTRL_AREA
+      type: string
+    - name: COUNTRY
+      type: string
+    - name: CUSTOMERS
+      type: number
+      description: customers
+    - name: HOLDING_CO
+      type: string
+      description: holding company
+    - name: ID
+      type: string
+    - name: NAICS_CODE
+      type: string
+    - name: NAICS_DESC
+      type: string
+    - name: NAME
+      type: string
+      description: utility
+    - name: NET_EX
+      type: number
+    - name: NET_GEN
+      type: number
+    - name: OBJECTID
+      type: integer
+    - name: PLAN_AREA
+      type: string
+    - name: PURCHASED
+      type: number
+    - name: REGULATED
+      type: string
+    - name: RETAIL_MWH
+      type: number
+    - name: SOURCE
+      type: string
+    - name: SOURCEDATE
+      type: integer
+    - name: STATE
+      type: string
+    - name: SUMMER_CAP
+      type: number
+    - name: SUMMR_PEAK
+      type: number
+    - name: Shape__Area
+      type: number
+    - name: Shape__Length
+      type: number
+    - name: TELEPHONE
+      type: string
+    - name: TOTAL_MWH
+      type: number
+    - name: TRANS_MWH
+      type: number
+    - name: TYPE
+      type: string
+      description: utility type (cooperative, investor owned, ...)
+    - name: VAL_DATE
+      type: integer
+    - name: VAL_METHOD
+      type: string
+    - name: WEBSITE
+      type: string
+    - name: WINTER_CAP
+      type: number
+    - name: WINTR_PEAK
+      type: number
+    - name: WSALE_MWH
+      type: number
+    - name: YEAR
+      type: string
+    - name: ZIP
+      type: string
+    - name: geometry
+      type: geojson
+      description: EPSG:4326
+  opendata:
+    bbox_column: bbox

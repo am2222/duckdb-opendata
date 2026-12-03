@@ -1,0 +1,57 @@
+# Weekly: re-read every generated ArcGIS recipe's service and open a PR when layers or fields changed.
+name: ArcGIS sync
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"  # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+
+      - name: Sync recipes
+        id: sync
+        # a service that is down fails only its own recipe; the others are still written
+        run: |
+          set -o pipefail
+          uv run opendata arcgis sync 2>&1 | tee sync.log || echo "partial=true" >> "$GITHUB_OUTPUT"
+          {
+            echo 'report<<EOF'
+            cat sync.log
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild bundle and extension header
+        run: uv run opendata build
+
+      - name: Live-test the changed recipes
+        run: |
+          ids=$(git diff --name-only -- recipes | xargs -r uv run python -c '
+          import sys, yaml
+          print(" or ".join(yaml.safe_load(open(p))["metadata"]["opendata"]["id"] for p in sys.argv[1:]))')
+          if [ -n "$ids" ]; then
+            uv run pytest -m live python/tests/test_recipes.py -k "http_client and ($ids)"
+          fi
+
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: bot/arcgis-sync
+          commit-message: "chore(recipes): sync ArcGIS services"
+          title: "chore(recipes): sync ArcGIS services"
+          body: |
+            `opendata arcgis sync` found changes in the services below (`+` new layer, `-` removed layer, `~` changed fields).
+            Removed layers drop their functions: check whether that is a breaking change before merging.
+
+            ```
+            ${{ steps.sync.outputs.report }}
+            ```
+          labels: recipes, automated
