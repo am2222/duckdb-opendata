@@ -77,7 +77,19 @@ for path in RECIPES:
         LIVE_CASES.append(pytest.param(by_stream[t["stream"]], case, id=f"{recipe.id}_{t['stream']}_{i}"))
 
 
+# A source that is down for a moment, or over a per-minute quota (ArcGIS Online: {"code":429 ...}, "Retry after
+# 60 sec"), gets two more tries a minute apart. Only these errors: anything else fails at once, and a source still
+# failing after the retries fails the run. CI runners share IPs, so they meet quotas a laptop does not.
+TRANSIENT = [
+    r"HTTP -1 ",  # no response: connection, TLS or DNS failure
+    r"HTTP 5(02|03|04) ",
+    r"HTTP 429 ",
+    r'"code": ?(429|503)',  # an error document behind HTTP 200
+]
+
+
 @pytest.mark.live
+@pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
 @pytest.mark.parametrize("compiled, case", LIVE_CASES)
 def test_live(con, compiled, case):
     if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_http_get'").fetchone()[0]:
@@ -93,9 +105,13 @@ def test_live(con, compiled, case):
     call = _call(compiled, config)
     shown = _call(compiled, {**config, **{k: "***" for k in case["credentials"] if k in config}})  # for messages
     if "expect_error" in case:
-        with pytest.raises(duckdb.Error, match=case["expect_error"]):
-            con.execute(f"FROM {call}").fetchall()  # noqa: the key is never in a message: the error is expected
-        return
+        try:
+            con.execute(f"FROM {call}").fetchall()
+        except duckdb.Error as e:
+            if not re.search(case["expect_error"], str(e)):
+                raise  # a different error: a transient one is retried, anything else fails
+            return
+        pytest.fail(f"{shown} did not fail with {case['expect_error']!r}")
     con.execute(f"CREATE TEMP TABLE result AS FROM {call}")
     n = con.execute("SELECT count(*) FROM result").fetchone()[0]
     assert n >= case.get("min_rows", 1), f"{shown} returned {n} rows"
