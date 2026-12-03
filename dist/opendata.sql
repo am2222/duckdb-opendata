@@ -2,6 +2,7 @@
 -- Load: .read it locally, or SELECT load_macro_from_url('<url of this file>') (webmacro, from query_farm).
 -- With the opendata extension installed, none of this is needed: INSTALL opendata FROM community.
 SET allow_extension_repositories = 'allowed';
+CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';
 INSTALL http_client FROM query_farm;
 LOAD http_client FROM query_farm;
 INSTALL spatial;

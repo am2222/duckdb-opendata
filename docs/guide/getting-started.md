@@ -14,6 +14,7 @@ Without the extension, load the same functions as SQL macros. Their requests go 
 
 ```sql
 SET allow_extension_repositories = 'allowed';
+CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';   -- once per machine
 INSTALL webmacro FROM query_farm; LOAD webmacro FROM query_farm;
 SELECT load_macro_from_url('https://raw.githubusercontent.com/am2222/duckdb-opendata/main/dist/opendata.sql');
 ```

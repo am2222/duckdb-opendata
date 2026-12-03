@@ -469,7 +469,9 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
 BACKENDS = {
     # DuckDB 2.0+: http_client is distributed by Query.Farm, not the community repository
     "http_client": {
+        # query_farm is not built in: register it (its signing keys are fetched and pinned) unless it is already
         "load": "SET allow_extension_repositories = 'allowed';\n"
+                "CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';\n"
                 "INSTALL http_client FROM query_farm;\nLOAD http_client FROM query_farm;\n",
         "fetch": "http_get(url)",  # JSON {status, reason, body}
         "status": "(r->>'$.status')::INT",

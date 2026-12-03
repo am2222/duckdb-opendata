@@ -72,7 +72,11 @@ def con(request):
         c.execute(f"LOAD '{EXTENSION}'")
     else:
         c = duckdb.connect()
-        c.execute("SET allow_extension_repositories = 'allowed'; INSTALL http_client FROM query_farm; LOAD http_client FROM query_farm;")
+        c.execute(
+            "SET allow_extension_repositories = 'allowed';"
+            "CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';"
+            "INSTALL http_client FROM query_farm; LOAD http_client FROM query_farm;"
+        )
     # both retry transient errors in DuckDB's HTTP layer; keep the waits short for the fake API
     c.execute("SET http_retries = 2; SET http_retry_wait_ms = 5; SET http_retry_backoff = 1")
     yield c

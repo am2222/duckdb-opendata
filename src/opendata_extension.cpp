@@ -73,7 +73,7 @@ static HttpResult HttpGetOnce(DatabaseInstance &db, HTTPTransportManager::Sessio
 	};
 	HTTPHeaders headers(db);
 	GetRequestInfo request(url, headers, params, response_handler, content_handler);
-	request.try_request = true; // return failed responses instead of throwing
+	request.try_request = true;    // return failed responses instead of throwing
 	request.retry_budget = budget; // transport and status retries share the operation's budget
 	auto response = session.Request(request);
 	if (!response) {

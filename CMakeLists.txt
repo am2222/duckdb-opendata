@@ -10,7 +10,9 @@ project(
   ${TARGET_NAME}
   VERSION 0.0.0 # x-release-please-version
   LANGUAGES CXX C
-  DESCRIPTION "DuckDB extension: public data sources as table functions, from declarative recipes")
+  DESCRIPTION
+    "DuckDB extension: public data sources as table functions, from declarative recipes"
+)
 
 set(CMAKE_CXX_STANDARD
     "17"
