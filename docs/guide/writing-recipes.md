@@ -107,9 +107,10 @@ source on every pull request that changes the recipe, and every night:
 
 ```sh
 uv run opendata validate
-uv run opendata build            # dist/opendata.sql, the extension header and these docs pages
+uv run opendata build            # dist/opendata.sql and the extension header
 uv run pytest
 uv run pytest -m live -k <id>
 ```
 
-Commit the recipe with what `opendata build` wrote, and open a pull request.
+Commit the recipe with what `opendata build` wrote, and open a pull request. Its reference page is
+generated when the docs site is built; to preview it, run `npm run dev` in `docs/`.

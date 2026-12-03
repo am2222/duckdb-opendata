@@ -63,8 +63,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="opendata", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("validate", help="check recipes against the Airbyte schema and the compiler subset")
-    b = sub.add_parser("build", help=f"write {BUNDLE.relative_to(ROOT)}, the extension header and the reference pages")
+    b = sub.add_parser("build", help=f"write {BUNDLE.relative_to(ROOT)} and the extension header")
     b.add_argument("--check", action="store_true", help="fail if the committed bundle is out of date")
+    sub.add_parser("docs", help="write the docs site's reference pages and catalog (not committed)")
     g = sub.add_parser("arcgis", help="generate recipes from ArcGIS REST services")
     gsub = g.add_subparsers(dest="arcgis_cmd", required=True)
     add = gsub.add_parser("add", help="write a recipe with one function per feature layer of a service")
@@ -87,12 +88,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "validate":
         print(f"{len(recipe_paths())} recipes OK")
         return 0
-    outputs = {BUNDLE: build_bundle(recipe_paths()), HEADER: macros_header(recipe_paths())}
-    outputs |= {DOCS / rel: text for rel, text in docs.build_pages(recipe_paths(), ROOT).items()}
-    # a page of a recipe that no longer exists
-    orphans = sorted(set((DOCS / "sources").glob("*.md")) - set(outputs))
-    if args.check:
-        stale = [p for p, text in outputs.items() if not p.exists() or p.read_text() != text] + orphans
+    if args.cmd == "docs":
+        outputs = {DOCS / rel: text for rel, text in docs.build_pages(recipe_paths(), ROOT).items()}
+        # a page of a recipe that no longer exists
+        orphans = sorted(set((DOCS / "sources").glob("*.md")) - set(outputs))
+    else:
+        outputs = {BUNDLE: build_bundle(recipe_paths()), HEADER: macros_header(recipe_paths())}
+        orphans = []
+    if getattr(args, "check", False):
+        stale = [p for p, text in outputs.items() if not p.exists() or p.read_text() != text]
         if stale:
             print(f"out of date: {', '.join(str(p.relative_to(ROOT)) for p in stale)}: run `uv run opendata build`", file=sys.stderr)
             return 1

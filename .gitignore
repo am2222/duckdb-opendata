@@ -11,4 +11,8 @@ testext
 node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+# generated from recipes/ by `opendata docs` (the docs workflow runs it)
+docs/sources/
+docs/.vitepress/sources.json
+docs/.vitepress/catalog.json
 .cache/
