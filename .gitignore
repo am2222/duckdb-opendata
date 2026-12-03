@@ -19,3 +19,6 @@ docs/.vitepress/catalog.json
 
 # local credentials (API keys for live tests)
 .env
+
+# browser screenshots from local docs checks
+.playwright-mcp/
