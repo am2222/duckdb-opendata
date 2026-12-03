@@ -1,0 +1,120 @@
+# National Wetlands Inventory: one ArcGIS MapServer layer.
+#
+# The pattern for any ArcGIS REST layer (MapServer or FeatureServer):
+#   1. url_base + path: the layer URL + /query
+#   2. request_parameters: f=geojson, outSR=4326, the bbox, orderByFields (stable paging), outFields
+#   3. OffsetIncrement on resultOffset / resultRecordCount
+#   4. page_size maximum = the layer's maxRecordCount (see <layer url>?f=json). A page_size above it
+#      gets short pages, and a short page ends paging, so rows would be silently dropped.
+#   5. FAIL on an {"error": ...} body: ArcGIS answers HTTP 200 for a bad query
+version: 7.49.0
+type: DeclarativeSource
+description: U.S. Fish & Wildlife Service National Wetlands Inventory (NWI) wetland polygons.
+
+metadata:
+  opendata:
+    id: usfws
+    homepage: https://www.fws.gov/program/national-wetlands-inventory
+    license: Public Domain (U.S. Government work)
+    attribution: U.S. Fish & Wildlife Service National Wetlands Inventory
+    maintainers: [majid]
+    streams:
+      wetlands: { title: National Wetlands Inventory }
+    tests:
+      # Jackson, MS: 2,462 polygons on 2026-12-03, i.e. 5 pages of 500
+      - stream: wetlands
+        config: { bbox: "-90.35,32.20,-90.05,32.45" }
+        min_rows: 2000
+        columns: { WETLAND_TYPE: VARCHAR, ATTRIBUTE: VARCHAR, ACRES: DOUBLE, geometry: GEOMETRY }
+        expect_sql: "SELECT count(*) = count(DISTINCT OBJECTID) FROM result"
+      - stream: wetlands
+        config: { bbox: "-90.35,32.20,-90.05,32.45", where: "ACRES >= 10" }
+        min_rows: 10
+        expect_sql: "SELECT bool_and(ACRES >= 10) FROM result"
+      - stream: wetlands
+        config: { bbox: "-90.35,32.20,-90.05,32.45", page_size: 1000 }
+        expect_error: "page_size must be <= 500"
+
+spec:
+  type: Spec
+  documentation_url: https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [bbox]
+    properties:
+      bbox:
+        type: string
+        description: "west,south,east,north in EPSG:4326"
+        examples: ["-90.35,32.20,-90.05,32.45"]
+      where:  # no default: a query without `where` returns everything in the bbox. Never default to 1=1:
+        # some agency firewalls read `where=1=1` as SQL injection (USGS blocked it from an older HTTP client)
+        type: string
+        description: ArcGIS WHERE clause on the layer's fields
+        examples:
+          - "ACRES >= 1"
+          - "WETLAND_TYPE = 'Freshwater Forested/Shrub Wetland'"
+      page_size:
+        type: integer
+        default: 500
+        minimum: 1
+        maximum: 500
+        description: features per request (the layer's maxRecordCount is 500)
+
+check:
+  type: CheckStream
+  stream_names: [wetlands]
+
+streams:
+  - type: DeclarativeStream
+    name: wetlands
+    primary_key: [OBJECTID]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer
+        path: /0/query
+        http_method: GET
+        request_parameters:
+          f: geojson
+          outSR: "4326"
+          inSR: "4326"
+          outFields: OBJECTID,WETLAND_TYPE,ATTRIBUTE,ACRES
+          orderByFields: OBJECTID
+          geometryType: esriGeometryEnvelope
+          spatialRel: esriSpatialRelIntersects
+          geometry: "{{ config['bbox'] }}"
+          where: "{{ config['where'] }}"
+          maxAllowableOffset: "0.00005"   # ~5 m simplification, as in game-agent's sources.py
+        error_handler:
+          type: DefaultErrorHandler
+          max_retries: 6   # NWI answers 503 under load; SQL cannot sleep between retries
+          response_filters:
+            - type: HttpResponseFilter
+              action: FAIL
+              predicate: "{{ 'error' in response }}"
+              error_message: API error
+      paginator:
+        type: DefaultPaginator
+        pagination_strategy:
+          type: OffsetIncrement
+          page_size: "{{ config['page_size'] }}"
+        page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: resultRecordCount }
+        page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: resultOffset }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [features] }
+    transformations:
+      - type: DpathFlattenFields
+        field_path: [properties]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          OBJECTID: { type: integer }
+          WETLAND_TYPE: { type: [string, "null"], description: "e.g. Freshwater Forested/Shrub Wetland, Riverine" }
+          ATTRIBUTE: { type: [string, "null"], description: Cowardin classification code }
+          ACRES: { type: [number, "null"], description: area in acres }
+          geometry: { type: object, format: geojson, description: "polygon, EPSG:4326" }

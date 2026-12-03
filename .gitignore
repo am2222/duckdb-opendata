@@ -1,0 +1,14 @@
+__pycache__/
+.venv/
+.pytest_cache/
+*.duckdb
+build
+.idea
+cmake-build-debug
+duckdb_unittest_tempdir/
+.DS_Store
+testext
+node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+.cache/

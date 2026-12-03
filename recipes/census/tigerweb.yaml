@@ -1,0 +1,114 @@
+# U.S. Census Bureau TIGERweb boundaries. Two streams share one requester via definitions/$ref.
+version: 7.49.0
+type: DeclarativeSource
+description: Census tracts and block groups (current TIGERweb vintage) from the Census Bureau's ArcGIS service.
+
+metadata:
+  opendata:
+    id: census
+    homepage: https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html
+    license: Public Domain (U.S. Government work)
+    attribution: U.S. Census Bureau TIGERweb
+    maintainers: [majid]
+    streams:
+      tracts: { title: "Census tracts (TIGERweb, current)" }
+      block_groups: { title: "Census block groups (TIGERweb, current)" }
+    tests:
+      - stream: tracts
+        config: { bbox: "-90.35,32.20,-90.05,32.45" }
+        min_rows: 50
+        columns: { GEOID: VARCHAR, NAME: VARCHAR, AREALAND: DOUBLE, geometry: GEOMETRY }
+        expect_sql: "SELECT bool_and(length(GEOID) = 11) FROM result"
+      - stream: block_groups
+        config: { bbox: "-90.35,32.20,-90.05,32.45", page_size: 40 }
+        min_rows: 100
+        expect_sql: "SELECT count(*) = count(DISTINCT GEOID) FROM result"
+
+spec:
+  type: Spec
+  documentation_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [bbox]
+    properties:
+      bbox:
+        type: string
+        description: "west,south,east,north in EPSG:4326"
+      where:  # no default: a query without `where` returns everything in the bbox. Never default to 1=1:
+        # some agency firewalls read `where=1=1` as SQL injection (USGS blocked it from an older HTTP client)
+        type: string
+        description: "ArcGIS WHERE clause, e.g. STATE = '28'"
+      page_size:
+        type: integer
+        default: 1000
+        description: features per request
+
+check:
+  type: CheckStream
+  stream_names: [tracts]
+
+definitions:
+  arcgis_query:
+    type: HttpRequester
+    url_base: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer
+    path: "/{{ parameters.layer }}/query"
+    http_method: GET
+    request_parameters:
+      f: geojson
+      outSR: "4326"
+      inSR: "4326"
+      outFields: GEOID,STATE,COUNTY,NAME,AREALAND,AREAWATER,OBJECTID
+      orderByFields: OBJECTID
+      geometryType: esriGeometryEnvelope
+      spatialRel: esriSpatialRelIntersects
+      geometry: "{{ config['bbox'] }}"
+      where: "{{ config['where'] }}"
+    error_handler:
+      type: DefaultErrorHandler
+      max_retries: 3
+      response_filters:
+        - type: HttpResponseFilter
+          action: FAIL
+          predicate: "{{ 'error' in response }}"
+          error_message: API error
+  arcgis_paginator:
+    type: DefaultPaginator
+    pagination_strategy:
+      type: OffsetIncrement
+      page_size: "{{ config['page_size'] }}"
+    page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: resultRecordCount }
+    page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: resultOffset }
+  boundary_stream:
+    type: DeclarativeStream
+    primary_key: [GEOID]
+    retriever:
+      type: SimpleRetriever
+      requester: { $ref: "#/definitions/arcgis_query" }
+      paginator: { $ref: "#/definitions/arcgis_paginator" }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [features] }
+    transformations:
+      - type: DpathFlattenFields
+        field_path: [properties]
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          GEOID: { type: string }
+          STATE: { type: string, description: state FIPS }
+          COUNTY: { type: string, description: county FIPS }
+          NAME: { type: string }
+          AREALAND: { type: number, description: "land area, m²" }
+          AREAWATER: { type: number, description: "water area, m²" }
+          geometry: { type: object, format: geojson, description: "polygon, EPSG:4326" }
+
+streams:
+  - $ref: "#/definitions/boundary_stream"
+    name: tracts
+    $parameters: { layer: "0" }
+  - $ref: "#/definitions/boundary_stream"
+    name: block_groups
+    $parameters: { layer: "1" }

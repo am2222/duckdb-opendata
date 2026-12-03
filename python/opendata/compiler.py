@@ -1,0 +1,617 @@
+"""Compile Airbyte declarative manifests (recipes) into DuckDB table macros.
+
+A recipe is a valid Airbyte low-code manifest. This compiler supports a subset of
+its components (see spec/SUBSET.md) and refuses anything else with a clear error,
+so a recipe never compiles to SQL that silently does less than the manifest says.
+
+Every stream becomes one table macro, `<recipe id>_<stream name>`:
+
+- each `config[...]` the stream reads becomes a macro parameter: required ones
+  are positional, optional ones named with the spec's default (or NULL, which
+  drops the request parameter from the URL);
+- pages are fetched in a recursive CTE with the `http_client` extension, because
+  `read_json` only takes constant URLs and so cannot follow pagination;
+- columns come from the stream's inline JSON schema.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import yaml
+
+AIRBYTE_SCHEMA = Path(__file__).resolve().parents[2] / "spec" / "airbyte_declarative_component_schema.yaml"
+
+# Interpolation forms we can translate: {{ config['x'] }}, {{ config.x }}, {{ parameters['x'] }}, {{ parameters.x }}
+_REF = re.compile(r"\{\{\s*(config|parameters)(?:\[\s*['\"]([A-Za-z_][\w]*)['\"]\s*\]|\.([A-Za-z_]\w*))\s*\}\}")
+_ANY_JINJA = re.compile(r"\{\{.*?\}\}|\{%.*?%\}")
+_IN_RESPONSE = re.compile(r"^\{\{\s*['\"]([\w.-]+)['\"]\s+in\s+response\s*\}\}$")
+
+_JSON_TO_DUCKDB = {"string": "VARCHAR", "integer": "BIGINT", "number": "DOUBLE", "boolean": "BOOLEAN"}
+
+
+class CompileError(ValueError):
+    pass
+
+
+@dataclass
+class Param:
+    name: str
+    required: bool
+    default: Any = None
+    description: str = ""
+    schema: dict[str, Any] = field(default_factory=dict)  # its JSON Schema (type, minimum, enum, examples)
+
+
+@dataclass
+class Column:
+    name: str
+    sql: str  # expression over the record `_r`
+    type: str  # DuckDB type
+    description: str = ""
+
+
+@dataclass
+class CompiledStream:
+    macro: str
+    recipe_id: str
+    stream: str
+    title: str
+    params: list[Param]
+    columns: list[Column]
+    sql: str
+    needs_spatial: bool = False
+
+
+@dataclass
+class Recipe:
+    path: Path
+    manifest: dict[str, Any]
+    meta: dict[str, Any] = field(default_factory=dict)
+    kind: str = "airbyte"  # or "datapackage": a file recipe (opendata.files)
+
+    @property
+    def id(self) -> str:
+        return self.meta["id"]
+
+
+def load_recipe(path: Path) -> Recipe:
+    from opendata import files
+
+    if files.is_datapackage(path):
+        return files.load_package(path)
+    manifest = yaml.safe_load(path.read_text())
+    meta = (manifest.get("metadata") or {}).get("opendata")
+    if not meta or "id" not in meta:
+        raise CompileError(f"{path}: metadata.opendata.id is required")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", meta["id"]):
+        raise CompileError(f"{path}: id must be lower_snake_case, got {meta['id']!r}")
+    return Recipe(path, manifest, meta)
+
+
+# ---------------------------------------------------------------- $ref / $parameters
+
+
+def _resolve_refs(node: Any, root: dict[str, Any], seen: tuple[str, ...] = ()) -> Any:
+    """Inline `$ref: "#/definitions/..."`; sibling keys override the referenced ones (as in Airbyte)."""
+    if isinstance(node, list):
+        return [_resolve_refs(n, root, seen) for n in node]
+    if not isinstance(node, dict):
+        return node
+    if "$ref" in node:
+        ref = node["$ref"]
+        if not ref.startswith("#/") or ref in seen:
+            raise CompileError(f"unsupported or circular $ref {ref!r}")
+        target: Any = root
+        for part in ref[2:].split("/"):
+            target = target[part]
+        merged = copy.deepcopy(_resolve_refs(target, root, seen + (ref,)))
+        merged.update({k: v for k, v in node.items() if k != "$ref"})
+        node = merged
+    return {k: _resolve_refs(v, root, seen) for k, v in node.items()}
+
+
+def _collect_parameters(stream: dict[str, Any]) -> dict[str, Any]:
+    """Airbyte propagates `$parameters` down the tree; we only need them on the stream and requester."""
+    params = dict(stream.get("$parameters") or {})
+    for path in (("retriever",), ("retriever", "requester")):
+        node: Any = stream
+        for key in path:
+            node = (node or {}).get(key)
+        params.update((node or {}).get("$parameters") or {})
+    return params
+
+
+# ---------------------------------------------------------------- SQL helpers
+
+
+def _sql_str(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def _ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _json_path(keys: list[str]) -> str:
+    return _sql_str("$" + "".join("." + '"' + k.replace('"', '\\"') + '"' for k in keys))
+
+
+class _Template:
+    """An interpolated string translated to a SQL expression, plus the config keys it reads."""
+
+    def __init__(self, raw: Any, parameters: dict[str, Any], where: str):
+        raw = str(raw)
+        leftover = _ANY_JINJA.search(_REF.sub("", raw))
+        if leftover:
+            raise CompileError(f"{where}: interpolation {leftover.group(0)!r} is not supported (only config/parameters lookups)")
+        # parts: ("lit", text) | ("cfg", key); `parameters` are known now, so they become literals
+        parts: list[tuple[str, str]] = []
+        pos = 0
+        for m in _REF.finditer(raw):
+            parts.append(("lit", raw[pos : m.start()]))
+            scope, key = m.group(1), m.group(2) or m.group(3)
+            if scope == "parameters":
+                if key not in parameters:
+                    raise CompileError(f"{where}: $parameters has no {key!r}")
+                parts.append(("lit", str(parameters[key])))
+            else:
+                parts.append(("cfg", key))
+            pos = m.end()
+        parts.append(("lit", raw[pos:]))
+        merged: list[tuple[str, str]] = []
+        for kind, val in parts:
+            if kind == "lit" and not val:
+                continue
+            if kind == "lit" and merged and merged[-1][0] == "lit":
+                merged[-1] = ("lit", merged[-1][1] + val)
+            else:
+                merged.append((kind, val))
+        self.parts = merged
+        self.config_keys = [v for k, v in merged if k == "cfg"]
+        self.is_literal = not self.config_keys
+        self.text = "".join(v for _, v in merged) if self.is_literal else None
+        self.sql = " || ".join(_sql_str(v) if k == "lit" else f"{_ident(v)}::VARCHAR" for k, v in merged) or "''"
+
+
+# ---------------------------------------------------------------- stream compilation
+
+
+def _check_type(node: dict[str, Any], allowed: tuple[str, ...], where: str) -> str:
+    t = (node or {}).get("type")
+    if t not in allowed:
+        raise CompileError(f"{where}: type {t!r} is not supported (supported: {', '.join(allowed)})")
+    return t
+
+
+def _request_option(opt: dict[str, Any] | None, where: str) -> str | None:
+    if not opt:
+        return None
+    _check_type(opt, ("RequestOption",), where)
+    if opt.get("inject_into") != "request_parameter":
+        raise CompileError(f"{where}: only inject_into: request_parameter is supported")
+    return opt["field_name"]
+
+
+def _columns(stream: dict[str, Any], flatten: list[list[str]]) -> list[Column]:
+    """One column per property of the inline schema (or a single JSON `record` without one)."""
+    loader = stream.get("schema_loader")
+    whole = [Column("record", "_r", "JSON", "the whole record")]
+    if not loader:
+        return whole
+    _check_type(loader, ("InlineSchemaLoader",), f"stream {stream.get('name')} schema_loader")
+    props = (loader.get("schema") or {}).get("properties") or {}
+    if not props:
+        return whole
+    out = []
+    for name, spec in props.items():
+        types = spec.get("type", "string")
+        types = [t for t in (types if isinstance(types, list) else [types]) if t != "null"]
+        jtype = types[0] if types else "string"
+        desc = str(spec.get("description", ""))
+        # DpathFlattenFields lifts the keys of each flattened object to the top of the record
+        paths = [_json_path(f + [name]) for f in flatten] + [_json_path([name])]
+        if jtype in _JSON_TO_DUCKDB:
+            texts = [f"(_r->>{p})" for p in paths]
+            expr = texts[0] if len(texts) == 1 else f"COALESCE({', '.join(texts)})"
+            out.append(Column(name, f"TRY_CAST({expr} AS {_JSON_TO_DUCKDB[jtype]})", _JSON_TO_DUCKDB[jtype], desc))
+            continue
+        vals = [f"(_r->{p})" for p in paths]
+        expr = vals[0] if len(vals) == 1 else f"COALESCE({', '.join(vals)})"
+        if spec.get("format") == "geojson":  # a GeoJSON geometry object -> GEOMETRY (needs spatial)
+            out.append(Column(name, f"ST_GeomFromGeoJSON({expr})", "GEOMETRY", desc))
+        else:  # other objects / arrays stay JSON
+            out.append(Column(name, expr, "JSON", desc))
+    return out
+
+
+def _arg_checks(macro: str, params: list[Param]) -> list[tuple[str, str]]:
+    """(condition, message) from each argument's JSON Schema: minimum, maximum, enum."""
+    out = []
+    for p in params:
+        col = _ident(p.name)
+        sch = p.schema
+        if "minimum" in sch:
+            out.append((f"{col}::DOUBLE < {sch['minimum']!r}", f"{p.name} must be >= {sch['minimum']}"))
+        if "maximum" in sch:
+            out.append((f"{col}::DOUBLE > {sch['maximum']!r}", f"{p.name} must be <= {sch['maximum']}"))
+        if "enum" in sch:
+            values = ", ".join(_sql_str(str(v)) for v in sch["enum"])
+            out.append((f"{col}::VARCHAR NOT IN ({values})", f"{p.name} must be one of {', '.join(map(str, sch['enum']))}"))
+    return [(c, f"opendata {macro}: {m}") for c, m in out]
+
+
+def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream:
+    stream = _resolve_refs(raw_stream, recipe.manifest)
+    name = stream.get("name") or ""
+    where = f"{recipe.path.name}: stream {name!r}"
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        raise CompileError(f"{where}: stream name must be lower_snake_case")
+    _check_type(stream, ("DeclarativeStream",), where)
+    for unsupported in ("incremental_sync", "state_migrations", "file_uploader"):
+        if stream.get(unsupported):
+            raise CompileError(f"{where}: {unsupported} is not supported")
+    parameters = _collect_parameters(stream)
+    retriever = stream["retriever"]
+    _check_type(retriever, ("SimpleRetriever",), f"{where} retriever")
+    for unsupported in ("partition_router", "decoder", "page_size_reduction", "request_window_splitting"):
+        if retriever.get(unsupported):
+            raise CompileError(f"{where}: retriever.{unsupported} is not supported")
+
+    # --- requester -> URL expression
+    req = retriever["requester"]
+    _check_type(req, ("HttpRequester",), f"{where} requester")
+    if req.get("http_method", "GET") != "GET":
+        raise CompileError(f"{where}: only GET is supported")
+    for unsupported in ("authenticator", "request_body_json", "request_body_data", "request_body", "request_headers"):
+        if req.get(unsupported):
+            raise CompileError(f"{where}: requester.{unsupported} is not supported yet")
+    if req.get("url"):
+        url = _Template(req["url"], parameters, f"{where} url")
+    else:
+        base = str(req.get("url_base", "")).rstrip("/")
+        path = str(req.get("path", ""))
+        url = _Template(base + ("/" + path.lstrip("/") if path else ""), parameters, f"{where} url")
+    config_keys = list(url.config_keys)
+
+    query_parts: list[str] = []  # SQL expressions, each '&k=v' or NULL (dropped)
+    for key, value in (req.get("request_parameters") or {}).items():
+        t = _Template(value, parameters, f"{where} request_parameters.{key}")
+        config_keys += t.config_keys
+        if t.is_literal:  # encoded now, so the generated SQL stays readable
+            query_parts.append(("lit", "&" + quote(str(key), safe="") + "=" + quote(t.text, safe=",*")))
+        else:  # NULL config -> the whole '&k=v' part is NULL -> COALESCE drops it
+            query_parts.append(("sql", f"COALESCE('&{quote(str(key), safe='')}=' || url_encode({t.sql}), '')"))
+
+    # --- paginator
+    paginator = retriever.get("paginator")
+    page_size_sql = None
+    page_size_param = page_token_param = None
+    strategy = None
+    if paginator and paginator.get("type") != "NoPagination":
+        _check_type(paginator, ("DefaultPaginator",), f"{where} paginator")
+        strategy = paginator["pagination_strategy"]
+        stype = _check_type(strategy, ("OffsetIncrement", "PageIncrement"), f"{where} pagination_strategy")
+        if "page_size" not in strategy:
+            raise CompileError(f"{where}: {stype} needs page_size (it is the stop condition: a short page ends paging)")
+        ps = _Template(strategy["page_size"], parameters, f"{where} page_size")
+        config_keys += ps.config_keys
+        page_size_sql = f"({ps.sql})::BIGINT"
+        page_size_param = _request_option(paginator.get("page_size_option"), f"{where} page_size_option")
+        page_token_param = _request_option(paginator.get("page_token_option"), f"{where} page_token_option")
+        if not page_token_param:
+            raise CompileError(f"{where}: page_token_option is required")
+
+    # --- record selector, transformations, schema
+    selector = retriever["record_selector"]
+    _check_type(selector, ("RecordSelector",), f"{where} record_selector")
+    if selector.get("record_filter"):
+        raise CompileError(f"{where}: record_filter is not supported yet")
+    extractor = selector["extractor"]
+    _check_type(extractor, ("DpathExtractor",), f"{where} extractor")
+    field_path = [str(p) for p in extractor.get("field_path") or []]
+    if any("*" in p or "{{" in p for p in field_path):
+        raise CompileError(f"{where}: wildcards/interpolation in field_path are not supported")
+    records_path = _json_path(field_path)
+    flatten = []
+    for tr in stream.get("transformations") or []:
+        _check_type(tr, ("DpathFlattenFields",), f"{where} transformations")
+        flatten.append([str(p) for p in tr["field_path"]])
+
+    # --- error handler -> body predicates that FAIL. Retries are not compiled: http_client retries
+    # transient errors itself, with DuckDB's http_retries / http_retry_wait_ms / http_retry_backoff
+    handler = req.get("error_handler") or {}
+    fail_keys: list[tuple[str, str]] = []
+    if handler:
+        _check_type(handler, ("DefaultErrorHandler",), f"{where} error_handler")
+        for f in handler.get("response_filters") or []:
+            _check_type(f, ("HttpResponseFilter",), f"{where} response_filters")
+            m = _IN_RESPONSE.match(str(f.get("predicate", "")))
+            if f.get("action") != "FAIL" or not m:
+                raise CompileError(f"{where}: only response_filters with action FAIL and predicate \"{{{{ 'key' in response }}}}\" are supported")
+            fail_keys.append((m.group(1), str(f.get("error_message") or f"API error ({m.group(1)})")))
+
+    # --- macro parameters from the spec
+    conn = ((recipe.manifest.get("spec") or {}).get("connection_specification")) or {}
+    props = conn.get("properties") or {}
+    required = conn.get("required") or []
+    seen: list[str] = []
+    for k in config_keys:
+        if k not in seen:
+            seen.append(k)
+    missing = [k for k in seen if k not in props]
+    if missing:
+        raise CompileError(f"{where}: config keys {missing} are not declared in spec.connection_specification.properties")
+    params = [Param(k, k in required, props[k].get("default"), props[k].get("description", ""), props[k]) for k in seen]
+    params.sort(key=lambda p: (not p.required, seen.index(p.name)))
+    for p in params:
+        if p.required and p.default is not None:
+            raise CompileError(f"{where}: {p.name} is required and has a default; pick one")
+
+    macro = f"{recipe.id}_{name}"
+    title = stream.get("title") or (recipe.meta.get("streams") or {}).get(name, {}).get("title") or name
+    columns = _columns(stream, flatten)
+    sql = _render_macro(
+        macro=macro,
+        params=params,
+        arg_checks=_arg_checks(macro, params),
+        url_sql=url.sql,
+        query_parts=query_parts,
+        strategy=strategy,
+        page_size_sql=page_size_sql,
+        page_size_param=page_size_param,
+        page_token_param=page_token_param,
+        records_path=records_path,
+        columns=columns,
+        fail_keys=fail_keys,
+    )
+    needs_spatial = any(c.type == "GEOMETRY" for c in columns)
+    return CompiledStream(macro, recipe.id, name, title, params, columns, sql, needs_spatial)
+
+
+def _param_sql(p: Param) -> str:
+    if p.required:
+        return _ident(p.name)
+    d = p.default
+    if d is None:
+        lit = "NULL"
+    elif isinstance(d, bool):
+        lit = "true" if d else "false"
+    elif isinstance(d, (int, float)):
+        lit = repr(d)
+    else:
+        lit = _sql_str(str(d))
+    return f"{_ident(p.name)} := {lit}"
+
+
+def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, page_size_sql, page_size_param,
+                  page_token_param, records_path, columns, fail_keys) -> str:
+    merged: list[tuple[str, str]] = []
+    for kind, q in query_parts:  # adjacent literals become one string
+        if kind == "lit" and merged and merged[-1][0] == "lit":
+            merged[-1] = ("lit", merged[-1][1] + q)
+        else:
+            merged.append((kind, q))
+    base_query = [_sql_str(q) if kind == "lit" else q for kind, q in merged]
+    if page_size_param:
+        base_query.append(f"'&{page_size_param}=' || {page_size_sql}::VARCHAR")
+
+    def url_with(token_sql: str | None) -> str:
+        parts = list(base_query)
+        if token_sql is not None:
+            parts.append(f"'&{page_token_param}=' || ({token_sql})::VARCHAR")
+        if not parts:
+            return url_sql
+        q = " || ".join(parts)
+        # first '&' becomes '?' (or stays '&' when the URL already has a query string)
+        return f"_opendata_url({url_sql}, {q})"
+
+    n_records = f"json_array_length(_opendata_text(_resp)::JSON, {records_path})"
+    checks = "".join(
+        f"WHEN json_exists(_body, {_json_path(key.split('.'))}) "
+        f"THEN error({_sql_str('opendata ' + macro + ': ' + msg + ': ')} || left((_body->{_json_path(key.split('.'))})::VARCHAR, 300))\n         "
+        for key, msg in fail_keys
+    )
+    cols = ",\n  ".join(f"{c.sql} AS {_ident(c.name)}" for c in columns)
+
+    # One row per page. Each row's _resp is materialised by the recursive CTE, so every request is
+    # sent exactly once (a macro argument or subquery referenced twice would send it twice).
+    if strategy is None:
+        first_token, init_token, next_token = None, "0", None
+    elif strategy["type"] == "OffsetIncrement":
+        first_token = "0" if strategy.get("inject_on_first_request") else None
+        init_token, next_token = "0", f"_token + {n_records}"
+    else:  # PageIncrement
+        start = int(strategy.get("start_from_page", 0))
+        first_token = str(start) if strategy.get("inject_on_first_request") else None
+        init_token, next_token = str(start), "_token + 1"
+
+    # argument checks (JSON Schema minimum/maximum/enum) run before the first request
+    first_url = url_with(first_token)
+    if arg_checks:
+        whens = " ".join(f"WHEN {c} THEN error({_sql_str(m)})" for c, m in arg_checks)
+        first_url = f"CASE {whens} ELSE {first_url} END"
+    pages = (
+        f"SELECT 0 AS _page, {init_token}::BIGINT AS _token, _url, _opendata_fetch(_url) AS _resp\n"
+        f"  FROM (SELECT {first_url} AS _url)"
+    )
+    if next_token is not None:  # a full page asks for the next one; a short page ends paging
+        pages += (
+            f"\n  UNION ALL\n"
+            f"  SELECT _page, _token, _url, _opendata_fetch(_url) FROM (\n"
+            f"    SELECT _page + 1 AS _page, {next_token} AS _token, {url_with(next_token)} AS _url FROM _pages\n"
+            f"    WHERE _opendata_ok(_resp) AND {n_records} >= {page_size_sql} AND {n_records} > 0\n  )"
+        )
+    unnest_records = (
+        f"CASE {checks}WHEN json_type(_body, {records_path}) = 'ARRAY' "
+        f"THEN from_json(_body->{records_path}, '[\"JSON\"]') ELSE [_body->{records_path}] END"
+    )
+    return (
+        f"CREATE OR REPLACE MACRO {macro}({', '.join(_param_sql(p) for p in params)}) AS TABLE\n"
+        f"WITH RECURSIVE _pages AS (\n  {pages}\n),\n"
+        # each page's body, or an error naming the HTTP failure
+        f"_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, _url) AS _body FROM _pages),\n"
+        f"_records AS (SELECT unnest({unnest_records}) AS _r FROM _bodies)\n"
+        f"SELECT\n  {cols}\nFROM _records;\n"
+    )
+
+
+# ---------------------------------------------------------------- runtime helpers + bundle
+
+
+# How each backend fetches a URL and reads the response. `_opendata_fetch` must be called once per
+# request (in a CTE column); the accessors only read the value it returned.
+BACKENDS = {
+    # DuckDB 2.0+: http_client is distributed by Query.Farm, not the community repository
+    "http_client": {
+        "load": "SET allow_extension_repositories = 'allowed';\n"
+                "INSTALL http_client FROM query_farm;\nLOAD http_client FROM query_farm;\n",
+        "fetch": "http_get(url)",  # JSON {status, reason, body}
+        "status": "(r->>'$.status')::INT",
+        "reason": "coalesce(r->>'$.reason', '')",
+        "text": "r->>'$.body'",
+    },
+    # the opendata extension: DuckDB's own HTTP client (httpfs settings, secrets, proxy, allowed_directories)
+    "extension": {
+        "load": "",
+        "fetch": "opendata_http_get(url)",  # STRUCT(status INTEGER, reason VARCHAR, body VARCHAR)
+        "status": "r.status",
+        "reason": "coalesce(r.reason, '')",
+        "text": "r.body",
+    },
+}
+
+
+def runtime_sql(backend: str = "http_client") -> str:
+    """Helper macros every recipe macro uses."""
+    b = BACKENDS[backend]
+    out = [
+        "-- runtime helpers",
+        "CREATE OR REPLACE MACRO _opendata_url(base, query) AS\n"
+        "  CASE WHEN query = '' THEN base\n"
+        "       WHEN contains(base, '?') THEN base || query\n"
+        "       ELSE base || '?' || substr(query, 2) END;",
+        f"CREATE OR REPLACE MACRO _opendata_fetch(url) AS {b['fetch']};",
+        f"CREATE OR REPLACE MACRO _opendata_status(r) AS {b['status']};",
+        f"CREATE OR REPLACE MACRO _opendata_text(r) AS {b['text']};",
+        f"CREATE OR REPLACE MACRO _opendata_reason(r) AS {b['reason']};",
+        "CREATE OR REPLACE MACRO _opendata_ok(r) AS _opendata_status(r) BETWEEN 200 AND 299;",
+        "CREATE OR REPLACE MACRO _opendata_body(r, url) AS\n"
+        "  CASE WHEN _opendata_ok(r) THEN _opendata_text(r)::JSON\n"
+        "       ELSE error('opendata: HTTP ' || _opendata_status(r) || ' ' || _opendata_reason(r)\n"
+        "                  || ' from ' || url || ': ' || left(coalesce(_opendata_text(r), ''), 300)) END;",
+    ]
+    return "\n".join(out) + "\n"
+
+
+def compile_recipe(recipe: Recipe) -> list[CompiledStream]:
+    if recipe.kind == "datapackage":
+        from opendata import files
+
+        return files.compile_package(recipe)
+    streams = recipe.manifest.get("streams") or []
+    if not streams:
+        raise CompileError(f"{recipe.path}: no streams")
+    return [compile_stream(recipe, s) for s in streams]
+
+
+def _catalog_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
+    by_id = {r.id: r for r in recipes}
+    rows = []
+    for c in compiled:
+        meta = by_id[c.recipe_id].meta
+        sig = ", ".join(_param_sql(p).replace('"', "") for p in c.params)
+        rows.append(
+            "(" + ", ".join(_sql_str(str(v)) for v in (
+                c.macro, c.recipe_id, c.stream, c.title, f"{c.macro}({sig})",
+                meta.get("license", ""), meta.get("attribution", ""), meta.get("homepage", ""),
+            )) + ")"
+        )
+    return (
+        "CREATE OR REPLACE MACRO opendata_catalog() AS TABLE\n"
+        "SELECT * FROM (VALUES\n  " + ",\n  ".join(rows) + "\n) AS t(macro, recipe, stream, title, usage, license, attribution, homepage);\n"
+    )
+
+
+_SCHEMA_TO_DUCKDB = {**_JSON_TO_DUCKDB, "object": "JSON", "array": "JSON"}
+
+
+def _describe_sql(compiled: list[CompiledStream]) -> str:
+    """opendata_describe(name): one row per argument, then per column, of a function."""
+    rows = []
+    for c in compiled:
+        for p in c.params:
+            t = p.schema.get("type", "string")
+            t = next((x for x in (t if isinstance(t, list) else [t]) if x != "null"), "string")
+            limits = ", ".join(
+                f"{k} {p.schema[k]}" for k in ("minimum", "maximum") if k in p.schema
+            ) or (f"one of {p.schema['enum']}" if "enum" in p.schema else "")
+            examples = "; ".join(str(e) for e in p.schema.get("examples") or [])
+            default = "" if p.required or p.default is None else str(p.default)
+            rows.append((c.macro, "argument", p.name, _SCHEMA_TO_DUCKDB.get(t, "VARCHAR"),
+                         "yes" if p.required else "no", default, p.description, limits, examples))
+        for col in c.columns:
+            rows.append((c.macro, "column", col.name, col.type, "", "", col.description, "", ""))
+    values = ",\n  ".join("(" + ", ".join(_sql_str(str(v)) for v in r) + ")" for r in rows)
+    return (
+        "CREATE OR REPLACE MACRO opendata_describe(fn) AS TABLE\n"
+        "SELECT * EXCLUDE (function) FROM (VALUES\n  " + values + "\n"
+        ") AS t(function, kind, name, type, required, \"default\", description, limits, examples)\n"
+        "WHERE function = fn;\n"
+    )
+
+
+def build_bundle(recipe_paths: list[Path], backend: str = "http_client") -> str:
+    recipes = [load_recipe(p) for p in sorted(recipe_paths)]
+    ids = [r.id for r in recipes]
+    dupes = {i for i in ids if ids.count(i) > 1}
+    if dupes:
+        raise CompileError(f"duplicate recipe ids: {sorted(dupes)}")
+    compiled: list[CompiledStream] = []
+    for r in recipes:
+        compiled += compile_recipe(r)
+    body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
+    macros = runtime_sql(backend) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
+    if backend == "extension":  # embedded in the extension, which loads spatial itself when a function needs it
+        return macros
+    spatial = "INSTALL spatial;\nLOAD spatial;\n" if any(c.needs_spatial for c in compiled) else ""
+    header = (
+        "-- opendata: generated by `opendata build`. Do not edit; edit recipes/ instead.\n"
+        "-- Load: .read it locally, or SELECT load_macro_from_url('<url of this file>') (webmacro, from query_farm).\n"
+        "-- With the opendata extension installed, none of this is needed: INSTALL opendata FROM community.\n"
+        + BACKENDS[backend]["load"] + spatial + "\n"
+    )
+    return header + macros
+
+
+def macros_header(recipe_paths: list[Path]) -> str:
+    """The extension backend's macros as a C++ header: one string per CREATE MACRO statement.
+
+    Each statement is split into raw-string pieces of at most 8 KB (MSVC caps a single literal at 16 KB).
+    """
+    sql = build_bundle(recipe_paths, backend="extension")
+    statements = ["CREATE " + part.strip() for part in re.split(r"(?m)^CREATE ", sql) if part.strip() and not part.strip().startswith("--")]
+    # re.split drops leading comments into the previous part; keep only the statements
+    statements = [st for st in statements if st.startswith("CREATE OR REPLACE MACRO")]
+    delim = "__opendata__"
+    lines = [
+        "// Generated by `opendata build` from recipes/. Do not edit.",
+        "#pragma once",
+        "",
+        "namespace duckdb {",
+        "",
+        "static const char *const OPENDATA_MACROS[] = {",
+    ]
+    for st in statements:
+        st = "\n".join(line for line in st.splitlines() if not line.startswith("-- "))
+        if f'){delim}"' in st:
+            raise CompileError("macro SQL contains the raw string delimiter")
+        pieces = [st[i : i + 8000] for i in range(0, len(st), 8000)]
+        lines.append("    " + "\n    ".join(f'R"{delim}({piece}){delim}"' for piece in pieces) + ",")
+    lines += ["    nullptr};", "", "} // namespace duckdb", ""]
+    return "\n".join(lines)

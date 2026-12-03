@@ -1,0 +1,26 @@
+[
+  {
+    "text": "FEMA National Flood Hazard Layer",
+    "link": "/sources/fema"
+  },
+  {
+    "text": "HIFLD Open (archived snapshot)",
+    "link": "/sources/hifld"
+  },
+  {
+    "text": "U.S. Census Bureau TIGERweb",
+    "link": "/sources/census"
+  },
+  {
+    "text": "U.S. Fish & Wildlife Service National Wetlands Inventory",
+    "link": "/sources/usfws"
+  },
+  {
+    "text": "U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species",
+    "link": "/sources/usfws_critical_habitat"
+  },
+  {
+    "text": "U.S. Geological Survey Earthquake Hazards Program",
+    "link": "/sources/usgs"
+  }
+]

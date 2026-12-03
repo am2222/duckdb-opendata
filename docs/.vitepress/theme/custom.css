@@ -1,0 +1,2 @@
+/* the catalog table uses the full content width */
+.vp-doc .catalog table { display: table; }
