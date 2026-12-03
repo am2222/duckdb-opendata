@@ -6,7 +6,7 @@ There are three ways in. Pick the first that fits.
 
 ```sh
 uv run opendata arcgis add https://<host>/arcgis/rest/services/<name>/MapServer \
-    --id <agency_name> --test-bbox=<w,s,e,n> [--layers 0,3,7]
+    --id <agency_name> --test-bbox=<w,s,e,n> --tags <category,tag,...> [--layers 0,3,7]
 ```
 
 This writes `recipes/<id>.yaml` with one function per feature layer, field types from the service,

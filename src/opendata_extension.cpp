@@ -21,8 +21,9 @@
 
 namespace duckdb {
 
-// opendata_http_get(url) -> STRUCT(status INTEGER, reason VARCHAR, body VARCHAR)
+// opendata_http_get(url[, headers MAP(VARCHAR, VARCHAR)]) -> STRUCT(status INTEGER, reason VARCHAR, body VARCHAR)
 //
+// headers are added to the request, e.g. a recipe's API key; an HTTP secret scoped to the URL applies as well.
 // A GET through DuckDB's own HTTP stack (httpfs): its settings (http_retries, http_timeout, proxy, ...),
 // HTTP secrets and allowed_directories apply. It never throws for an HTTP failure: a failed request comes
 // back as status -1 with the error as reason, so the recipe macros decide what an error is.
@@ -59,8 +60,10 @@ static int32_t ErrorDocumentCode(const string &body) {
 	return std::stoi(code);
 }
 
+using HeaderList = vector<std::pair<string, string>>;
+
 static HttpResult HttpGetOnce(DatabaseInstance &db, HTTPTransportManager::Session &session, const string &url,
-                              HTTPRetryBudget &budget) {
+                              const HeaderList &extra_headers, HTTPRetryBudget &budget) {
 	auto &params = session.Parameters();
 	HttpResult result;
 	auto response_handler = [&](const HTTPResponse &) {
@@ -72,6 +75,9 @@ static HttpResult HttpGetOnce(DatabaseInstance &db, HTTPTransportManager::Sessio
 		return true;
 	};
 	HTTPHeaders headers(db);
+	for (auto &header : extra_headers) {
+		headers.Insert(header.first, header.second);
+	}
 	GetRequestInfo request(url, headers, params, response_handler, content_handler);
 	request.try_request = true;    // return failed responses instead of throwing
 	request.retry_budget = budget; // transport and status retries share the operation's budget
@@ -93,18 +99,29 @@ static HttpResult HttpGetOnce(DatabaseInstance &db, HTTPTransportManager::Sessio
 	return result;
 }
 
-static HttpResult HttpGet(ClientContext &context, const string &url) {
+static HttpResult HttpGet(ClientContext &context, const string &url, const HeaderList &extra_headers) {
 	auto &db = DatabaseInstance::GetDatabase(context);
 	auto &manager = db.config.GetHTTPTransportManager();
 	auto session = manager.CreateSession(context, url);
 
+	// A secret's headers (EXTRA_HTTP_HEADERS, BEARER_TOKEN) are in the session's parameters. DuckDB 2.0.1 sends
+	// them twice on this path: BaseRequest merges them into the request's headers and the client adds them again,
+	// so `Authorization: Basic x` arrives as "Basic x,Basic x". Send them once, as request headers. The recipe's
+	// own headers come first: HTTPHeaders::Insert keeps the first value, so an argument overrides a secret.
+	auto &params = session.Parameters();
+	HeaderList headers = extra_headers;
+	for (auto &header : params.extra_headers) {
+		headers.emplace_back(header.first, header.second);
+	}
+	params.extra_headers.clear();
+
 	// This loop is the operation's coordinator: core retries transport failures and statuses, and the body decides
 	// the rest. An error document that asks to come back later is retried like its status, with DuckDB's back-off,
 	// http_retries and the host's retry quota.
-	HTTPRetryBudget budget(session.Parameters(), HTTPRetryOutcomeOwner::COORDINATOR);
+	HTTPRetryBudget budget(params, HTTPRetryOutcomeOwner::COORDINATOR);
 	HttpResult result;
 	budget.Run([&]() {
-		result = HttpGetOnce(db, session, url, budget);
+		result = HttpGetOnce(db, session, url, headers, budget);
 		if (result.status != 200) {
 			return HTTPRetryDecision::Failure();
 		}
@@ -128,12 +145,27 @@ static void OpendataHttpGetFunction(DataChunk &args, ExpressionState &state, Vec
 	auto count = args.size();
 	auto urls = args.data[0].Values<string_t>();
 	auto writer = FlatVector::Writer<VectorStructType<int32_t, string_t, string_t>>(result, count);
+	idx_t row = 0;
 	for (auto entry : urls) {
+		auto row_index = row++;
 		if (!entry.IsValid()) {
 			writer.WriteNull();
 			continue;
 		}
-		auto response = HttpGet(context, entry.GetValue().GetString());
+		// one request per row, so reading the (small) header map as a Value costs nothing next to it
+		HeaderList headers;
+		if (args.ColumnCount() > 1) {
+			auto map = args.data[1].GetValue(row_index);
+			if (!map.IsNull()) {
+				for (auto &pair : MapValue::GetChildren(map)) {
+					auto &kv = StructValue::GetChildren(pair);
+					if (!kv[0].IsNull() && !kv[1].IsNull()) {
+						headers.emplace_back(kv[0].ToString(), kv[1].ToString());
+					}
+				}
+			}
+		}
+		auto response = HttpGet(context, entry.GetValue().GetString(), headers);
 		writer.WriteValue([&](auto &status_writer, auto &reason_writer, auto &body_writer) {
 			status_writer.WriteValue(response.status);
 			reason_writer.WriteValue(string_t(response.reason));
@@ -164,9 +196,15 @@ static void RegisterRecipeMacros(ExtensionLoader &loader) {
 }
 
 static void LoadInternal(ExtensionLoader &loader) {
-	ScalarFunction http_get("opendata_http_get", {LogicalType::VARCHAR}, HttpResultType(), OpendataHttpGetFunction);
+	ScalarFunctionSet http_get("opendata_http_get");
+	ScalarFunction plain({LogicalType::VARCHAR}, HttpResultType(), OpendataHttpGetFunction);
+	ScalarFunction with_headers({LogicalType::VARCHAR, LogicalType::MAP(LogicalType::VARCHAR, LogicalType::VARCHAR)},
+	                            HttpResultType(), OpendataHttpGetFunction);
 	// every call is a request: never fold, cache or deduplicate it
-	http_get.SetVolatile();
+	plain.SetVolatile();
+	with_headers.SetVolatile();
+	http_get.AddFunction(plain);
+	http_get.AddFunction(with_headers);
 	loader.RegisterFunction(http_get);
 
 	// the recipe macros parse responses with json functions; autoload, if enabled, saves users a LOAD json

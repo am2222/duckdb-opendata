@@ -18,6 +18,7 @@ metadata:
     license: Public Domain (U.S. Government work)
     attribution: U.S. Fish & Wildlife Service National Wetlands Inventory
     maintainers: [majid]
+    tags: [environment, wetlands, water]   # the first is the category in the docs menu
     streams:
       wetlands: { title: National Wetlands Inventory }
     tests:

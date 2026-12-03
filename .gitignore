@@ -16,3 +16,6 @@ docs/sources/
 docs/.vitepress/sources.json
 docs/.vitepress/catalog.json
 .cache/
+
+# local credentials (API keys for live tests)
+.env

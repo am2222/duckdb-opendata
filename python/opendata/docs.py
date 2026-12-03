@@ -5,7 +5,19 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from opendata.compiler import CompiledStream, Param, Recipe, _param_sql, compile_recipe, load_recipe
+from opendata.compiler import (
+    CompiledStream,
+    Param,
+    Recipe,
+    _param_sql,
+    auth_secret_sql,
+    auth_summary,
+    compile_recipe,
+    load_recipe,
+    stream_tags,
+)
+
+REPO = "https://github.com/am2222/duckdb-opendata"
 
 KIND = {"airbyte": "API recipe (Airbyte manifest)", "datapackage": "File recipe (Frictionless Data Package)"}
 
@@ -35,14 +47,39 @@ def _signature(c: CompiledStream) -> str:
     return f"TABLE {c.macro}({', '.join(arg(p) for p in c.params)})"
 
 
-def _example(c: CompiledStream, test: dict | None) -> str:
-    config = (test or {}).get("config") or {}
+def _args(c: CompiledStream, config: dict) -> list[str]:
+    """A call's arguments: the required ones (from config, else the schema's example), then config's named ones."""
     args = []
     for p in c.params:
         if p.required:
             args.append(_literal(config.get(p.name, (p.schema.get("examples") or ["…"])[0])))
         elif p.name in config:
             args.append(f"{p.name} := {_literal(config[p.name])}")
+    return args
+
+
+def _auth_section(c: CompiledStream, test: dict | None) -> list[str]:
+    """How to give the function its credential: a DuckDB secret, or the arguments."""
+    a = c.auth
+    args = _args(c, (test or {}).get("config") or {})
+    cred = ([f"{a['username']} := 'your-user'", f"{a['param']} := 'your-password'"] if a["into"] == "basic"
+            else [a["param"] + " := 'your-key'"])
+    what = "a login" if a["into"] == "basic" else "a key"
+    out = ["### Authentication", ""]
+    secret = auth_secret_sql(c)
+    if secret:
+        out += [f"Needs {what} ({auth_summary(c)}). Store it once in a DuckDB secret scoped to `{a['scope']}`, "
+                "and leave the arguments out:", "", "```sql", "LOAD httpfs;", secret + ";",
+                f"FROM {c.macro}({', '.join(args)});", "```", "", "or pass it on each call:", ""]
+    else:
+        out += [f"Needs {what} ({auth_summary(c)}). Pass it on each call:", ""]
+    out += ["```sql", f"FROM {c.macro}({', '.join(args + cred)});", "```", "",
+            "See [API Keys](/guide/api-keys) for other ways to pass it.", ""]
+    return out
+
+
+def _example(c: CompiledStream, test: dict | None) -> str:
+    args = _args(c, (test or {}).get("config") or {})
     plain = [col for col in c.columns if col.type != "GEOMETRY"]
     # described columns are the ones a recipe author picked out as meaningful
     shown = [col.name for col in sorted(plain, key=lambda col: not col.description)][:4]
@@ -69,8 +106,9 @@ def recipe_page(recipe: Recipe, compiled: list[CompiledStream], source: str) -> 
     lines += [
         "| | |",
         "|---|---|",
-        f"| Recipe | `{recipe.id}`: {KIND[recipe.kind]} |",
+        f"| Recipe | [`{source}`]({REPO}/blob/main/{source}): {KIND[recipe.kind]} |",
         f"| Source | {meta.get('homepage', '')} |",
+        f"| Tags | {', '.join(f'`{t}`' for t in meta.get('tags') or [])} |",
         f"| License | {_cell(meta.get('license', ''))} |",
         f"| Attribution | {_cell(meta.get('attribution', ''))} |",
     ]
@@ -81,6 +119,8 @@ def recipe_page(recipe: Recipe, compiled: list[CompiledStream], source: str) -> 
     tests = {t["stream"]: t for t in meta.get("tests") or [] if "expect_error" not in t}
     for c in compiled:
         lines += [f"## {c.macro}", "", c.title, "", "### Signature", "", "```sql", _signature(c), "```", ""]
+        if c.auth:
+            lines += _auth_section(c, tests.get(c.stream))
         if c.params:
             lines += ["### Arguments", "", "| Name | Type | Required | Default | Description |", "|---|---|---|---|---|"]
             for p in c.params:
@@ -89,7 +129,7 @@ def recipe_page(recipe: Recipe, compiled: list[CompiledStream], source: str) -> 
                 limits = ", ".join(f"{k} {p.schema[k]}" for k in ("minimum", "maximum") if k in p.schema)
                 if "enum" in p.schema:
                     limits = f"one of {p.schema['enum']}"
-                desc = _cell(p.description) + (f" ({limits})" if limits else "")
+                desc = ("**Secret.** " if p.schema.get("airbyte_secret") else "") + _cell(p.description) + (f" ({limits})" if limits else "")
                 default = "" if p.required or p.default is None else f"`{p.default}`"
                 lines.append(f"| `{p.name}` | {t} | {'yes' if p.required else ''} | {default} | {desc} |")
             lines.append("")
@@ -108,7 +148,8 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
         recipe = load_recipe(path)
         compiled = compile_recipe(recipe)
         pages[f"sources/{recipe.id}.md"] = recipe_page(recipe, compiled, path.relative_to(root).as_posix())
-        sidebar.append({"text": _title(recipe), "link": f"/sources/{recipe.id}"})
+        category = (recipe.meta.get("tags") or ["other"])[0]
+        sidebar.append({"text": _title(recipe), "link": f"/sources/{recipe.id}", "category": category})
         for c in compiled:
             catalog.append({
                 "function": c.macro,
@@ -118,12 +159,21 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
                         {"airbyte": "API", "datapackage": "files"}[recipe.kind],
                 "usage": f"{c.macro}({', '.join(_param_sql(p).replace(chr(34), '') for p in c.params)})",
                 "license": recipe.meta.get("license", ""),
+                "tags": stream_tags(recipe, c.stream),
+                "auth": auth_summary(c),
+                "homepage": recipe.meta.get("homepage", ""),
+                "recipe": f"{REPO}/blob/main/{path.relative_to(root).as_posix()}",
                 "columns": [col.name for col in c.columns],
                 # VitePress heading anchors: lower case, `_` becomes `-`
                 "link": f"/sources/{recipe.id}#{c.macro.lower().replace('_', '-')}",
             })
-    sidebar.sort(key=lambda s: s["text"].lower())
+    # the menu: one collapsible group per category (a recipe's first tag), its recipes inside
+    groups: dict[str, list[dict]] = {}
+    for item in sorted(sidebar, key=lambda s: s["text"].lower()):
+        groups.setdefault(item.pop("category"), []).append(item)
+    tree = [{"text": cat.replace("-", " ").capitalize(), "collapsed": True, "items": items}
+            for cat, items in sorted(groups.items())]
     catalog.sort(key=lambda r: (r["source"].lower(), r["function"]))
-    pages[".vitepress/sources.json"] = json.dumps(sidebar, indent=2) + "\n"
+    pages[".vitepress/sources.json"] = json.dumps(tree, indent=2) + "\n"
     pages[".vitepress/catalog.json"] = json.dumps(catalog, indent=2) + "\n"
     return pages

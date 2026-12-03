@@ -10,6 +10,7 @@ metadata:
     license: Public Domain (U.S. Government work)
     attribution: U.S. Geological Survey Earthquake Hazards Program
     maintainers: [majid]
+    tags: [hazards, earthquakes]   # the first is the category in the docs menu
     streams:
       earthquakes: { title: USGS earthquake catalog }
     tests:

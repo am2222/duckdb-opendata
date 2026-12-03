@@ -13,7 +13,11 @@ TABLE opendata_catalog()
 ### Description
 
 One row per function: `macro`, `recipe`, `stream`, `title`, `usage` (how to call it), `license`,
-`attribution` and `homepage`. Cite `attribution` when you publish results.
+`attribution`, `homepage` and `tags`. Cite `attribution` when you publish results.
+
+For a source that needs a credential: `auth` (how it is sent, e.g. `header X-API-Key`), `auth_scope`
+(the URL prefix a DuckDB secret must be scoped to) and `auth_secret` (the `CREATE SECRET` statement to
+run). They are NULL for a public source. See [API Keys](/guide/api-keys).
 
 ### Example
 
@@ -68,12 +72,16 @@ Extension only.
 
 ```sql
 STRUCT(status INTEGER, reason VARCHAR, body VARCHAR) opendata_http_get(url VARCHAR)
+STRUCT(status INTEGER, reason VARCHAR, body VARCHAR) opendata_http_get(url VARCHAR, headers MAP(VARCHAR, VARCHAR))
 ```
 
 ### Description
 
 A GET through DuckDB's own HTTP stack, so `http_retries`, `http_timeout`, `http_proxy`, HTTP secrets and
 `allowed_directories` apply. `https` URLs load httpfs automatically.
+
+`headers` are added to the request (a recipe sends its API key this way); an HTTP secret whose scope
+matches the URL applies as well.
 
 It never raises an error for a failed request: a connection failure comes back as status `-1` with the
 error as `reason`, and an HTTP error as its status. The recipe functions decide what is an error. An

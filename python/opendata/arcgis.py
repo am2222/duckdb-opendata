@@ -223,7 +223,8 @@ def build_recipe(service: str, recipe_id: str, test_bbox: list[float], only: lis
             "test_bbox": test_bbox,
             "snapshot": {"layers": {l.stream: l.id for l in layers}},
         },
-        "streams": {l.stream: {"title": l.title} for l in layers},
+        # a stream's title comes from the service; its other keys (tags) are people's and stay
+        "streams": {l.stream: {**((keep.get("streams") or {}).get(l.stream) or {}), "title": l.title} for l in layers},
         "tests": [test_for(service, l, test_bbox) for l in layers],
     }
     for k, v in keep.items():  # anything else people added stays

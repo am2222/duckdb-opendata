@@ -72,7 +72,9 @@ def load_package(path: Path) -> Recipe:
         "license": ", ".join(l.get("title") or l.get("name") or l.get("path", "") for l in licenses),
         "attribution": "; ".join(s.get("title", "") for s in sources),
         "maintainers": ours.get("maintainers") or [],
-        "streams": {r["name"]: {"title": r.get("title", r["name"])} for r in pkg.get("resources") or []},
+        "tags": pkg.get("keywords") or [],  # Data Package keywords are the recipe's tags
+        "streams": {r["name"]: {"title": r.get("title", r["name"]), "tags": (r.get("opendata") or {}).get("tags") or []}
+                    for r in pkg.get("resources") or []},
         "tests": ours.get("tests") or [],
     }
     return Recipe(path, pkg, meta, kind="datapackage")

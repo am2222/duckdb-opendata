@@ -13,6 +13,10 @@ metadata:
     attribution: U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species
     maintainers:
     - am2222
+    tags:
+    - environment
+    - wildlife
+    - endangered-species
     generator:
       type: arcgis
       url: https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer

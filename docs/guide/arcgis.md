@@ -8,7 +8,7 @@ generated, not written.
 ```sh
 uv run opendata arcgis add \
   https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer \
-  --id usfws_critical_habitat --test-bbox=-84.5,30.0,-83.5,31.0
+  --id usfws_critical_habitat --test-bbox=-84.5,30.0,-83.5,31.0 --tags environment,wildlife
 ```
 ```
 recipes/usfws_critical_habitat.yaml: +final_critical_habitat_features, +proposed_critical_habitat_features

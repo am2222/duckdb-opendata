@@ -66,6 +66,8 @@ class CompiledStream:
     columns: list[Column]
     sql: str
     needs_spatial: bool = False
+    # how the credential argument is sent: {"param", "into": header | bearer | query, "name", "scope"}
+    auth: dict[str, str] | None = None
 
 
 @dataclass
@@ -246,6 +248,53 @@ def _arg_checks(macro: str, params: list[Param]) -> list[tuple[str, str]]:
     return [(c, f"opendata {macro}: {m}") for c, m in out]
 
 
+def _authenticator(auth: dict[str, Any] | None, parameters: dict[str, Any], where: str,
+                   headers: list[tuple[str, str]], query_parts: list) -> tuple[list[str], list[str], dict | None]:
+    """Add the authenticator's header or query parameter.
+
+    Returns its config keys, the query parameters that carry a credential, and how it is sent."""
+    if not auth:
+        return [], [], None
+    kind = _check_type(auth, ("ApiKeyAuthenticator", "BearerAuthenticator", "BasicHttpAuthenticator", "NoAuth"), where)
+    if kind == "NoAuth":
+        return [], [], None
+
+    def credential(field: str) -> _Template:
+        t = _Template(auth.get(field, ""), parameters, f"{where} {field}")
+        if not t.config_keys:
+            raise CompileError(f"{where}: {field} must come from config (a credential is never written in a recipe)")
+        if len(t.config_keys) != 1 or len(t.parts) != 1:
+            raise CompileError(f"{where}: {field} must be exactly one config value, e.g. \"{{{{ config['api_key'] }}}}\"")
+        return t
+
+    if kind == "BasicHttpAuthenticator":  # Authorization: Basic base64(username:password); no username, no header
+        user, password = credential("username"), credential("password")
+        value = f"'Basic ' || to_base64(encode(({user.sql}) || ':' || coalesce({password.sql}, '')))"
+        headers.append(("Authorization", value))
+        info = {"param": password.config_keys[0], "username": user.config_keys[0], "into": "basic", "name": "Authorization"}
+        return user.config_keys + password.config_keys, [], info
+    token = credential("api_token")
+    param = token.config_keys[0]
+    if kind == "BearerAuthenticator":
+        headers.append(("Authorization", f"'Bearer ' || ({token.sql})"))
+        return token.config_keys, [], {"param": param, "into": "bearer", "name": "Authorization"}
+    opt = auth.get("inject_into")
+    if opt:
+        _check_type(opt, ("RequestOption",), f"{where} inject_into")
+        into, name = opt.get("inject_into"), opt.get("field_name")
+    else:  # the older form: `header: X-API-Key`
+        into, name = "header", auth.get("header")
+    if not name:
+        raise CompileError(f"{where}: needs inject_into.field_name (or header)")
+    if into == "header":
+        headers.append((str(name), token.sql))
+        return token.config_keys, [], {"param": param, "into": "header", "name": str(name)}
+    if into == "request_parameter":
+        query_parts.append(("sql", f"COALESCE('&{quote(str(name), safe='')}=' || url_encode({token.sql}), '')"))
+        return token.config_keys, [str(name)], {"param": param, "into": "query", "name": str(name)}
+    raise CompileError(f"{where}: inject_into {into!r} is not supported (header or request_parameter)")
+
+
 def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream:
     stream = _resolve_refs(raw_stream, recipe.manifest)
     name = stream.get("name") or ""
@@ -268,7 +317,7 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
     _check_type(req, ("HttpRequester",), f"{where} requester")
     if req.get("http_method", "GET") != "GET":
         raise CompileError(f"{where}: only GET is supported")
-    for unsupported in ("authenticator", "request_body_json", "request_body_data", "request_body", "request_headers"):
+    for unsupported in ("request_body_json", "request_body_data", "request_body"):
         if req.get(unsupported):
             raise CompileError(f"{where}: requester.{unsupported} is not supported yet")
     if req.get("url"):
@@ -287,6 +336,17 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
             query_parts.append(("lit", "&" + quote(str(key), safe="") + "=" + quote(t.text, safe=",*")))
         else:  # NULL config -> the whole '&k=v' part is NULL -> COALESCE drops it
             query_parts.append(("sql", f"COALESCE('&{quote(str(key), safe='')}=' || url_encode({t.sql}), '')"))
+
+    # --- headers and authentication. A credential is an optional, secret argument: left out, nothing is sent,
+    # and the extension's requests can take it from a DuckDB HTTP secret scoped to the host instead.
+    headers: list[tuple[str, str]] = []  # (name, SQL expression; NULL drops the header)
+    for key, value in (req.get("request_headers") or {}).items():
+        t = _Template(value, parameters, f"{where} request_headers.{key}")
+        config_keys += t.config_keys
+        headers.append((str(key), t.sql))
+    secret_keys, secret_query, auth_info = _authenticator(req.get("authenticator"), parameters, f"{where} authenticator",
+                                               headers, query_parts)
+    config_keys += secret_keys
 
     # --- paginator
     paginator = retriever.get("paginator")
@@ -352,6 +412,14 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
     for p in params:
         if p.required and p.default is not None:
             raise CompileError(f"{where}: {p.name} is required and has a default; pick one")
+        if p.name not in secret_keys:
+            continue
+        # a username need not be secret; a password, token or key must be
+        must_be_secret = not (auth_info and p.name == auth_info.get("username"))
+        if p.required or p.default is not None or (must_be_secret and not p.schema.get("airbyte_secret")):
+            raise CompileError(f"{where}: credential {p.name} must be optional, without a default"
+                               + (", and airbyte_secret: true" if must_be_secret else "")
+                               + " (a DuckDB secret can provide it instead)")
 
     macro = f"{recipe.id}_{name}"
     title = stream.get("title") or (recipe.meta.get("streams") or {}).get(name, {}).get("title") or name
@@ -369,9 +437,14 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
         records_path=records_path,
         columns=columns,
         fail_keys=fail_keys,
+        headers=headers,
+        secret_query=secret_query,
     )
     needs_spatial = any(c.type == "GEOMETRY" for c in columns)
-    return CompiledStream(macro, recipe.id, name, title, params, columns, sql, needs_spatial)
+    if auth_info:  # an HTTP secret applies to URLs under its scope: the API's scheme and host
+        m = re.match(r"https?://[^/]+/", (url.parts[0][1] if url.parts and url.parts[0][0] == "lit" else "") + "/")
+        auth_info["scope"] = m.group(0) if m else ""
+    return CompiledStream(macro, recipe.id, name, title, params, columns, sql, needs_spatial, auth_info)
 
 
 def _param_sql(p: Param) -> str:
@@ -390,7 +463,7 @@ def _param_sql(p: Param) -> str:
 
 
 def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, page_size_sql, page_size_param,
-                  page_token_param, records_path, columns, fail_keys) -> str:
+                  page_token_param, records_path, columns, fail_keys, headers=(), secret_query=()) -> str:
     merged: list[tuple[str, str]] = []
     for kind, q in query_parts:  # adjacent literals become one string
         if kind == "lit" and merged and merged[-1][0] == "lit":
@@ -436,14 +509,23 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
     if arg_checks:
         whens = " ".join(f"WHEN {c} THEN error({_sql_str(m)})" for c, m in arg_checks)
         first_url = f"CASE {whens} ELSE {first_url} END"
+    if headers:  # a header whose value is NULL (an argument left out) is not sent
+        entries = ", ".join(f"{{'k': {_sql_str(k)}, 'v': ({v})::VARCHAR}}" for k, v in headers)
+        fetch = f"_opendata_fetch_with(_url, map_from_entries(list_filter([{entries}], lambda e: e.v IS NOT NULL)))"
+    else:
+        fetch = "_opendata_fetch(_url)"
+    # errors quote the URL: a credential sent as a query parameter is masked there
+    shown_url = "_url"
+    for name in secret_query:
+        shown_url = f"regexp_replace({shown_url}, {_sql_str('([?&]' + re.escape(quote(name, safe='')) + '=)[^&]*')}, '\\1***', 'g')"
     pages = (
-        f"SELECT 0 AS _page, {init_token}::BIGINT AS _token, _url, _opendata_fetch(_url) AS _resp\n"
+        f"SELECT 0 AS _page, {init_token}::BIGINT AS _token, _url, {fetch} AS _resp\n"
         f"  FROM (SELECT {first_url} AS _url)"
     )
     if next_token is not None:  # a full page asks for the next one; a short page ends paging
         pages += (
             f"\n  UNION ALL\n"
-            f"  SELECT _page, _token, _url, _opendata_fetch(_url) FROM (\n"
+            f"  SELECT _page, _token, _url, {fetch} FROM (\n"
             f"    SELECT _page + 1 AS _page, {next_token} AS _token, {url_with(next_token)} AS _url FROM _pages\n"
             f"    WHERE _opendata_ok(_resp) AND {n_records} >= {page_size_sql} AND {n_records} > 0\n  )"
         )
@@ -455,7 +537,7 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
         f"CREATE OR REPLACE MACRO {macro}({', '.join(_param_sql(p) for p in params)}) AS TABLE\n"
         f"WITH RECURSIVE _pages AS (\n  {pages}\n),\n"
         # each page's body, or an error naming the HTTP failure
-        f"_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, _url) AS _body FROM _pages),\n"
+        f"_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, {shown_url}) AS _body FROM _pages),\n"
         f"_records AS (SELECT unnest({unnest_records}) AS _r FROM _bodies)\n"
         f"SELECT\n  {cols}\nFROM _records;\n"
     )
@@ -474,6 +556,7 @@ BACKENDS = {
                 "CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';\n"
                 "INSTALL http_client FROM query_farm;\nLOAD http_client FROM query_farm;\n",
         "fetch": "http_get(url)",  # JSON {status, reason, body}
+        "fetch_headers": "http_get(url, headers := headers)",
         "status": "(r->>'$.status')::INT",
         "reason": "coalesce(r->>'$.reason', '')",
         "text": "r->>'$.body'",
@@ -482,6 +565,7 @@ BACKENDS = {
     "extension": {
         "load": "",
         "fetch": "opendata_http_get(url)",  # STRUCT(status INTEGER, reason VARCHAR, body VARCHAR)
+        "fetch_headers": "opendata_http_get(url, headers)",
         "status": "r.status",
         "reason": "coalesce(r.reason, '')",
         "text": "r.body",
@@ -499,6 +583,7 @@ def runtime_sql(backend: str = "http_client") -> str:
         "       WHEN contains(base, '?') THEN base || query\n"
         "       ELSE base || '?' || substr(query, 2) END;",
         f"CREATE OR REPLACE MACRO _opendata_fetch(url) AS {b['fetch']};",
+        f"CREATE OR REPLACE MACRO _opendata_fetch_with(url, headers) AS {b['fetch_headers']};",
         f"CREATE OR REPLACE MACRO _opendata_status(r) AS {b['status']};",
         f"CREATE OR REPLACE MACRO _opendata_text(r) AS {b['text']};",
         f"CREATE OR REPLACE MACRO _opendata_reason(r) AS {b['reason']};",
@@ -522,21 +607,53 @@ def compile_recipe(recipe: Recipe) -> list[CompiledStream]:
     return [compile_stream(recipe, s) for s in streams]
 
 
+def stream_tags(recipe: Recipe, stream: str) -> list[str]:
+    """The recipe's tags, then the stream's own. The first is the recipe's category in the docs."""
+    own = ((recipe.meta.get("streams") or {}).get(stream) or {}).get("tags") or []
+    tags = list(recipe.meta.get("tags") or [])
+    return tags + [t for t in own if t not in tags]
+
+
+def auth_summary(c: CompiledStream) -> str | None:
+    """How a function's credential is sent, e.g. `header X-API-Key`; None for a public source."""
+    if not c.auth:
+        return None
+    return {"header": f"header {c.auth['name']}", "bearer": "bearer token", "basic": "username and password",
+            "query": f"query parameter {c.auth['name']}"}[c.auth["into"]]
+
+
+def auth_secret_sql(c: CompiledStream) -> str | None:
+    """The CREATE SECRET that gives a function its credential, or None when a secret can't (a query parameter)."""
+    a = c.auth
+    if not a or a["into"] == "query" or not a.get("scope"):
+        return None
+    option = {"bearer": "BEARER_TOKEN 'your-token'",
+              "basic": "EXTRA_HTTP_HEADERS MAP {'Authorization': 'Basic ' || to_base64(encode('your-user:your-password'))}",
+              }.get(a["into"], f"EXTRA_HTTP_HEADERS MAP {{'{a['name']}': 'your-key'}}")
+    return f"CREATE SECRET {c.recipe_id} (TYPE http, {option}, SCOPE '{a['scope']}')"
+
+
 def _catalog_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
     by_id = {r.id: r for r in recipes}
+
+    def text(v: str | None) -> str:
+        return "NULL::VARCHAR" if v is None else _sql_str(str(v))
+
     rows = []
     for c in compiled:
-        meta = by_id[c.recipe_id].meta
+        recipe = by_id[c.recipe_id]
+        meta = recipe.meta
         sig = ", ".join(_param_sql(p).replace('"', "") for p in c.params)
-        rows.append(
-            "(" + ", ".join(_sql_str(str(v)) for v in (
-                c.macro, c.recipe_id, c.stream, c.title, f"{c.macro}({sig})",
-                meta.get("license", ""), meta.get("attribution", ""), meta.get("homepage", ""),
-            )) + ")"
-        )
+        tags = "[" + ", ".join(_sql_str(t) for t in stream_tags(recipe, c.stream)) + "]::VARCHAR[]"
+        rows.append("(" + ", ".join([
+            *(text(v) for v in (c.macro, c.recipe_id, c.stream, c.title, f"{c.macro}({sig})",
+                                meta.get("license", ""), meta.get("attribution", ""), meta.get("homepage", ""))),
+            tags, text(auth_summary(c)), text((c.auth or {}).get("scope")), text(auth_secret_sql(c)),
+        ]) + ")")
     return (
         "CREATE OR REPLACE MACRO opendata_catalog() AS TABLE\n"
-        "SELECT * FROM (VALUES\n  " + ",\n  ".join(rows) + "\n) AS t(macro, recipe, stream, title, usage, license, attribution, homepage);\n"
+        "SELECT * FROM (VALUES\n  " + ",\n  ".join(rows) + "\n) AS t(macro, recipe, stream, title, usage, license, "
+        "attribution, homepage, tags, auth, auth_scope, auth_secret);\n"
     )
 
 
@@ -555,8 +672,9 @@ def _describe_sql(compiled: list[CompiledStream]) -> str:
             ) or (f"one of {p.schema['enum']}" if "enum" in p.schema else "")
             examples = "; ".join(str(e) for e in p.schema.get("examples") or [])
             default = "" if p.required or p.default is None else str(p.default)
+            desc = ("(secret) " if p.schema.get("airbyte_secret") else "") + p.description
             rows.append((c.macro, "argument", p.name, _SCHEMA_TO_DUCKDB.get(t, "VARCHAR"),
-                         "yes" if p.required else "no", default, p.description, limits, examples))
+                         "yes" if p.required else "no", default, desc, limits, examples))
         for col in c.columns:
             rows.append((c.macro, "column", col.name, col.type, "", "", col.description, "", ""))
     values = ",\n  ".join("(" + ", ".join(_sql_str(str(v)) for v in r) + ")" for r in rows)

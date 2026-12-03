@@ -81,6 +81,8 @@ def _load(con, tmp_path: Path, base: str, path: str = "/items", **edits) -> None
 @pytest.fixture(autouse=True)
 def _reset():
     FakeAPI.requests.clear()
+    FakeAPI.headers.clear()
+    FakeAPI.header_lines.clear()
     FakeAPI.fail_first = 0
     FakeAPI.throttle_first = 0
 
@@ -165,3 +167,140 @@ def test_unknown_jinja_is_refused(tmp_path):
     f.write_text(yaml.safe_dump(m))
     with pytest.raises(CompileError, match="now_utc"):
         compile_recipe(load_recipe(f))
+
+
+# ---------------------------------------------------------------- authentication
+
+API_KEY_HEADER = {"type": "ApiKeyAuthenticator", "api_token": "{{ config['api_key'] }}",
+                  "inject_into": {"type": "RequestOption", "inject_into": "header", "field_name": "X-API-Key"}}
+API_KEY_QUERY = {**API_KEY_HEADER, "inject_into": {"type": "RequestOption", "inject_into": "request_parameter", "field_name": "key"}}
+BEARER = {"type": "BearerAuthenticator", "api_token": "{{ config['api_key'] }}"}
+BASIC = {"type": "BasicHttpAuthenticator", "username": "{{ config['username'] }}", "password": "{{ config['api_key'] }}"}
+
+
+def _auth_manifest(base: str, authenticator: dict, secret: dict | None = None, headers: dict | None = None) -> dict:
+    m = yaml.safe_load(MANIFEST.format(base=base, path="/private"))
+    m["spec"]["connection_specification"]["properties"]["api_key"] = secret or {"type": "string", "airbyte_secret": True}
+    m["spec"]["connection_specification"]["properties"]["username"] = {"type": "string"}
+    m["streams"][0]["retriever"]["requester"]["authenticator"] = authenticator
+    if headers:
+        m["streams"][0]["retriever"]["requester"]["request_headers"] = headers
+    return m
+
+
+def _load_manifest(con, tmp_path: Path, m: dict) -> None:
+    f = tmp_path / "fake.yaml"
+    f.write_text(yaml.safe_dump(m))
+    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_http_get'").fetchone()[0]:
+        con.execute(runtime_sql())
+    for c in compile_recipe(load_recipe(f)):
+        con.execute(c.sql)
+
+
+@pytest.mark.parametrize("auth", [API_KEY_HEADER, API_KEY_QUERY, BEARER, BASIC], ids=["header", "query", "bearer", "basic"])
+def test_credential_is_sent_on_every_page(con, tmp_path, fake_api, auth):
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, auth))
+    login = ", username := 'u'" if auth is BASIC else ""
+    assert con.execute(f"SELECT count(*) FROM fake_items('x', api_key := 'k'{login})").fetchone()[0] == 25
+    assert len(FakeAPI.requests) == 3  # three pages of 10, each one authenticated
+
+
+def test_left_out_credential_is_not_sent(con, tmp_path, fake_api):
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, API_KEY_HEADER))
+    with pytest.raises(duckdb.Error, match="HTTP 401"):
+        con.execute("FROM fake_items('x')").fetchall()
+    assert "X-API-Key" not in FakeAPI.headers[0]
+
+
+def test_credential_in_the_query_is_masked_in_errors(con, tmp_path, fake_api):
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, API_KEY_QUERY))
+    with pytest.raises(duckdb.Error) as e:
+        con.execute("FROM fake_items('x', api_key := 'wrong-secret')").fetchall()
+    assert "HTTP 401" in str(e.value) and "key=***" in str(e.value) and "wrong-secret" not in str(e.value)
+
+
+def test_request_headers(con, tmp_path, fake_api):
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, BEARER, headers={"X-Client": "opendata", "X-Tag": "{{ config['colour'] }}"}))
+    con.execute("FROM fake_items('x', api_key := 'k', colour := 'red')").fetchall()
+    assert FakeAPI.headers[0]["X-Client"] == "opendata" and FakeAPI.headers[0]["X-Tag"] == "red"
+
+
+def test_credential_from_a_duckdb_secret(con, tmp_path, fake_api):
+    # both backends make requests through DuckDB's HTTP layer, which applies http secrets once httpfs is loaded
+    try:
+        con.execute("LOAD httpfs")  # the http secret type is httpfs's
+    except duckdb.Error:
+        pytest.skip("httpfs is not installed")
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, API_KEY_HEADER))
+    con.execute(f"CREATE SECRET fake (TYPE http, EXTRA_HTTP_HEADERS MAP {{'X-API-Key': 'k'}}, SCOPE '{fake_api}')")
+    assert con.execute("SELECT count(*) FROM fake_items('x')").fetchone()[0] == 25
+    assert all(h.get("X-API-Key") == "k" for h in FakeAPI.headers)
+
+
+def test_credential_from_a_bound_parameter_or_variable(con, tmp_path, fake_api):
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, API_KEY_HEADER))
+    assert con.execute("SELECT count(*) FROM fake_items('x', api_key := ?)", ["k"]).fetchone()[0] == 25
+    con.execute("SET VARIABLE fake_key = 'k'")
+    assert con.execute("SELECT count(*) FROM fake_items('x', api_key := getvariable('fake_key'))").fetchone()[0] == 25
+
+
+@pytest.mark.parametrize(
+    "auth, secret, message",
+    [
+        ({**API_KEY_HEADER, "api_token": "abc123"}, None, "never written in a recipe"),
+        (API_KEY_HEADER, {"type": "string"}, "airbyte_secret"),
+        (API_KEY_HEADER, {"type": "string", "airbyte_secret": True, "default": "abc"}, "must be optional"),
+        ({**API_KEY_HEADER, "inject_into": {"type": "RequestOption", "inject_into": "body_json", "field_name": "k"}}, None, "body_json"),
+        ({"type": "OAuthAuthenticator"}, None, "OAuthAuthenticator"),
+        ({**BASIC, "password": "hunter2"}, None, "never written in a recipe"),
+    ],
+)
+def test_unsafe_or_unsupported_authentication_is_refused(tmp_path, auth, secret, message):
+    m = _auth_manifest("http://x", auth, secret)
+    f = tmp_path / "r.yaml"
+    f.write_text(yaml.safe_dump(m))
+    with pytest.raises(CompileError, match=message):
+        compile_recipe(load_recipe(f))
+
+
+def test_required_credential_is_refused(tmp_path):
+    m = _auth_manifest("http://x", API_KEY_HEADER)
+    m["spec"]["connection_specification"]["required"].append("api_key")
+    f = tmp_path / "r.yaml"
+    f.write_text(yaml.safe_dump(m))
+    with pytest.raises(CompileError, match="must be optional"):
+        compile_recipe(load_recipe(f))
+
+
+def test_basic_auth_without_a_username_sends_nothing(con, tmp_path, fake_api):
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, BASIC))
+    with pytest.raises(duckdb.Error, match="HTTP 401"):
+        con.execute("FROM fake_items('x', api_key := 'k')").fetchall()
+    assert "Authorization" not in FakeAPI.headers[0]
+
+
+def test_basic_auth_from_a_duckdb_secret(con, tmp_path, fake_api):
+    try:
+        con.execute("LOAD httpfs")
+    except duckdb.Error:
+        pytest.skip("httpfs is not installed")
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, BASIC))
+    con.execute("CREATE SECRET fake (TYPE http, EXTRA_HTTP_HEADERS MAP {'Authorization': 'Basic ' || to_base64(encode('u:k'))}, "
+                f"SCOPE '{fake_api}')")
+    assert con.execute("SELECT count(*) FROM fake_items('x')").fetchone()[0] == 25
+
+
+def test_a_secret_header_is_sent_once(con, tmp_path, fake_api, request):
+    # DuckDB 2.0.1 sends a secret's headers twice on the request path extensions use ("Basic x,Basic x" breaks
+    # Basic auth); the extension sends them once. http_client cannot work around it.
+    if "http_client" in request.node.callspec.id:
+        request.applymarker(pytest.mark.xfail(reason="DuckDB 2.0.1 sends a secret's headers twice through http_client", strict=True))
+    try:
+        con.execute("LOAD httpfs")
+    except duckdb.Error:
+        pytest.skip("httpfs is not installed")
+    _load_manifest(con, tmp_path, _auth_manifest(fake_api, API_KEY_HEADER))
+    con.execute(f"CREATE SECRET fake (TYPE http, EXTRA_HTTP_HEADERS MAP {{'X-API-Key': 'k'}}, SCOPE '{fake_api}')")
+    con.execute("FROM fake_items('x', page_size := 100)").fetchall()
+    sent = [v for k, v in FakeAPI.header_lines[0] if k.lower() == "x-api-key"]
+    assert sent == ["k"], sent

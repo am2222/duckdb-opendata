@@ -24,6 +24,7 @@ metadata:
     license: Public Domain (U.S. Government work)
     attribution: U.S. Geological Survey
     maintainers: [your-github-handle]
+    tags: [hazards, earthquakes]    # the first is its category in the docs menu; the catalog filters on all
     tests:
       - stream: earthquakes
         config: { starttime: "2024-01-01", endtime: "2024-01-08", minmagnitude: 5 }
@@ -62,12 +63,63 @@ streams:
 The supported Airbyte components (paging by offset or page, record selection, error filters, …) are
 listed in [spec/SUBSET.md](https://github.com/am2222/duckdb-opendata/blob/main/spec/SUBSET.md).
 
+## Tags
+
+Every recipe has tags: `metadata.opendata.tags` in an API recipe, `keywords` in a Data Package. They are
+lower-kebab-case (`emergency-services`). The first is the recipe's category in the docs menu; the catalog
+page and `opendata_catalog().tags` filter on all of them. A stream adds its own under
+`metadata.opendata.streams.<stream>.tags` (a resource: `opendata.tags`). Reuse the tags the
+[Catalog](/catalog) already shows before making up a new one.
+
+## An API that needs a key
+
+Declare the key as an optional, secret config value, and an Airbyte authenticator that sends it:
+
+```yaml
+spec:
+  connection_specification:
+    properties:
+      api_key: { type: string, airbyte_secret: true, description: "API key, sent as the X-API-Key header" }
+
+# in the requester
+authenticator:
+  type: ApiKeyAuthenticator          # or BearerAuthenticator: Authorization: Bearer <api_token>
+  api_token: "{{ config['api_key'] }}"
+  inject_into: { type: RequestOption, inject_into: header, field_name: X-API-Key }   # or request_parameter
+
+# or a username and password (HTTP Basic): username need not be secret, password must be
+authenticator:
+  type: BasicHttpAuthenticator
+  username: "{{ config['username'] }}"
+  password: "{{ config['password'] }}"
+
+metadata:
+  opendata:
+    credentials: { api_key: EXAMPLE_API_KEY }   # the live tests read the key from this variable
+```
+
+The key becomes an argument, `api_key := NULL`. Left out, nothing is sent, so the key can come from a
+DuckDB secret instead and never appears in a query ([API Keys](/guide/api-keys) shows users how):
+
+```sql
+CREATE PERSISTENT SECRET example (TYPE http, EXTRA_HTTP_HEADERS MAP {'X-API-Key': '...'}, SCOPE 'https://api.example.com/');
+```
+
+The compiler refuses a credential written into the recipe, a required one, or a key, token or password
+without `airbyte_secret: true`. `opendata_catalog()` then tells users how the credential is sent and the
+secret to create (`auth`, `auth_scope`, `auth_secret`), from the authenticator and the recipe's URL.
+A key sent as a query parameter is masked in error messages, but it is still part of the URL, so prefer a
+header when the API takes one. The live tests of the recipe skip when its variable is unset; a maintainer
+adds it as a repository secret for the nightly run.
+[recipes/road511/road511.yaml](https://github.com/am2222/duckdb-opendata/blob/main/recipes/road511/road511.yaml) is an example.
+
 ## A file recipe
 
 ```yaml
 name: hifld                         # functions are named hifld_<resource>
 title: HIFLD Open (archived snapshot)
 homepage: https://source.coop/seerai/hifld
+keywords: [infrastructure]          # the tags: the first is its category in the docs menu
 licenses: [{ name: other-pd, title: Public Domain (U.S. Government work) }]
 sources: [{ title: "HIFLD Open archive (SeerAI / Source Cooperative)" }]
 opendata:
@@ -84,6 +136,7 @@ resources:
         - { name: geometry, type: geojson }
     opendata:
       bbox_column: bbox             # GeoParquet bbox column: the bbox argument filters on it
+      tags: [health]                # added to the package's keywords for this function
 ```
 
 Every resource becomes `<name>_<resource>(bbox := NULL)`. Columns are cast to the declared types, so a

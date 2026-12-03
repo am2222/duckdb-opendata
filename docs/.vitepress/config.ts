@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitepress'
-// one page per recipe, written by `opendata build`
+// the Recipes menu: categories, then one page per recipe, written by `opendata docs`
 import sources from './sources.json'
 
 export default defineConfig({
@@ -21,13 +21,16 @@ export default defineConfig({
         text: 'Guide',
         items: [
           { text: 'Getting Started', link: '/guide/getting-started' },
+          { text: 'API Keys', link: '/guide/api-keys' },
           { text: 'Writing Recipes', link: '/guide/writing-recipes' },
           { text: 'ArcGIS Services', link: '/guide/arcgis' },
           { text: 'How It Works', link: '/guide/how-it-works' },
         ],
       },
       { text: 'Functions', items: [{ text: 'Core', link: '/functions/core' }] },
-      { text: 'Sources', items: [{ text: 'Catalog', link: '/catalog' }, ...sources] },
+      { text: 'Catalog', link: '/catalog' },
+      // one group per category (a recipe's first tag), written by `opendata docs`
+      { text: 'Recipes', collapsed: false, items: sources },
     ],
     search: { provider: 'local' },
     outline: [2, 3],

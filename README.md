@@ -85,6 +85,9 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
   (ArcGIS answers HTTP 200 with `{"error": ...}`), raises an error. It never comes back as an empty table.
   The extension also retries an error body that asks to come back later (`{"error": {"code": 429}}`,
   ArcGIS Online's quota), with DuckDB's back-off; the SQL bundle can only fail on it.
+- An API that needs a key reads it from a DuckDB secret, so it never appears in a query, or from an
+  `api_key := ...` argument ([API Keys](https://am2222.github.io/duckdb-opendata/guide/api-keys)):
+  `CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {'X-API-Key': '...'}, SCOPE 'https://api.road511.com/')`.
 - Geometry columns are `GEOMETRY` in EPSG:4326.
 - Results are ordinary tables: `CREATE TABLE hospitals AS FROM hifld_hospitals()`.
 
@@ -99,6 +102,7 @@ From Python it is the same SQL: `con.execute(open("dist/opendata.sql").read())`,
 | `census_tracts(bbox, ...)`, `census_block_groups(bbox, ...)` | Census TIGERweb |
 | `usfws_wetlands(bbox, ...)` | USFWS National Wetlands Inventory |
 | `usfws_critical_habitat_final_critical_habitat_features(bbox, ...)`, `..._proposed_...` | USFWS Critical Habitat (generated) |
+| `road511_events(...)`, `road511_features(feature_type, ...)` | Road511 traffic events and road features (needs an API key) |
 | `hifld_hospitals`, `hifld_ems_stations`, `hifld_transmission_lines`, `hifld_electric_retail_territories`, `hifld_cellular_towers`, `hifld_antenna_structures` (all `bbox := NULL`) | HIFLD Open archive on Source Cooperative (GeoParquet) |
 
 ## Add a source
@@ -106,7 +110,7 @@ From Python it is the same SQL: `con.execute(open("dist/opendata.sql").read())`,
 See [CONTRIBUTING.md](CONTRIBUTING.md). For an ArcGIS service it is one command:
 
 ```sh
-uv run opendata arcgis add https://<host>/arcgis/rest/services/<name>/MapServer --id <id> --test-bbox=w,s,e,n
+uv run opendata arcgis add https://<host>/arcgis/rest/services/<name>/MapServer --id <id> --test-bbox=w,s,e,n --tags <category>
 uv run opendata build && uv run pytest && uv run pytest -m live -k <id>
 ```
 

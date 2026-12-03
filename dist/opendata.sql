@@ -14,6 +14,7 @@ CREATE OR REPLACE MACRO _opendata_url(base, query) AS
        WHEN contains(base, '?') THEN base || query
        ELSE base || '?' || substr(query, 2) END;
 CREATE OR REPLACE MACRO _opendata_fetch(url) AS http_get(url);
+CREATE OR REPLACE MACRO _opendata_fetch_with(url, headers) AS http_get(url, headers := headers);
 CREATE OR REPLACE MACRO _opendata_status(r) AS (r->>'$.status')::INT;
 CREATE OR REPLACE MACRO _opendata_text(r) AS r->>'$.body';
 CREATE OR REPLACE MACRO _opendata_reason(r) AS coalesce(r->>'$.reason', '');
@@ -303,6 +304,68 @@ SELECT
 FROM read_parquet(['https://data.source.coop/seerai/hifld/electric-retail-service-territories/retail-service-territories/retail-service-territories.parquet/part-00000-tid-1573130258782783463-91d0fff2-1ffc-485f-bf7e-aec6ae6ef983-95-1-c000.zstd.parquet']) AS _t
 WHERE bbox IS NULL OR (_t."bbox".xmin <= CAST(CASE WHEN len(string_split(bbox, ',')) = 4 THEN trim(string_split(bbox, ',')[3]) ELSE error('hifld_electric_retail_territories: bbox must be west,south,east,north') END AS DOUBLE) AND _t."bbox".xmax >= CAST(CASE WHEN len(string_split(bbox, ',')) = 4 THEN trim(string_split(bbox, ',')[1]) ELSE error('hifld_electric_retail_territories: bbox must be west,south,east,north') END AS DOUBLE) AND _t."bbox".ymin <= CAST(CASE WHEN len(string_split(bbox, ',')) = 4 THEN trim(string_split(bbox, ',')[4]) ELSE error('hifld_electric_retail_territories: bbox must be west,south,east,north') END AS DOUBLE) AND _t."bbox".ymax >= CAST(CASE WHEN len(string_split(bbox, ',')) = 4 THEN trim(string_split(bbox, ',')[2]) ELSE error('hifld_electric_retail_territories: bbox must be west,south,east,north') END AS DOUBLE));
 
+-- road511_events: Road511 traffic events (road511)
+CREATE OR REPLACE MACRO road511_events("jurisdiction" := NULL, "bbox" := NULL, "type" := NULL, "severity" := NULL, "status" := NULL, "api_key" := NULL, "page_size" := 100) AS TABLE
+WITH RECURSIVE _pages AS (
+  SELECT 0 AS _page, 0::BIGINT AS _token, _url, _opendata_fetch_with(_url, map_from_entries(list_filter([{'k': 'X-API-Key', 'v': ("api_key"::VARCHAR)::VARCHAR}], lambda e: e.v IS NOT NULL))) AS _resp
+  FROM (SELECT CASE WHEN "type"::VARCHAR NOT IN ('incident', 'construction', 'closure', 'weather', 'special_event', 'advisory', 'restriction') THEN error('opendata road511_events: type must be one of incident, construction, closure, weather, special_event, advisory, restriction') WHEN "severity"::VARCHAR NOT IN ('minor', 'moderate', 'major', 'critical') THEN error('opendata road511_events: severity must be one of minor, moderate, major, critical') WHEN "status"::VARCHAR NOT IN ('active', 'archived', 'all') THEN error('opendata road511_events: status must be one of active, archived, all') WHEN "page_size"::DOUBLE < 1 THEN error('opendata road511_events: page_size must be >= 1') WHEN "page_size"::DOUBLE > 100 THEN error('opendata road511_events: page_size must be <= 100') ELSE _opendata_url('https://api.road511.com/api/v1/events', COALESCE('&jurisdiction=' || url_encode("jurisdiction"::VARCHAR), '') || COALESCE('&bbox=' || url_encode("bbox"::VARCHAR), '') || COALESCE('&type=' || url_encode("type"::VARCHAR), '') || COALESCE('&severity=' || url_encode("severity"::VARCHAR), '') || COALESCE('&status=' || url_encode("status"::VARCHAR), '') || '&limit=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END AS _url)
+  UNION ALL
+  SELECT _page, _token, _url, _opendata_fetch_with(_url, map_from_entries(list_filter([{'k': 'X-API-Key', 'v': ("api_key"::VARCHAR)::VARCHAR}], lambda e: e.v IS NOT NULL))) FROM (
+    SELECT _page + 1 AS _page, _token + json_array_length(_opendata_text(_resp)::JSON, '$."data"') AS _token, _opendata_url('https://api.road511.com/api/v1/events', COALESCE('&jurisdiction=' || url_encode("jurisdiction"::VARCHAR), '') || COALESCE('&bbox=' || url_encode("bbox"::VARCHAR), '') || COALESCE('&type=' || url_encode("type"::VARCHAR), '') || COALESCE('&severity=' || url_encode("severity"::VARCHAR), '') || COALESCE('&status=' || url_encode("status"::VARCHAR), '') || '&limit=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR || '&offset=' || (_token + json_array_length(_opendata_text(_resp)::JSON, '$."data"'))::VARCHAR) AS _url FROM _pages
+    WHERE _opendata_ok(_resp) AND json_array_length(_opendata_text(_resp)::JSON, '$."data"') >= ("page_size"::VARCHAR)::BIGINT AND json_array_length(_opendata_text(_resp)::JSON, '$."data"') > 0
+  )
+),
+_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, _url) AS _body FROM _pages),
+_records AS (SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata road511_events: Road511 error: ' || left((_body->'$."error"')::VARCHAR, 300))
+         WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') ELSE [_body->'$."data"'] END) AS _r FROM _bodies)
+SELECT
+  TRY_CAST((_r->>'$."id"') AS VARCHAR) AS "id",
+  TRY_CAST((_r->>'$."source"') AS VARCHAR) AS "source",
+  TRY_CAST((_r->>'$."jurisdiction"') AS VARCHAR) AS "jurisdiction",
+  TRY_CAST((_r->>'$."type"') AS VARCHAR) AS "type",
+  TRY_CAST((_r->>'$."severity"') AS VARCHAR) AS "severity",
+  TRY_CAST((_r->>'$."status"') AS VARCHAR) AS "status",
+  TRY_CAST((_r->>'$."title"') AS VARCHAR) AS "title",
+  TRY_CAST((_r->>'$."description"') AS VARCHAR) AS "description",
+  (_r->'$."affected_roads"') AS "affected_roads",
+  TRY_CAST((_r->>'$."direction"') AS VARCHAR) AS "direction",
+  TRY_CAST((_r->>'$."lanes_affected"') AS VARCHAR) AS "lanes_affected",
+  TRY_CAST((_r->>'$."road_class"') AS VARCHAR) AS "road_class",
+  TRY_CAST((_r->>'$."start_time"') AS VARCHAR) AS "start_time",
+  TRY_CAST((_r->>'$."end_time"') AS VARCHAR) AS "end_time",
+  TRY_CAST((_r->>'$."last_updated"') AS VARCHAR) AS "last_updated",
+  TRY_CAST((_r->>'$."latitude"') AS DOUBLE) AS "latitude",
+  TRY_CAST((_r->>'$."longitude"') AS DOUBLE) AS "longitude"
+FROM _records;
+
+-- road511_features: Road511 road features (road511)
+CREATE OR REPLACE MACRO road511_features("feature_type", "jurisdiction" := NULL, "bbox" := NULL, "active" := NULL, "api_key" := NULL, "page_size" := 100) AS TABLE
+WITH RECURSIVE _pages AS (
+  SELECT 0 AS _page, 0::BIGINT AS _token, _url, _opendata_fetch_with(_url, map_from_entries(list_filter([{'k': 'X-API-Key', 'v': ("api_key"::VARCHAR)::VARCHAR}], lambda e: e.v IS NOT NULL))) AS _resp
+  FROM (SELECT CASE WHEN "page_size"::DOUBLE < 1 THEN error('opendata road511_features: page_size must be >= 1') WHEN "page_size"::DOUBLE > 100 THEN error('opendata road511_features: page_size must be <= 100') ELSE _opendata_url('https://api.road511.com/api/v1/features', COALESCE('&type=' || url_encode("feature_type"::VARCHAR), '') || COALESCE('&jurisdiction=' || url_encode("jurisdiction"::VARCHAR), '') || COALESCE('&bbox=' || url_encode("bbox"::VARCHAR), '') || COALESCE('&active=' || url_encode("active"::VARCHAR), '') || '&limit=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END AS _url)
+  UNION ALL
+  SELECT _page, _token, _url, _opendata_fetch_with(_url, map_from_entries(list_filter([{'k': 'X-API-Key', 'v': ("api_key"::VARCHAR)::VARCHAR}], lambda e: e.v IS NOT NULL))) FROM (
+    SELECT _page + 1 AS _page, _token + json_array_length(_opendata_text(_resp)::JSON, '$."data"') AS _token, _opendata_url('https://api.road511.com/api/v1/features', COALESCE('&type=' || url_encode("feature_type"::VARCHAR), '') || COALESCE('&jurisdiction=' || url_encode("jurisdiction"::VARCHAR), '') || COALESCE('&bbox=' || url_encode("bbox"::VARCHAR), '') || COALESCE('&active=' || url_encode("active"::VARCHAR), '') || '&limit=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR || '&offset=' || (_token + json_array_length(_opendata_text(_resp)::JSON, '$."data"'))::VARCHAR) AS _url FROM _pages
+    WHERE _opendata_ok(_resp) AND json_array_length(_opendata_text(_resp)::JSON, '$."data"') >= ("page_size"::VARCHAR)::BIGINT AND json_array_length(_opendata_text(_resp)::JSON, '$."data"') > 0
+  )
+),
+_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, _url) AS _body FROM _pages),
+_records AS (SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata road511_features: Road511 error: ' || left((_body->'$."error"')::VARCHAR, 300))
+         WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') ELSE [_body->'$."data"'] END) AS _r FROM _bodies)
+SELECT
+  TRY_CAST((_r->>'$."id"') AS VARCHAR) AS "id",
+  TRY_CAST((_r->>'$."feature_type"') AS VARCHAR) AS "feature_type",
+  TRY_CAST((_r->>'$."name"') AS VARCHAR) AS "name",
+  TRY_CAST((_r->>'$."jurisdiction"') AS VARCHAR) AS "jurisdiction",
+  TRY_CAST((_r->>'$."road_name"') AS VARCHAR) AS "road_name",
+  TRY_CAST((_r->>'$."direction"') AS VARCHAR) AS "direction",
+  TRY_CAST((_r->>'$."is_active"') AS BOOLEAN) AS "is_active",
+  TRY_CAST((_r->>'$."last_updated"') AS VARCHAR) AS "last_updated",
+  TRY_CAST((_r->>'$."latitude"') AS DOUBLE) AS "latitude",
+  TRY_CAST((_r->>'$."longitude"') AS DOUBLE) AS "longitude",
+  (_r->'$."properties"') AS "properties"
+FROM _records;
+
 -- usfws_critical_habitat_final_critical_habitat_features: Final Critical Habitat Features (usfws_critical_habitat)
 CREATE OR REPLACE MACRO usfws_critical_habitat_final_critical_habitat_features("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH RECURSIVE _pages AS (
@@ -436,20 +499,22 @@ FROM _records;
 
 CREATE OR REPLACE MACRO opendata_catalog() AS TABLE
 SELECT * FROM (VALUES
-  ('census_tracts', 'census', 'tracts', 'Census tracts (TIGERweb, current)', 'census_tracts(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Census Bureau TIGERweb', 'https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html'),
-  ('census_block_groups', 'census', 'block_groups', 'Census block groups (TIGERweb, current)', 'census_block_groups(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Census Bureau TIGERweb', 'https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html'),
-  ('fema_flood_zones', 'fema', 'flood_zones', 'FEMA flood hazard zones (NFHL)', 'fema_flood_zones(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'FEMA National Flood Hazard Layer', 'https://www.fema.gov/flood-maps/national-flood-hazard-layer'),
-  ('hifld_transmission_lines', 'hifld', 'transmission_lines', 'Electric transmission lines', 'hifld_transmission_lines(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld'),
-  ('hifld_antenna_structures', 'hifld', 'antenna_structures', 'FCC antenna structures (subset of the ASR)', 'hifld_antenna_structures(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld'),
-  ('hifld_cellular_towers', 'hifld', 'cellular_towers', 'FCC cellular licence sites', 'hifld_cellular_towers(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld'),
-  ('hifld_hospitals', 'hifld', 'hospitals', 'Hospitals', 'hifld_hospitals(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld'),
-  ('hifld_ems_stations', 'hifld', 'ems_stations', 'Fire and EMS stations', 'hifld_ems_stations(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld'),
-  ('hifld_electric_retail_territories', 'hifld', 'electric_retail_territories', 'Electric retail service territories', 'hifld_electric_retail_territories(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld'),
-  ('usfws_critical_habitat_final_critical_habitat_features', 'usfws_critical_habitat', 'final_critical_habitat_features', 'Final Critical Habitat Features', 'usfws_critical_habitat_final_critical_habitat_features(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species', 'https://ecos.fws.gov/ecp/report/table/critical-habitat.html'),
-  ('usfws_critical_habitat_proposed_critical_habitat_features', 'usfws_critical_habitat', 'proposed_critical_habitat_features', 'Proposed Critical Habitat Features', 'usfws_critical_habitat_proposed_critical_habitat_features(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species', 'https://ecos.fws.gov/ecp/report/table/critical-habitat.html'),
-  ('usfws_wetlands', 'usfws', 'wetlands', 'National Wetlands Inventory', 'usfws_wetlands(bbox, where := NULL, page_size := 500)', 'Public Domain (U.S. Government work)', 'U.S. Fish & Wildlife Service National Wetlands Inventory', 'https://www.fws.gov/program/national-wetlands-inventory'),
-  ('usgs_earthquakes', 'usgs', 'earthquakes', 'USGS earthquake catalog', 'usgs_earthquakes(starttime, endtime := NULL, minmagnitude := NULL, maxmagnitude := NULL, minlatitude := NULL, maxlatitude := NULL, minlongitude := NULL, maxlongitude := NULL, limit := 20000)', 'Public Domain (U.S. Government work)', 'U.S. Geological Survey Earthquake Hazards Program', 'https://earthquake.usgs.gov/fdsnws/event/1/')
-) AS t(macro, recipe, stream, title, usage, license, attribution, homepage);
+  ('census_tracts', 'census', 'tracts', 'Census tracts (TIGERweb, current)', 'census_tracts(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Census Bureau TIGERweb', 'https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html', ['boundaries', 'census']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('census_block_groups', 'census', 'block_groups', 'Census block groups (TIGERweb, current)', 'census_block_groups(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Census Bureau TIGERweb', 'https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html', ['boundaries', 'census']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('fema_flood_zones', 'fema', 'flood_zones', 'FEMA flood hazard zones (NFHL)', 'fema_flood_zones(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'FEMA National Flood Hazard Layer', 'https://www.fema.gov/flood-maps/national-flood-hazard-layer', ['hazards', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_transmission_lines', 'hifld', 'transmission_lines', 'Electric transmission lines', 'hifld_transmission_lines(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'energy']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_antenna_structures', 'hifld', 'antenna_structures', 'FCC antenna structures (subset of the ASR)', 'hifld_antenna_structures(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'telecom']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_cellular_towers', 'hifld', 'cellular_towers', 'FCC cellular licence sites', 'hifld_cellular_towers(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'telecom']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_hospitals', 'hifld', 'hospitals', 'Hospitals', 'hifld_hospitals(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'health']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_ems_stations', 'hifld', 'ems_stations', 'Fire and EMS stations', 'hifld_ems_stations(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'health', 'emergency-services']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_electric_retail_territories', 'hifld', 'electric_retail_territories', 'Electric retail service territories', 'hifld_electric_retail_territories(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'energy', 'boundaries']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('road511_events', 'road511', 'events', 'Road511 traffic events', 'road511_events(jurisdiction := NULL, bbox := NULL, type := NULL, severity := NULL, status := NULL, api_key := NULL, page_size := 100)', 'Road511 Terms of Service (commercial; free trial)', 'Road511 (aggregating state 511, WZDx, FHWA and NBI sources)', 'https://road511.com/docs.html', ['transportation', 'traffic', 'incidents', 'closures']::VARCHAR[], 'header X-API-Key', 'https://api.road511.com/', 'CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {''X-API-Key'': ''your-key''}, SCOPE ''https://api.road511.com/'')'),
+  ('road511_features', 'road511', 'features', 'Road511 road features', 'road511_features(feature_type, jurisdiction := NULL, bbox := NULL, active := NULL, api_key := NULL, page_size := 100)', 'Road511 Terms of Service (commercial; free trial)', 'Road511 (aggregating state 511, WZDx, FHWA and NBI sources)', 'https://road511.com/docs.html', ['transportation', 'traffic', 'cameras']::VARCHAR[], 'header X-API-Key', 'https://api.road511.com/', 'CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {''X-API-Key'': ''your-key''}, SCOPE ''https://api.road511.com/'')'),
+  ('usfws_critical_habitat_final_critical_habitat_features', 'usfws_critical_habitat', 'final_critical_habitat_features', 'Final Critical Habitat Features', 'usfws_critical_habitat_final_critical_habitat_features(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species', 'https://ecos.fws.gov/ecp/report/table/critical-habitat.html', ['environment', 'wildlife', 'endangered-species']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('usfws_critical_habitat_proposed_critical_habitat_features', 'usfws_critical_habitat', 'proposed_critical_habitat_features', 'Proposed Critical Habitat Features', 'usfws_critical_habitat_proposed_critical_habitat_features(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species', 'https://ecos.fws.gov/ecp/report/table/critical-habitat.html', ['environment', 'wildlife', 'endangered-species']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('usfws_wetlands', 'usfws', 'wetlands', 'National Wetlands Inventory', 'usfws_wetlands(bbox, where := NULL, page_size := 500)', 'Public Domain (U.S. Government work)', 'U.S. Fish & Wildlife Service National Wetlands Inventory', 'https://www.fws.gov/program/national-wetlands-inventory', ['environment', 'wetlands', 'water']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('usgs_earthquakes', 'usgs', 'earthquakes', 'USGS earthquake catalog', 'usgs_earthquakes(starttime, endtime := NULL, minmagnitude := NULL, maxmagnitude := NULL, minlatitude := NULL, maxlatitude := NULL, minlongitude := NULL, maxlongitude := NULL, limit := 20000)', 'Public Domain (U.S. Government work)', 'U.S. Geological Survey Earthquake Hazards Program', 'https://earthquake.usgs.gov/fdsnws/event/1/', ['hazards', 'earthquakes']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR)
+) AS t(macro, recipe, stream, title, usage, license, attribution, homepage, tags, auth, auth_scope, auth_secret);
 
 CREATE OR REPLACE MACRO opendata_describe(fn) AS TABLE
 SELECT * EXCLUDE (function) FROM (VALUES
@@ -661,6 +726,47 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_electric_retail_territories', 'column', 'YEAR', 'VARCHAR', '', '', '', '', ''),
   ('hifld_electric_retail_territories', 'column', 'ZIP', 'VARCHAR', '', '', '', '', ''),
   ('hifld_electric_retail_territories', 'column', 'geometry', 'GEOMETRY', '', '', 'EPSG:4326', '', ''),
+  ('road511_events', 'argument', 'jurisdiction', 'VARCHAR', 'no', '', 'state code, e.g. TX. Required on the Free plan (up to 2, comma-separated)', '', 'TX'),
+  ('road511_events', 'argument', 'bbox', 'VARCHAR', 'no', '', 'west,south,east,north in EPSG:4326', '', '-97.8,30.2,-97.6,30.4'),
+  ('road511_events', 'argument', 'type', 'VARCHAR', 'no', '', 'event type', 'one of [''incident'', ''construction'', ''closure'', ''weather'', ''special_event'', ''advisory'', ''restriction'']', ''),
+  ('road511_events', 'argument', 'severity', 'VARCHAR', 'no', '', '', 'one of [''minor'', ''moderate'', ''major'', ''critical'']', ''),
+  ('road511_events', 'argument', 'status', 'VARCHAR', 'no', '', 'active (the service''s default), archived or all', 'one of [''active'', ''archived'', ''all'']', ''),
+  ('road511_events', 'argument', 'api_key', 'VARCHAR', 'no', '', '(secret) Road511 API key, sent as the X-API-Key header. Leave it out to use a DuckDB secret (see the API Keys guide).', '', ''),
+  ('road511_events', 'argument', 'page_size', 'BIGINT', 'no', '100', 'features per request. 100 is the Free plan''s page; a larger plan allows more, but Road511 does not document whether it trims a larger page, and a trimmed page would end paging early.', 'minimum 1, maximum 100', ''),
+  ('road511_events', 'column', 'id', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'source', 'VARCHAR', '', '', 'the 511 system or feed the event came from', '', ''),
+  ('road511_events', 'column', 'jurisdiction', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'type', 'VARCHAR', '', '', 'incident, construction, closure, weather, ...', '', ''),
+  ('road511_events', 'column', 'severity', 'VARCHAR', '', '', 'minor, moderate, major or critical', '', ''),
+  ('road511_events', 'column', 'status', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'title', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'description', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'affected_roads', 'JSON', '', '', '', '', ''),
+  ('road511_events', 'column', 'direction', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'lanes_affected', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'road_class', 'VARCHAR', '', '', '', '', ''),
+  ('road511_events', 'column', 'start_time', 'VARCHAR', '', '', 'ISO 8601', '', ''),
+  ('road511_events', 'column', 'end_time', 'VARCHAR', '', '', 'ISO 8601', '', ''),
+  ('road511_events', 'column', 'last_updated', 'VARCHAR', '', '', 'ISO 8601', '', ''),
+  ('road511_events', 'column', 'latitude', 'DOUBLE', '', '', '', '', ''),
+  ('road511_events', 'column', 'longitude', 'DOUBLE', '', '', '', '', ''),
+  ('road511_features', 'argument', 'feature_type', 'VARCHAR', 'yes', '', 'feature type, e.g. cameras, weather_stations, signs, ev_charging, truck_parking, weigh_stations', '', 'cameras'),
+  ('road511_features', 'argument', 'jurisdiction', 'VARCHAR', 'no', '', 'state code, e.g. TX. Required on the Free plan (up to 2, comma-separated)', '', 'TX'),
+  ('road511_features', 'argument', 'bbox', 'VARCHAR', 'no', '', 'west,south,east,north in EPSG:4326', '', '-97.8,30.2,-97.6,30.4'),
+  ('road511_features', 'argument', 'active', 'BOOLEAN', 'no', '', 'true for active features only', '', ''),
+  ('road511_features', 'argument', 'api_key', 'VARCHAR', 'no', '', '(secret) Road511 API key, sent as the X-API-Key header. Leave it out to use a DuckDB secret (see the API Keys guide).', '', ''),
+  ('road511_features', 'argument', 'page_size', 'BIGINT', 'no', '100', 'features per request. 100 is the Free plan''s page; a larger plan allows more, but Road511 does not document whether it trims a larger page, and a trimmed page would end paging early.', 'minimum 1, maximum 100', ''),
+  ('road511_features', 'column', 'id', 'VARCHAR', '', '', '', '', ''),
+  ('road511_features', 'column', 'feature_type', 'VARCHAR', '', '', '', '', ''),
+  ('road511_features', 'column', 'name', 'VARCHAR', '', '', '', '', ''),
+  ('road511_features', 'column', 'jurisdiction', 'VARCHAR', '', '', '', '', ''),
+  ('road511_features', 'column', 'road_name', 'VARCHAR', '', '', '', '', ''),
+  ('road511_features', 'column', 'direction', 'VARCHAR', '', '', '', '', ''),
+  ('road511_features', 'column', 'is_active', 'BOOLEAN', '', '', '', '', ''),
+  ('road511_features', 'column', 'last_updated', 'VARCHAR', '', '', 'ISO 8601', '', ''),
+  ('road511_features', 'column', 'latitude', 'DOUBLE', '', '', '', '', ''),
+  ('road511_features', 'column', 'longitude', 'DOUBLE', '', '', '', '', ''),
+  ('road511_features', 'column', 'properties', 'JSON', '', '', 'type-specific fields, e.g. a camera''s image URL', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326', '', '-84.5,30.0,-83.5,31.0'),
   ('usfws_critical_habitat_final_critical_habitat_features', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),

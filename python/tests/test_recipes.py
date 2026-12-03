@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import re
+
 import duckdb
 import pytest
 
@@ -19,11 +22,18 @@ def test_recipe_is_valid(path):
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: p.stem)
 def test_recipe_has_metadata_and_tests(path):
     meta = load_recipe(path).meta
-    for key in ("homepage", "license", "attribution", "maintainers"):
-        assert meta.get(key), f"metadata.opendata.{key} is required"
+    for key in ("homepage", "license", "attribution", "maintainers", "tags"):
+        assert meta.get(key), f"metadata.opendata.{key} is required (a Data Package's tags are its keywords)"
+    tags = list(meta["tags"]) + [t for s in (meta.get("streams") or {}).values() for t in (s or {}).get("tags") or []]
+    bad = [t for t in tags if not re.fullmatch(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", str(t))]
+    assert not bad, f"tags must be lower-kebab-case: {bad}"
     streams = {c.stream for c in compile_recipe(load_recipe(path))}
     tested = {t["stream"] for t in meta.get("tests") or []}
     assert streams <= tested, f"streams without a test: {sorted(streams - tested)}"
+    # a credential's live test reads it from an environment variable, never from the recipe
+    secrets = {p.name for c in compile_recipe(load_recipe(path)) for p in c.params if p.schema.get("airbyte_secret")}
+    named = set((meta.get("credentials") or {}))
+    assert secrets <= named, f"credentials without an environment variable in metadata.opendata.credentials: {sorted(secrets - named)}"
 
 
 def test_bundle_is_up_to_date():
@@ -63,7 +73,8 @@ for path in RECIPES:
     recipe = load_recipe(path)
     by_stream = {c.stream: c for c in compile_recipe(recipe)}
     for i, t in enumerate(recipe.meta.get("tests") or []):
-        LIVE_CASES.append(pytest.param(by_stream[t["stream"]], t, id=f"{recipe.id}_{t['stream']}_{i}"))
+        case = {**t, "credentials": recipe.meta.get("credentials") or {}}
+        LIVE_CASES.append(pytest.param(by_stream[t["stream"]], case, id=f"{recipe.id}_{t['stream']}_{i}"))
 
 
 @pytest.mark.live
@@ -73,14 +84,21 @@ def test_live(con, compiled, case):
         con.execute(BUNDLE.read_text())  # the extension embeds the same macros
     else:
         con.execute("LOAD spatial")
-    call = _call(compiled, case.get("config") or {})
+    config = dict(case.get("config") or {})
+    for name, env in case["credentials"].items():
+        if any(p.name == name for p in compiled.params):
+            if not os.environ.get(env):
+                pytest.skip(f"{env} is not set")
+            config[name] = os.environ[env]
+    call = _call(compiled, config)
+    shown = _call(compiled, {**config, **{k: "***" for k in case["credentials"] if k in config}})  # for messages
     if "expect_error" in case:
         with pytest.raises(duckdb.Error, match=case["expect_error"]):
-            con.execute(f"FROM {call}").fetchall()
+            con.execute(f"FROM {call}").fetchall()  # noqa: the key is never in a message: the error is expected
         return
     con.execute(f"CREATE TEMP TABLE result AS FROM {call}")
     n = con.execute("SELECT count(*) FROM result").fetchone()[0]
-    assert n >= case.get("min_rows", 1), f"{call} returned {n} rows"
+    assert n >= case.get("min_rows", 1), f"{shown} returned {n} rows"
     types = dict(con.execute("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'result'").fetchall())
     for col, typ in (case.get("columns") or {}).items():
         got = types.get(col) or ""

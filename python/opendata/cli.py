@@ -74,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--test-bbox", required=True, help="w,s,e,n: where the live tests query")
     add.add_argument("--layers", help="comma-separated layer ids (default: every feature layer)")
     add.add_argument("--out", help="recipe path (default: recipes/<id>.yaml)")
+    add.add_argument("--tags", help="comma-separated tags; the first is the recipe's category, e.g. environment,wildlife")
     sy = gsub.add_parser("sync", help="re-read the services of generated recipes and rewrite them")
     sy.add_argument("paths", nargs="*", help="recipes to sync (default: every generated recipe)")
     args = ap.parse_args(argv)
@@ -132,9 +133,9 @@ def arcgis_main(args: argparse.Namespace) -> int:
         service = arcgis.service_url(args.url)
         only = [int(x) for x in args.layers.split(",")] if args.layers else None
         path = Path(args.out) if args.out else RECIPES / f"{args.id}.yaml"
-        keep = None
-        if path.exists():
-            keep = yaml.safe_load(path.read_text())["metadata"]["opendata"]
+        keep = yaml.safe_load(path.read_text())["metadata"]["opendata"] if path.exists() else {}
+        if args.tags:
+            keep["tags"] = [t.strip() for t in args.tags.split(",") if t.strip()]
         recipe = arcgis.build_recipe(service, args.id, _bbox(args.test_bbox), only, keep)
         print(f"{path}: {arcgis.write(path, recipe)}")
         return 0
