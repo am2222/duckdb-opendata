@@ -97,11 +97,22 @@ jobs:
           }
           git --no-pager diff -- "$target"
 
-      - name: Push branch to fork and open PR
+      # One PR per extension, not per release: while one is open, a new release pushes its branch again and
+      # retitles it, so maintainers never see two. The branch is rebuilt from upstream main each time, so it
+      # cannot conflict. Branches were once named per release (opendata-v0.1.1): an open one is reused.
+      - name: Push branch to fork and open or update the PR
         working-directory: community-extensions
         run: |
           gh auth setup-git
-          branch="$EXT_NAME-$TAG"
+          existing=$(gh pr list --repo "$UPSTREAM" --author "@me" --state open --json number,headRefName \
+            --jq "[.[] | select(.headRefName == \"$EXT_NAME\" or (.headRefName | startswith(\"$EXT_NAME-v\")))][0] // empty | \"\(.number) \(.headRefName)\"")
+          if [ -n "$existing" ]; then
+            number=${existing%% *}
+            branch=${existing#* }
+          else
+            number=""
+            branch="$EXT_NAME"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
@@ -109,16 +120,15 @@ jobs:
           git commit -m "$action $EXT_NAME $TAG"
           git push --force "https://github.com/$FORK.git" "HEAD:$branch"
 
-          # `gh pr list --head` takes the bare branch name; `gh pr create --head` wants owner:branch.
-          existing=$(gh pr list --repo "$UPSTREAM" --head "$branch" --state open --json number --jq '.[0].number')
-          if [ -n "$existing" ]; then
-            echo "PR #$existing already open for $branch; branch updated."
-            exit 0
-          fi
-          gh pr create --repo "$UPSTREAM" --head "${FORK%%/*}:$branch" --base main \
-            --title "$action $EXT_NAME $TAG" \
-            --body "Bumps \`$EXT_NAME\` to $TAG (\`$SHA\`).
+          title="$action $EXT_NAME $TAG"
+          body="Bumps \`$EXT_NAME\` to $TAG (\`$SHA\`).
 
           Release notes: https://github.com/${{ github.repository }}/releases/tag/$TAG
 
           Opened automatically by the release workflow in ${{ github.repository }}."
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --repo "$UPSTREAM" --title "$title" --body "$body"
+            echo "PR #$number updated to $TAG on $branch."
+          else
+            gh pr create --repo "$UPSTREAM" --head "${FORK%%/*}:$branch" --base main --title "$title" --body "$body"
+          fi
