@@ -45,40 +45,568 @@ metadata:
     streams:
       boreholes:
         title: Boreholes
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          BOREHOLE_ID: 'Unique id of the borehole. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          LEVEE_STATION_CODE: Stationing in feet along the levee from its designated starting point, written like 120+00.
+          START_DATE: Date drilling of the borehole started.
+          COMPLETION_DATE: Date drilling of the borehole was completed.
+          REFERENCE_PT_ELEVATION: 'Elevation of the borehole''s reference point (NLD convention: feet, NAVD 88).'
+          REFERENCE_PT_DESCRIPTION: Description of the borehole's reference point.
+          GROUND_SURF_ELEVATION: 'Ground surface elevation at the borehole (NLD convention: feet, NAVD 88).'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          BORING_METHOD: 'Boring method: Auger Boring, Core Boring, Core Boring with SPT, Cone Penetration Test Probe, Hand
+            Auger, Power Auger, Wash Boring, Test Pit, …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       levee_stations:
         title: Levee_Stations
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          LEVEE_STATION_ID: 'Unique id of the levee station point. NLD key: first two digits = responsible organization (e.g.
+            34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit
+            prefix).'
+          LEVEE_STATION_CODE: Stationing in feet along the levee from its designated starting point, written like 120+00.
+          STATION_ELEVATION: Elevation at the station, in feet.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       piezometers:
         title: Piezometers
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          PIEZOM_NAME: Name, designation or alias of the piezometer tube.
+          PIEZOM_ID: 'Unique id of the piezometer. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          LEVEE_STATION_CODE: Stationing in feet along the levee from its designated starting point, written like 120+00.
+          TOP_ELEVATION_FEET: Elevation at the top of the piezometer tube, in feet.
+          TUBE_TIP_ELEVATION_FEET: Elevation at the tip (bottom) of the piezometer tube, in feet.
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          LOCATION_OFFSET: Offset of the piezometer from the levee center, in feet.
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       pipe_gates:
         title: Pipe_Gates
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          GATE_ID: 'Unique id of the pipe gate. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          PIPE_ID: Id of the pipe (Pipes layer) the gate is attached to.
+          LEVEE_STATION_CODE: Stationing in feet along the levee from its designated starting point, written like 120+00.
+          GATE_TYPE: 'Type of gate: Flap Gate, Sluice Gate, Flap Gate and Sluice Gate, Gate Wells, Other.'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       pump_stations:
         title: Pump_Stations
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          NUMBER_PUMPS: Number of pumps in the station.
+          CONSTRUCTION_YEAR: Year the pump station was completed or first opened.
+          PUMP_CAPACITY: Combined pumping capacity of all pumps at the maximum design head, in gallons per minute (GPM).
+          BACKUP_POWER: 'For electric-motor-driven pumps, whether there is a backup generator: Yes or No.'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       relief_wells:
         title: Relief_Wells
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          WELL_NAME: Commonly used name or alias of the relief well.
+          RELIEF_WELL_ID: 'Unique id of the relief well. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          CONSTRUCTION_YEAR: Year construction was completed.
+          WELL_DEPTH_FEET: Depth of the relief well from the top of the casing, in feet.
+          TOP_ELEVATION_FEET: Elevation at the top of the well, in feet.
+          WELL_DIAMETER_INCHES: Design diameter of the well, in inches.
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       crossings:
         title: Crossings
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          CROSSING_ID: 'Unique id of the crossing. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          LEVEE_STATION_CODE: Stationing in feet along the levee from its designated starting point, written like 120+00.
+          DATE_BUILT: Date the crossing was first installed.
+          WIDTH: Width or diameter of the crossing, in feet.
+          CLEARANCE: Estimated vertical distance from the top of protection to the crossing, in feet.
+          PERMITTED_IND: 'Whether there is a permit for the crossing: 1 = Yes, 0 = No.'
+          PERMIT_DATE: Date of the permit.
+          PERMIT_NUM: Permit number.
+          CROSSING_TYPE: 'Crossing type: Road, Railroad, Pipeline, Utility, Other.'
+          CROSSING_PATH: 'How the crossing passes the levee: Above, Below, Over, Through.'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
       alignment_lines:
         title: Alignment_Lines
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          ALIGN_ID: 'Unique id of the alignment line. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          ALIGN_TYPE: 'Type of feature making up the levee system alignment: levee, floodwall, high ground, road, railroad,
+            bridge, closure, crossing, gravity drain, pump station, …'
+          NONPROJFEATURE: 'Yes/No flag: whether the segment is a non-project feature of the system.'
+          SYSTEM_TYPE: 'Kind of system: Levee System, Dam-related System, Canal-related System, Channel, In-ground Canal,
+            Elevated Canal, Coastal FRM System, FEMA Only, Under Review.'
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          SYSTEM_IS_USACE: Yes when the levee system is a USACE system; empty otherwise.
+          SEGMENT_IS_USACE: Yes when the levee segment is a USACE segment; empty otherwise.
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       closure_structures:
         title: Closure_Structures
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          CLOSURE_ID: 'Unique id of the closure structure. NLD key: first two digits = responsible organization (e.g. 34 =
+            Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          CLOSURE_NAME: Commonly used name or alias of the closure.
+          HEIGHT_FEET: Height of the closure structure, in feet.
+          WIDTH_FEET: Overall width of the closure, in feet.
+          CLOSURE_USE: 'What the closed opening is used for: Road, Railroad, Pedestrian, Bike, Trail, Other.'
+          CLOSURE_TYPE: 'Type of closure: Swing Single, Swing Double, Miter Hinge, Roll 2 Wheel, Stoplog, Sandbag, Removable
+            Panel, Sector Gate, Vertical Lift, …'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          GAGE_CODE: Identification number of the controlling river gage; should match the USACE CWMS water management database.
+          GAGE_OWNER: Name of the owner of the controlling gage.
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       cross_sections:
         title: Cross_Sections
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          CROSS_SEC_ID: 'Unique id of the cross section (a line perpendicular to the levee detailing elevations along it).
+            NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature
+            class, last six = sequence number (state keys use a 4-digit prefix).'
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       embankments:
         title: Embankments
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          EMBANK_ID: 'Unique id of the embankment. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          SLOPE_LANDSIDE: Landside slope ratio of the levee, e.g. 3:1.
+          SLOPE_WATERSIDE: Waterside slope ratio of the levee, e.g. 3:1.
+          PRIMARY_MATERIAL: 'Primary material used to build the levee: Earthen, Clay, Sand, Concrete, Cinderblock, Sheet Metal,
+            Wood, Logs, …'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          GAGE_CODE: Identification number of the controlling river gage; should match the USACE CWMS water management database.
+          GAGE_OWNER: Name of the owner of the controlling gage.
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       floodwalls:
         title: Floodwalls
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          FLOODWALL_ID: 'Unique id of the floodwall. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          WALLTYPE: 'Type of floodwall: I-Wall, T-Wall, L-Wall, Other.'
+          PRIMARY_MATERIAL: 'Primary material used to build the floodwall: Concrete, Sheet Metal, Brick, Cinderblock, Aluminum,
+            Earthen, Wood, …'
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          GAGE_CODE: Identification number of the controlling river gage; should match the USACE CWMS water management database.
+          GAGE_OWNER: Name of the owner of the controlling gage.
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       frm_lines:
         title: FRM_Lines
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          FRM_ID: 'Unique id of the flood risk management line. NLD key: first two digits = responsible organization (e.g.
+            34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit
+            prefix).'
+          STRUCTURE_TYPE: 'Type of feature making up the flood risk management alignment: Canal Elevated, Canal in Ground,
+            Channel, Dam, Rip Rap, Wave Barrier, Weir, Coastal, Other.'
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       pipes:
         title: Pipes
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          PIPE_ID: 'Unique id of the pipe (drain through the levee). NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          LEVEE_STATION_CODE: Stationing in feet along the levee from its designated starting point, written like 120+00.
+          MATERIAL: 'Pipe material: Concrete, Corrugated Metal, Steel, Galvanized Steel, Polyvinyl Chloride, Plastic, Aluminum,
+            Brick, …'
+          DIAMETER_INCHES: Diameter of the pipe, in inches.
+          GRAV_V_PRESS: 'Flow type: Gravity, Pressurized, Undetermined.'
+          CONSTRUCTION_YEAR: Year construction was completed.
+          INLET_INVERT_ELEVATION_FEET: Invert elevation at the inlet of the pipe, in feet.
+          OUTLET_INVERT_ELEVATION_FEET: Invert elevation at the outlet of the pipe, in feet.
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       system_routes:
         title: System_Routes
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          ROUTE_ID: 'Unique id of the system route, the measured line along the whole levee system used for its profile. NLD
+            key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class,
+            last six = sequence number (state keys use a 4-digit prefix).'
+          SYSTEM_TYPE: 'Kind of system: Levee System, Dam-related System, Canal-related System, Channel, In-ground Canal,
+            Elevated Canal, Coastal FRM System, FEMA Only, Under Review.'
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          SYSTEM_AUTHORIZATION: 'Authorization category: USACE Federally Authorized, USACE Operated & Maintained; USACE Federally
+            Authorized, Operated & Maintained by Another Entity; Locally Constructed, Locally Operated and Maintained; Other
+            Federal Agency; Deauthorized.'
+          SYSTEM_IS_USACE: Yes when the levee system is a USACE system; empty otherwise.
+          OVERTOPPING_ACE: Annual chance exceedance event (as a fraction, e.g. .01 = 1% ACE) at which the system is first
+            overtopped, from the minimum overtopping event of any one segment; Unknown if not assessed.
+          REHAB_PROGRAM_STATUS: 'Status in the USACE levee rehabilitation program (RIPSTATUS): Active, Inactive, Not Enrolled,
+            Not Eligible, NA.'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          FEMA_ACCREDITATION_RATING: 'FEMA NFIP accreditation status maintained by FEMA: Accredited Levee System, Provisionally
+            Accredited Levee (PAL) System, Non-Accredited Levee System, A99, No Regulatory Flood Hazard Information Published
+            by FEMA, …'
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          MIN_HEIGHT: Minimum levee height of the system, in feet (the NLD unit of reference).
+          MAX_HEIGHT: Maximum levee height of the system, in feet (the NLD unit of reference).
+          AVERAGE_HEIGHT: Average levee height of the system, in feet (the NLD unit of reference).
+          SEG_COUNT: Number of levee segments in the system.
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       toe_drains:
         title: Toe_Drains
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SEGMENT_ID: 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible
+            organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state
+            keys use a 4-digit prefix).'
+          SEGMENT_NAME: Name of the levee segment the feature belongs to.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          TOE_DRAIN_ID: 'Unique id of the toe drain. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville,
+            50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).'
+          DRAIN_LENGTH_FEET: Length of the toe drain, in feet.
+          CONSTRUCTION_YEAR: Year the drain was constructed.
+          SURVEY_DATE: Date of the survey.
+          DATA_SOURCE: 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed
+            using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other,
+            …'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       berms:
         title: Berms
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          BERM_ID: Unique id of the berm.
+          FC_SEGMENT_ID: Id of the levee segment (FC_SEGMENT) the berm belongs to.
+          COMMENTS: Free-text description or other information about the berm.
+          STATUS_IND: 'Status of the berm: 1 = Decommissioned, 2 = De-authorized, 3 = Abandoned, 4 = Removed, 5 = Current,
+            6 = Prior Survey.'
+          LAST_EDITED_DATE: Date the record was last edited (ArcGIS editor tracking).
+          CREATED_USER: User who created the record (ArcGIS editor tracking).
+          CREATED_DATE: Date the record was created (ArcGIS editor tracking).
+          LAST_EDITED_USER: User who last edited the record (ArcGIS editor tracking).
+          BERM_TYPE: 'Purpose of the berm: Seepage, Stability, Seepage and Stability.'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
       leveed_areas:
         title: Leveed_Areas
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SYSTEM_ID: 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization
+            (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use
+            a 4-digit prefix).'
+          SYSTEM_NAME: Name of the levee system the feature belongs to.
+          LEVEED_ID: 'Unique id of the leveed area (the floodplain area from which floodwater is excluded by the levee system).
+            NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature
+            class, last six = sequence number (state keys use a 4-digit prefix).'
+          STATES: States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COUNTIES: Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.
+          COMMUNITY_NAMES: Communities (counties, cities, villages) the feature intersects, computed by the NLD; comma-separated
+            names.
+          DIVISIONS: USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.
+          DISTRICTS: USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.
+          FEMA_REGION_NAMES: FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.
+          CONGRESSIONAL_DISTRICTS: Congressional district number(s) the feature intersects, comma-separated; computed by the
+            NLD.
+          AIANNH_NAMES: American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.
+          SPONSORS: Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.
+          SPONSOR_ROLE: 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer
+            & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.'
+          SPONSOR_TYPE: 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government,
+            State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …'
+          LEVEED_AREA_METHOD: 'Source data for drawing the leveed area: Hydraulic Modeling, Hydraulic Modeling (FEMA FIRM
+            1% AEP / 0.2% AEP), Flood Fill Method, Projected Profile Method, Flow Path Method, Manual Digitize, Flood Study,
+            Other.'
+          COMPUTED_TERRAIN_SOURCE: 'Source of the computed data: HEC-RAS Model, Other Modeling Software, LIDAR/DEM (1 meter
+            or better), 3-meter DEM, 10-meter DEM, Minimum data source (topographic map), Other.'
+          TERRAIN_SOURCE_YEAR: Year of the source used for the computed data.
+          EGRESS_NUMBER: Number of planned evacuation routes out of the leveed area.
+          WARNING_SYSTEM: 'Whether there is a flood warning system: Yes or No.'
+          OVERTOPPING_ACE: Annual chance exceedance event (as a fraction, e.g. .01 = 1% ACE) at which the system is first
+            overtopped, from the minimum overtopping event of any one segment; Unknown if not assessed.
+          REHAB_PROGRAM_STATUS: 'Status in the USACE levee rehabilitation program (RIPSTATUS): Active, Inactive, Not Enrolled,
+            Not Eligible, NA.'
+          RESPONSIBLE_ORGANIZATION: 'Organization responsible for the record in the NLD: a USACE district, a FEMA region,
+            a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).'
+          LEVEED_AREA_SQ_MI: Size of the leveed area, in square miles.
+          FEMA_ACCREDITATION_RATING: 'FEMA NFIP accreditation status maintained by FEMA: Accredited Levee System, Provisionally
+            Accredited Levee (PAL) System, Non-Accredited Levee System, A99, No Regulatory Flood Hazard Information Published
+            by FEMA, …'
+          FLOOD_SOURCES: Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.
+          SEG_COUNT: Number of levee segments in the system.
+          Shape__Area: Area of the geometry in the service's spatial reference units.
+          Shape__Length: Length of the geometry in the service's spatial reference units.
     tests:
     - stream: boreholes
       config:
@@ -186,6 +714,7 @@ metadata:
     - infrastructure
     - water
     - flood
+    field_guide: https://levees.sec.usace.army.mil/pdfs/NLD_Data_Dictionary_FEB-2024.pdf
 spec:
   type: Spec
   documentation_url: https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer

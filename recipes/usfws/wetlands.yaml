@@ -114,7 +114,7 @@ streams:
       schema:
         type: object
         properties:
-          OBJECTID: { type: integer }
+          OBJECTID: { type: integer, description: Row id assigned by ArcGIS. }
           WETLAND_TYPE: { type: [string, "null"], description: "e.g. Freshwater Forested/Shrub Wetland, Riverine" }
           ATTRIBUTE: { type: [string, "null"], description: Cowardin classification code }
           ACRES: { type: [number, "null"], description: area in acres }

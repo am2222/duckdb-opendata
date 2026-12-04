@@ -29,6 +29,169 @@ metadata:
       perimeters:
         title: Perimeters
         function: nifc_fire_perimeters
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          poly_SourceOID: OBJECTID of the source record in the dataset providing the polygon.
+          poly_IncidentName: Incident name as stored in the polygon source record.
+          poly_FeatureCategory: Type of wildland fire polygon (e.g. Wildfire Daily Fire Perimeter).
+          poly_MapMethod: How the polygon was derived, e.g. GPS-Walked, Hand Sketch, Image Interpretation, IR Image Interpretation,
+            Mixed Methods, Modeled, …; a hint at data quality.
+          poly_GISAcres: Acreage of the polygon as stored in the polygon source record.
+          poly_DeleteThis: 'Editing flag telling editors to remove a feature added in error: Yes, No.'
+          poly_FeatureAccess: 'Who may view the feature: Public, Cooperators, Incident, Restricted. This service only includes
+            Public polygons.'
+          poly_FeatureStatus: Approval status of the source polygon; this service only includes Approved polygons.
+          poly_IsVisible: 'Map display flag: Yes, No. This service only includes polygons set to Yes.'
+          poly_CreateDate: System date and time the source polygon record was created (ms since epoch, UTC).
+          poly_DateCurrent: System date and time the source polygon record was last edited (ms since epoch, UTC).
+          poly_PolygonDateTime: Date and time the polygon data was captured in the field (ms since epoch, UTC).
+          poly_IRWINID: IRWIN ID stored in the polygon record.
+          poly_FORID: FORID (Fire Occurrence Reporting id) stored in the polygon record.
+          poly_Acres_AutoCalc: System-calculated area of the polygon in geodesic WGS84 acres.
+          poly_SourceGlobalID: GlobalID of the source record in the dataset providing the polygon.
+          poly_Source: Source dataset providing the polygon (e.g. 2026 NIFS).
+          attr_SourceOID: OBJECTID of the source record in the source dataset providing the attribution.
+          attr_ABCDMisc: USDA Forest Service FireCode used to track and compile initial attack suppression costs for size
+            class A, B, C and D fires on Forest Service lands.
+          attr_ADSPermissionState: 'IRWIN authoritative-data-source permission state that decides which system may update
+            the record: DEFAULT (CAD), ICS209, FIREREPORTING, CERTIFIED.'
+          attr_CalculatedAcres: Acres calculated by technical means (e.g. infrared) from the fire's geospatial perimeter,
+            including unburned and unburnable islands; minimum 0.1.
+          attr_ContainmentDateTime: Date and time the wildfire was declared contained (ms since epoch, UTC).
+          attr_ControlDateTime: Date and time the wildfire was declared under control (ms since epoch, UTC).
+          attr_CreatedBySystem: ArcGIS Server username of the system that created the IRWIN incident record (e.g. a CAD system,
+            ics209, iffrs, IROC).
+          attr_IncidentSize: Reported size of the fire in acres; minimum 0.1. Used by the service's fall-off rules.
+          attr_DiscoveryAcres: Estimated acres burning when the fire was first reported, including unburned and unburnable
+            islands inside the perimeter.
+          attr_DispatchCenterID: Unique identifier of the dispatch center responsible for supporting the incident.
+          attr_EstimatedCostToDate: Total estimated cost of the incident to date (USD).
+          attr_FinalAcres: Reported final acreage of the incident.
+          attr_FFReportApprovedByTitle: Title of the person who approved the final fire report for the incident.
+          attr_FFReportApprovedByUnit: NWCG Unit ID of the person who approved the final fire report for the incident.
+          attr_FFReportApprovedDate: Date the final fire report for the incident was approved (ms since epoch, UTC).
+          attr_FireBehaviorGeneral: 'General category of how the fire is currently reacting to fuel, weather and topography:
+            Minimal, Moderate, Active, Extreme.'
+          attr_FireBehaviorGeneral1: More specific category further describing the general fire behavior (first of three).
+          attr_FireBehaviorGeneral2: More specific category further describing the general fire behavior (second of three).
+          attr_FireBehaviorGeneral3: More specific category further describing the general fire behavior (third of three).
+          attr_FireCause: 'Broad cause classification of the fire: Human, Natural, Undetermined.'
+          attr_FireCauseGeneral: General cause of ignition, e.g. Arson, Debris and Open Burning, Equipment and Vehicle Use,
+            Fireworks, Natural, Power Generation/Transmission/Distribution, Smoking, Undetermined, …
+          attr_FireCauseSpecific: Specific cause within the general cause, indicating more precisely the agency or circumstance
+            that started the fire (e.g. Burn Barrel, Aircraft).
+          attr_FireCode: Interagency code used to track and compile emergency fire suppression costs for the incident.
+          attr_FireDepartmentID: U.S. Fire Administration (USFA) national fire department identifier, for departments that
+            have no NWCG Unit ID.
+          attr_FireDiscoveryDateTime: Date and time the fire was reported as discovered or confirmed to exist; may serve as
+            the start date (ms since epoch, UTC).
+          attr_FireMgmtComplexity: 'Highest management complexity level used to manage the fire: Type 1-5 Incident, Type 1-3
+            Prescribed Fire, Complex Incident.'
+          attr_FireOutDateTime: Date and time the fire was declared out (ms since epoch, UTC).
+          attr_FireStrategyConfinePercent: Percent of the incident area under the "Confine" suppression strategy.
+          attr_FireStrategyFullSuppPrcnt: Percent of the incident area under the "Full Suppression" strategy.
+          attr_FireStrategyMonitorPercent: Percent of the incident area under the "Monitor" strategy.
+          attr_FireStrategyPointZonePrcnt: Percent of the incident area under the "Point Zone Protection" strategy.
+          attr_FSJobCode: Forest Service job accounting code for the incident; usually shown as the 2-character prefix of
+            the FireCode.
+          attr_FSOverrideCode: Forest Service override code for the incident, usually the 4-character suffix of the FireCode
+            (e.g. 1502 when the FS assists DOI).
+          attr_GACC: Geographic Area Coordination Center at the point of origin, e.g. AICC (Alaska), EACC, GBCC, NRCC, NWCC,
+            ONCC, OSCC, RMCC, SACC, SWCC, …
+          attr_ICS209ReportDateTime: Date and time of the latest approved ICS-209 report (ms since epoch, UTC).
+          attr_ICS209RptForTimePeriodFrom: Start of the time period covered by the current ICS-209 submission (ms since epoch,
+            UTC).
+          attr_ICS209RptForTimePeriodTo: End of the time period covered by the current ICS-209 submission (ms since epoch,
+            UTC).
+          attr_ICS209ReportStatus: 'Version of the ICS-209 report: I = initial, U = update, F = final.'
+          attr_IncidentManagementOrg: 'Incident management organization assigned: Type 1/2/3 Team, Complex Incident Management
+            Team, Type 3/4/5 IC, Area Command, NIMO, …; null if no team is assigned.'
+          attr_IncidentName: Name assigned to the incident.
+          attr_IncidentShortDescription: General descriptive location of the incident, such as the distance from an identifiable
+            town.
+          attr_IncidentTypeCategory: 'Event category within the event kind: WF = Wildfire, RX = Prescribed Fire, CX = Incident
+            Complex.'
+          attr_IncidentTypeKind: 'High-level kind of incident or event: FI = Fire (the only kind in this service).'
+          attr_InitialLatitude: Latitude of the initially reported point of origin (decimal degrees).
+          attr_InitialLongitude: Longitude of the initially reported point of origin (decimal degrees).
+          attr_InitialResponseAcres: Estimated acres burning when the incident commander arrived and did the initial size-up;
+            minimum 0.1.
+          attr_InitialResponseDateTime: Date and time of the initial response, when the incident commander arrived and did
+            the initial size-up (ms since epoch, UTC).
+          attr_IrwinID: Unique identifier of the incident record in IRWIN (Integrated Reporting of Wildland Fire Information).
+          attr_IsFireCauseInvestigated: Whether an investigation to determine the fire's cause is underway or completed (1
+            = yes, 0 = no).
+          attr_IsFireCodeRequested: Whether a FireCode needs to be generated for the incident (1 = yes, 0 = no).
+          attr_IsFSAssisted: Whether the Forest Service assisted on an incident outside its jurisdiction (1 = yes, 0 = no).
+          attr_IsMultiJurisdictional: Whether the incident covers multiple jurisdictions (1 = yes, 0 = no).
+          attr_IsReimbursable: Whether the cost of the incident may be another agency's responsibility (1 = yes, 0 = no).
+          attr_IsTrespass: Whether the incident is a trespass claim or a bill will be pursued (1 = yes, 0 = no).
+          attr_IsUnifiedCommand: Whether the incident is managed under Unified Command, with multiple agencies sharing one
+            command post and Incident Action Plan (1 = yes, 0 = no).
+          attr_LocalIncidentIdentifier: Number or code that uniquely identifies the incident for a local fire management organization
+            within a calendar year.
+          attr_ModifiedBySystem: ArcGIS Server username of the system that last modified the IRWIN incident record.
+          attr_PercentContained: Percent of the incident area that is no longer active.
+          attr_PercentPerimToBeContained: Percent of the perimeter left to be completed; not used for fires managed only under
+            a monitor strategy (not currently passed by ICS-209).
+          attr_POOCity: Closest city to the point of origin.
+          attr_POOCounty: Name of the county or equivalent at the point of origin.
+          attr_POODispatchCenterID: Identifier of the dispatch center whose area contains the point of origin.
+          attr_POOFips: 5-digit county FIPS code at the point of origin (2-digit state code + 3-digit county code).
+          attr_POOJurisdictionalAgency: Agency with land and resource management responsibility for the incident under federal,
+            state or local law.
+          attr_POOJurisdictionalUnit: NWCG Unit ID of the unit with jurisdiction over the land at the point of origin.
+          attr_POOJurisdictUnitParentUnit: Unit ID of the parent of the jurisdictional unit, such as a BLM State Office or
+            USFS Regional Office.
+          attr_POOLandownerCategory: 'Deeded landowner at the point of origin, specific: USFS, BLM, NPS, FWS, BIA, DOD, State,
+            County, City, Tribal, Private, ANC, …'
+          attr_POOLandownerKind: 'Deeded landowner at the point of origin, broad: Federal, State, Local, Private, Sovereign,
+            Foreign, Other.'
+          attr_POOLegalDescPrincipalMerid: Principal meridian of the PLSS legal description (section, township, range) at
+            the point of origin.
+          attr_POOLegalDescQtr: Quarter section of the PLSS legal description at the point of origin.
+          attr_POOLegalDescQtrQtr: Quarter-quarter section of the PLSS legal description at the point of origin.
+          attr_POOLegalDescRange: Range of the PLSS legal description at the point of origin.
+          attr_POOLegalDescSection: Section number of the PLSS legal description at the point of origin.
+          attr_POOLegalDescTownship: Township of the PLSS legal description at the point of origin.
+          attr_POOPredictiveServiceAreaID: Predictive Service Area (area of similar climate based on RAWS weather data) containing
+            the point of origin.
+          attr_POOProtectingAgency: Agency with protection responsibility at the point of origin.
+          attr_POOProtectingUnit: NWCG Unit ID of the unit providing direct incident management at the point of origin, by
+            jurisdiction, law, contract or agreement.
+          attr_POOState: State alpha code at the point of origin (e.g. US-CA).
+          attr_PredominantFuelGroup: 'Fuel group that best represents fire behavior in the incident area: Grass, Grass/Shrub,
+            Shrub, Brush, Timber Understory, Timber Litter, Slash/Blow Down, Non-Burnable.'
+          attr_PredominantFuelModel: Fuel model describing the fuels in most of the incident area (e.g. GS1, TL3).
+          attr_PrimaryFuelModel: Fuel model (Anderson 13, e.g. Short Grass, Chaparral, Closed Timber Litter) that best represents
+            the primary carrier of the fire for the reporting period.
+          attr_SecondaryFuelModel: Fuel model that best represents the secondary carrier of the fire for the reporting period.
+          attr_TotalIncidentPersonnel: Total number of personnel assigned, including overhead, crews, helicopter, engine and
+            camp crew members.
+          attr_UniqueFireIdentifier: 'Unique wildland fire id in the form yyyy-SSUUUU-xxxxxx: calendar year, point-of-origin
+            protecting unit, local incident identifier.'
+          attr_FORID: Unique identifier of the incident record in the FODR (Fire Occurrence Data Records) database.
+          attr_WFDSSDecisionStatus: 'State of the WFDSS decision for the incident: Approved Decision, Pending Decision, No
+            Decision.'
+          attr_EstimatedFinalCost: Estimated cost of the documented, approved incident strategy (USD); part of the strategic
+            decision.
+          attr_OrganizationalAssessment: Recommended management organization from the Risk and Complexity Assessment, e.g.
+            Type 1/2/3 Team, Type 3/4/5 IC, Complex IMT, NIMO; may differ from the current organization.
+          attr_StratDecisionPublishDate: Date agency administrators published (approved) the strategic decision document (ms
+            since epoch, UTC).
+          attr_CreatedOnDateTime_dt: Date and time the IRWIN incident record was created (ms since epoch, UTC).
+          attr_ModifiedOnDateTime_dt: Date and time the IRWIN incident record was last modified (ms since epoch, UTC); used
+            by the service's fall-off rules.
+          attr_Source: Source dataset of the record's attribution (e.g. IRWIN).
+          attr_IsCpxChild: Whether the incident is part of a complex (1 = yes, 0 = no).
+          attr_CpxName: Incident name of the parent complex.
+          attr_CpxID: IRWIN ID of the parent complex record.
+          attr_SourceGlobalID: GlobalID of the source record in the source dataset.
+          GlobalID: Globally unique row id assigned by ArcGIS.
+          Shape__Area: Area of the geometry in the service's spatial reference units.
+          Shape__Length: Length of the geometry's boundary in the service's spatial reference units.
+          attr_IncidentComplexityLevel: 'Current management complexity level of the incident, from an incident complexity
+            analysis: Type 1-5 Incident, Complex Incident.'
     tests:
     - stream: perimeters
       config:
@@ -39,6 +202,7 @@ metadata:
     tags:
     - hazards
     - wildfire
+    field_guide: https://www.arcgis.com/home/item.html?id=d1c32af3212341869b3c810f1a215824
 spec:
   type: Spec
   documentation_url: https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer

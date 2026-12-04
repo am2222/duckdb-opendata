@@ -20,7 +20,9 @@ The generator reads the service's layer list and writes one recipe with one func
   "Census Tracts" become `census_tracts`, `acs_2025_census_tracts` and `census_2020_census_tracts`.
   Tables, group layers and raster layers are skipped. `--layers 0,3,7` keeps only those layers.
 - **Columns** come from the layer's fields: integers, doubles, strings and dates (epoch milliseconds),
-  plus `geometry` as `GEOMETRY`.
+  plus `geometry` as `GEOMETRY`. Their descriptions come from the service when it has them: a field's own
+  description, else the field definitions in the ArcGIS Online item's FGDC metadata, else the field's alias.
+  For a service without them, write them in the recipe ([Column descriptions](/guide/writing-recipes#column-descriptions)).
 - **Arguments** are `bbox` (required), `where` (an ArcGIS WHERE clause, sent to the server),
   `page_size` (at most the service's `maxRecordCount`) and `max_allowable_offset`: geometry is
   simplified by 0.0001° (about 10 m) unless you pass `NULL`. Simplifying cut one Critical Habitat

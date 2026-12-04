@@ -12,6 +12,7 @@ the rest of `metadata.opendata` (homepage, license, attribution, maintainers, th
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import time
@@ -69,6 +70,56 @@ def _get_json(url: str, params: dict[str, Any] | None = None, attempts: int = 4)
     raise ArcGISError(f"{url}: {last}")
 
 
+def _get_text(url: str) -> str:
+    """A document, or "" when it can't be fetched (item metadata is optional)."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read().decode("utf-8", "replace")
+    except Exception:
+        return ""
+
+
+def _field_description(field: dict[str, Any]) -> str:
+    """A field's own description (newer services keep one, as JSON {"value": ...}), else its alias when that says
+    more than the name."""
+    raw = field.get("description")
+    if raw:
+        try:
+            value = json.loads(raw).get("value") if isinstance(raw, str) and raw.lstrip().startswith("{") else raw
+        except (ValueError, AttributeError):
+            value = raw
+        if value and str(value).strip():
+            return _plain(str(value))
+    alias = field.get("alias")
+    return _plain(alias) if alias not in (None, field["name"]) else ""
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^0-9a-z]+", "", text.lower())
+
+
+def _item_definitions(info: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """{entity label: {field: definition}} from the FGDC metadata of the service's ArcGIS Online item, where an
+    agency documents its fields (`<detailed><attr><attrlabl>/<attrdef>`). Parsed with regular expressions: the
+    document is someone else's, and these few tags need no XML parser."""
+    item = info.get("serviceItemId")
+    if not item or not re.fullmatch(r"[0-9a-f]{32}", str(item)):
+        return {}
+    xml = _get_text(f"https://www.arcgis.com/sharing/rest/content/items/{item}/info/metadata/metadata.xml")
+    out: dict[str, dict[str, str]] = {}
+    for block in re.findall(r"<detailed\b.*?</detailed>", xml, re.S):
+        label = re.search(r"<enttypl>(.*?)</enttypl>", block, re.S)
+        defs = {}
+        for attr in re.findall(r"<attr>.*?</attr>", block, re.S):
+            name = re.search(r"<attrlabl>(.*?)</attrlabl>", attr, re.S)
+            definition = re.search(r"<attrdef>(.*?)</attrdef>", attr, re.S)
+            if name and definition and _plain(html.unescape(definition.group(1))):
+                defs[name.group(1).strip()] = _plain(html.unescape(definition.group(1)))
+        out[_norm(label.group(1)) if label else ""] = defs
+    return out
+
+
 def service_url(url: str) -> str:
     """The MapServer/FeatureServer URL of a service or of one of its layers."""
     m = re.match(r"(?i)^(https?://.+?/(?:MapServer|FeatureServer))(?:/\d+)?/?$", url.strip())
@@ -112,6 +163,7 @@ def read_layers(service: str, only: list[int] | None = None) -> tuple[dict[str, 
     info = _get_json(service)
     by_id = {l["id"]: l for l in info.get("layers", [])}
     details = _get_json(f"{service}/layers").get("layers", [])
+    definitions = _item_definitions(info)
     layers: list[Layer] = []
     for d in details:
         if d.get("type") != "Feature Layer" or not d.get("geometryType"):
@@ -123,8 +175,11 @@ def read_layers(service: str, only: list[int] | None = None) -> tuple[dict[str, 
         while parent is not None and parent >= 0 and parent in by_id:  # group layers prefix the name
             names.insert(0, by_id[parent]["name"])
             parent = by_id[parent].get("parentLayerId", -1)
+        # the layer's own definitions in the item metadata, or the only ones there
+        item_defs = definitions.get(_norm(d["name"])) or (next(iter(definitions.values())) if len(definitions) == 1 else {})
         fields = [
-            (f["name"], _FIELD_TYPES[f["type"]], _plain(f.get("alias")) if f.get("alias") not in (None, f["name"]) else "")
+            (f["name"], _FIELD_TYPES[f["type"]], _field_description(f) if f.get("description") else
+             item_defs.get(f["name"]) or _field_description(f))
             for f in d.get("fields") or []
             if f.get("type") in _FIELD_TYPES
         ]
@@ -399,8 +454,12 @@ def write(path: Path, recipe: dict[str, Any]) -> str:
         if s["name"] in old_fields and old_fields[s["name"]] != list(s["schema_loader"]["schema"]["properties"])
     )
     text = dump(recipe)
-    if not path.exists() or path.read_text() != text:
+    rewritten = path.exists() and path.read_text() != text
+    if not path.exists() or rewritten:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     parts = [f"+{a}" for a in added] + [f"-{r}" for r in removed] + [f"~{c} (fields)" for c in changed]
-    return ", ".join(parts) if parts else "no layer or field changes"
+    if parts:
+        return ", ".join(parts)
+    # descriptions, a test's row count or a page size: worth a look in the diff, not a change to the functions
+    return "no layer or field changes, other details updated" if rewritten else "no layer or field changes"

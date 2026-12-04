@@ -29,6 +29,140 @@ metadata:
       incidents:
         title: Incidents
         function: nifc_fire_incidents
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          SourceOID: OBJECTID of the source record in the source dataset providing the attribution.
+          ABCDMisc: USDA Forest Service FireCode used to track and compile initial attack suppression costs for size class
+            A, B, C and D fires on Forest Service lands.
+          ADSPermissionState: 'IRWIN authoritative-data-source permission state that decides which system may update the record:
+            DEFAULT (CAD), ICS209, FIREREPORTING, CERTIFIED.'
+          ContainmentDateTime: Date and time the wildfire was declared contained (ms since epoch, UTC).
+          ControlDateTime: Date and time the wildfire was declared under control (ms since epoch, UTC).
+          CreatedBySystem: ArcGIS Server username of the system that created the IRWIN incident record (e.g. a CAD system,
+            ics209, iffrs, IROC).
+          IncidentSize: Reported size of the fire in acres; minimum 0.1. Used by the service's fall-off rules.
+          DiscoveryAcres: Estimated acres burning when the fire was first reported, including unburned and unburnable islands
+            inside the perimeter.
+          DispatchCenterID: Unique identifier of the dispatch center responsible for supporting the incident.
+          EstimatedCostToDate: Total estimated cost of the incident to date (USD).
+          FinalAcres: Reported final acreage of the incident.
+          FinalFireReportApprovedByTitle: Title of the person who approved the final fire report for the incident.
+          FinalFireReportApprovedByUnit: NWCG Unit ID of the person who approved the final fire report for the incident.
+          FinalFireReportApprovedDate: Date the final fire report for the incident was approved (ms since epoch, UTC).
+          FireBehaviorGeneral: 'General category of how the fire is currently reacting to fuel, weather and topography: Minimal,
+            Moderate, Active, Extreme.'
+          FireBehaviorGeneral1: More specific category further describing the general fire behavior (first of three).
+          FireBehaviorGeneral2: More specific category further describing the general fire behavior (second of three).
+          FireBehaviorGeneral3: More specific category further describing the general fire behavior (third of three).
+          FireCause: 'Broad cause classification of the fire: Human, Natural, Undetermined.'
+          FireCauseGeneral: General cause of ignition, e.g. Arson, Debris and Open Burning, Equipment and Vehicle Use, Fireworks,
+            Natural, Power Generation/Transmission/Distribution, Smoking, Undetermined, …
+          FireCauseSpecific: Specific cause within the general cause, indicating more precisely the agency or circumstance
+            that started the fire (e.g. Burn Barrel, Aircraft).
+          FireCode: Interagency code used to track and compile emergency fire suppression costs for the incident.
+          FireDepartmentID: U.S. Fire Administration (USFA) national fire department identifier, for departments that have
+            no NWCG Unit ID.
+          FireDiscoveryDateTime: Date and time the fire was reported as discovered or confirmed to exist; may serve as the
+            start date (ms since epoch, UTC).
+          FireMgmtComplexity: 'Highest management complexity level used to manage the fire: Type 1-5 Incident, Type 1-3 Prescribed
+            Fire, Complex Incident.'
+          FireOutDateTime: Date and time the fire was declared out (ms since epoch, UTC).
+          FireStrategyConfinePercent: Percent of the incident area under the "Confine" suppression strategy.
+          FireStrategyFullSuppPercent: Percent of the incident area under the "Full Suppression" strategy.
+          FireStrategyMonitorPercent: Percent of the incident area under the "Monitor" strategy.
+          FireStrategyPointZonePercent: Percent of the incident area under the "Point Zone Protection" strategy.
+          FSJobCode: Forest Service job accounting code for the incident; usually shown as the 2-character prefix of the FireCode.
+          FSOverrideCode: Forest Service override code for the incident, usually the 4-character suffix of the FireCode (e.g.
+            1502 when the FS assists DOI).
+          GACC: Geographic Area Coordination Center at the point of origin, e.g. AICC (Alaska), EACC, GBCC, NRCC, NWCC, ONCC,
+            OSCC, RMCC, SACC, SWCC, …
+          ICS209ReportDateTime: Date and time of the latest approved ICS-209 report (ms since epoch, UTC).
+          ICS209ReportForTimePeriodFrom: Start of the time period covered by the current ICS-209 submission (ms since epoch,
+            UTC).
+          ICS209ReportForTimePeriodTo: End of the time period covered by the current ICS-209 submission (ms since epoch, UTC).
+          ICS209ReportStatus: 'Version of the ICS-209 report: I = initial, U = update, F = final.'
+          IncidentManagementOrganization: 'Incident management organization assigned: Type 1/2/3 Team, Complex Incident Management
+            Team, Type 3/4/5 IC, Area Command, NIMO, …; null if no team is assigned.'
+          IncidentName: Name assigned to the incident.
+          IncidentShortDescription: General descriptive location of the incident, such as the distance from an identifiable
+            town.
+          IncidentTypeCategory: 'Event category within the event kind: WF = Wildfire, RX = Prescribed Fire, CX = Incident
+            Complex.'
+          IncidentTypeKind: 'High-level kind of incident or event: FI = Fire (the only kind in this service).'
+          InitialLatitude: Latitude of the initially reported point of origin (decimal degrees).
+          InitialLongitude: Longitude of the initially reported point of origin (decimal degrees).
+          InitialResponseAcres: Estimated acres burning when the incident commander arrived and did the initial size-up; minimum
+            0.1.
+          InitialResponseDateTime: Date and time of the initial response, when the incident commander arrived and did the
+            initial size-up (ms since epoch, UTC).
+          IrwinID: Unique identifier of the incident record in IRWIN (Integrated Reporting of Wildland Fire Information).
+          IsFireCauseInvestigated: Whether an investigation to determine the fire's cause is underway or completed (1 = yes,
+            0 = no).
+          IsFireCodeRequested: Whether a FireCode needs to be generated for the incident (1 = yes, 0 = no).
+          IsFSAssisted: Whether the Forest Service assisted on an incident outside its jurisdiction (1 = yes, 0 = no).
+          IsMultiJurisdictional: Whether the incident covers multiple jurisdictions (1 = yes, 0 = no).
+          IsReimbursable: Whether the cost of the incident may be another agency's responsibility (1 = yes, 0 = no).
+          IsTrespass: Whether the incident is a trespass claim or a bill will be pursued (1 = yes, 0 = no).
+          IsUnifiedCommand: Whether the incident is managed under Unified Command, with multiple agencies sharing one command
+            post and Incident Action Plan (1 = yes, 0 = no).
+          LocalIncidentIdentifier: Number or code that uniquely identifies the incident for a local fire management organization
+            within a calendar year.
+          ModifiedBySystem: ArcGIS Server username of the system that last modified the IRWIN incident record.
+          PercentContained: Percent of the incident area that is no longer active.
+          PercentPerimeterToBeContained: Percent of the perimeter left to be completed; not used for fires managed only under
+            a monitor strategy (not currently passed by ICS-209).
+          POOCity: Closest city to the point of origin.
+          POOCounty: Name of the county or equivalent at the point of origin.
+          POODispatchCenterID: Identifier of the dispatch center whose area contains the point of origin.
+          POOFips: 5-digit county FIPS code at the point of origin (2-digit state code + 3-digit county code).
+          POOJurisdictionalAgency: Agency with land and resource management responsibility for the incident under federal,
+            state or local law.
+          POOJurisdictionalUnit: NWCG Unit ID of the unit with jurisdiction over the land at the point of origin.
+          POOJurisdictionalUnitParentUnit: Unit ID of the parent of the jurisdictional unit, such as a BLM State Office or
+            USFS Regional Office.
+          POOLandownerCategory: 'Deeded landowner at the point of origin, specific: USFS, BLM, NPS, FWS, BIA, DOD, State,
+            County, City, Tribal, Private, ANC, …'
+          POOLandownerKind: 'Deeded landowner at the point of origin, broad: Federal, State, Local, Private, Sovereign, Foreign,
+            Other.'
+          POOLegalDescPrincipalMeridian: Principal meridian of the PLSS legal description (section, township, range) at the
+            point of origin.
+          POOLegalDescQtr: Quarter section of the PLSS legal description at the point of origin.
+          POOLegalDescQtrQtr: Quarter-quarter section of the PLSS legal description at the point of origin.
+          POOLegalDescRange: Range of the PLSS legal description at the point of origin.
+          POOLegalDescSection: Section number of the PLSS legal description at the point of origin.
+          POOLegalDescTownship: Township of the PLSS legal description at the point of origin.
+          POOPredictiveServiceAreaID: Predictive Service Area (area of similar climate based on RAWS weather data) containing
+            the point of origin.
+          POOProtectingAgency: Agency with protection responsibility at the point of origin.
+          POOProtectingUnit: NWCG Unit ID of the unit providing direct incident management at the point of origin, by jurisdiction,
+            law, contract or agreement.
+          POOState: State alpha code at the point of origin (e.g. US-CA).
+          PredominantFuelGroup: 'Fuel group that best represents fire behavior in the incident area: Grass, Grass/Shrub, Shrub,
+            Brush, Timber Understory, Timber Litter, Slash/Blow Down, Non-Burnable.'
+          PredominantFuelModel: Fuel model describing the fuels in most of the incident area (e.g. GS1, TL3).
+          PrimaryFuelModel: Fuel model (Anderson 13, e.g. Short Grass, Chaparral, Closed Timber Litter) that best represents
+            the primary carrier of the fire for the reporting period.
+          SecondaryFuelModel: Fuel model that best represents the secondary carrier of the fire for the reporting period.
+          TotalIncidentPersonnel: Total number of personnel assigned, including overhead, crews, helicopter, engine and camp
+            crew members.
+          UniqueFireIdentifier: 'Unique wildland fire id in the form yyyy-SSUUUU-xxxxxx: calendar year, point-of-origin protecting
+            unit, local incident identifier.'
+          WFDSSDecisionStatus: 'State of the WFDSS decision for the incident: Approved Decision, Pending Decision, No Decision.'
+          EstimatedFinalCost: Estimated cost of the documented, approved incident strategy (USD); part of the strategic decision.
+          OrganizationalAssessment: Recommended management organization from the Risk and Complexity Assessment, e.g. Type
+            1/2/3 Team, Type 3/4/5 IC, Complex IMT, NIMO; may differ from the current organization.
+          StrategicDecisionPublishDate: Date agency administrators published (approved) the strategic decision document (ms
+            since epoch, UTC).
+          CreatedOnDateTime_dt: Date and time the IRWIN incident record was created (ms since epoch, UTC).
+          ModifiedOnDateTime_dt: Date and time the IRWIN incident record was last modified (ms since epoch, UTC); used by
+            the service's fall-off rules.
+          IsCpxChild: Whether the incident is part of a complex (1 = yes, 0 = no).
+          CpxName: Incident name of the parent complex.
+          CpxID: IRWIN ID of the parent complex record.
+          SourceGlobalID: GlobalID of the source record in the source dataset.
+          GlobalID: Globally unique row id assigned by ArcGIS.
+          IncidentComplexityLevel: 'Current management complexity level of the incident, from an incident complexity analysis:
+            Type 1-5 Incident, Complex Incident.'
     tests:
     - stream: incidents
       config:
@@ -39,6 +173,7 @@ metadata:
     tags:
     - hazards
     - wildfire
+    field_guide: https://www.arcgis.com/home/item.html?id=4181a117dc9e43db8598533e29972015
 spec:
   type: Spec
   documentation_url: https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer

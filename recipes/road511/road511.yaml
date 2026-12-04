@@ -13,6 +13,7 @@ metadata:
     homepage: https://road511.com/docs.html
     license: Road511 Terms of Service (commercial; free trial)
     attribution: Road511 (aggregating state 511, WZDx, FHWA and NBI sources)
+    field_guide: https://road511.com/openapi.json
     maintainers: [am2222]
     tags: [transportation, traffic]   # the first is the category in the docs menu
     credentials:
@@ -131,23 +132,23 @@ streams:
       schema:
         type: object
         properties:
-          id: { type: string }
+          id: { type: string, description: "Road511 event id (source prefix plus upstream id), e.g. WA-691391." }
           source: { type: string, description: the 511 system or feed the event came from }
-          jurisdiction: { type: string }
+          jurisdiction: { type: string, description: "State or province code the event belongs to, e.g. WA, ON." }
           type: { type: string, description: "incident, construction, closure, weather, ..." }
           severity: { type: string, description: "minor, moderate, major or critical" }
-          status: { type: string }
-          title: { type: string }
-          description: { type: string }
-          affected_roads: { type: array, items: { type: string } }
-          direction: { type: string }
-          lanes_affected: { type: string }
-          road_class: { type: string }
+          status: { type: string, description: "Event status: active or archived." }
+          title: { type: string, description: "Short headline of the event, e.g. Maintenance - US 101." }
+          description: { type: string, description: "Free-text description of the event from the source feed." }
+          affected_roads: { type: array, items: { type: string }, description: "List of road names the event affects, e.g. [Highway 401]." }
+          direction: { type: string, description: "Direction of travel affected, e.g. westbound; null if not given." }
+          lanes_affected: { type: string, description: "The source's own lane text, verbatim, e.g. 2 of 4 lanes blocked; format differs by source." }
+          road_class: { type: string, description: "Road class: interstate, us_highway, state_highway, local." }
           start_time: { type: string, description: ISO 8601 }
           end_time: { type: string, description: ISO 8601 }
           last_updated: { type: string, description: ISO 8601 }
-          latitude: { type: number }
-          longitude: { type: number }
+          latitude: { type: number, description: "Latitude of the event point, decimal degrees." }
+          longitude: { type: number, description: "Longitude of the event point, decimal degrees." }
 
   - type: DeclarativeStream
     name: features
@@ -169,14 +170,14 @@ streams:
       schema:
         type: object
         properties:
-          id: { type: string }
-          feature_type: { type: string }
-          name: { type: string }
-          jurisdiction: { type: string }
-          road_name: { type: string }
-          direction: { type: string }
-          is_active: { type: boolean }
+          id: { type: string, description: "Road511 feature id (source prefix plus upstream id), e.g. on-cam-401-yonge." }
+          feature_type: { type: string, description: "Kind of feature, e.g. cameras, weather_stations, signs, ev_charging, bridge_clearances, truck_parking, rest_areas, …." }
+          name: { type: string, description: "Name of the feature, e.g. Hwy 401 at Yonge St." }
+          jurisdiction: { type: string, description: "State or province code the feature belongs to." }
+          road_name: { type: string, description: "Road the feature is on, e.g. I-35; null if not given." }
+          direction: { type: string, description: "Direction of travel the feature serves, e.g. northbound; null if not given." }
+          is_active: { type: boolean, description: "Whether the feature is currently active." }
           last_updated: { type: string, description: ISO 8601 }
-          latitude: { type: number }
-          longitude: { type: number }
+          latitude: { type: number, description: "Latitude of the feature, decimal degrees." }
+          longitude: { type: number, description: "Longitude of the feature, decimal degrees." }
           properties: { type: object, description: "type-specific fields, e.g. a camera's image URL" }

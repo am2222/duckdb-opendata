@@ -156,7 +156,7 @@ def arcgis_main(args: argparse.Namespace) -> int:
     failed = 0
     for path in paths:
         old = yaml.safe_load(path.read_text())
-        meta = old["metadata"]["opendata"]
+        meta = (old.get("metadata") or {}).get("opendata") or {}  # a Data Package has no metadata.opendata
         gen = meta.get("generator") or {}
         if gen.get("type") != "arcgis":
             continue

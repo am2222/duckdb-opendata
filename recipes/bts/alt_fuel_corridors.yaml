@@ -31,6 +31,39 @@ metadata:
       alternative_fuel_corridors:
         title: Alternative Fuel Corridors
         function: bts_alt_fuel_corridors
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          LENGTH: Feature length calculated by Esri, in miles.
+          AFC_NUMBER: Highway number (numeric identifier).
+          ROADTYPE: 'Road type: I = Interstate, U = US route, S = state route, P = parkway or forest route marker.'
+          NUMBER: Highway number (numeric identifier).
+          PRIMARY_NA: 'Highway name: ROADTYPE and NUMBER concatenated.'
+          ALT_NAME_1: Alternative highway name 1.
+          ALT_NAME_2: Alternative highway name 2.
+          LOCAL_NAME: Local name of the highway.
+          STATE: Two-letter USPS code of the U.S. state (or Canadian province/territory).
+          ALTFUEL_RO: FHWA alternative fuel corridor designation round (1-8).
+          EV_ROUND: Most recent FHWA designation round (1-8) for Electric vehicle charging (EV).
+          EV: 'Electric vehicle charging (EV) corridor designation: 0 = no designation, 1 = ready, 2 = pending.'
+          ELECTRICVE: 'EV designation as text: Signage Ready (signage designates the corridor as EV-compatible) or Signage
+            Pending.'
+          CNG_ROUND: Most recent FHWA designation round (1-8) for Compressed natural gas (CNG).
+          CNG: 'Compressed natural gas (CNG) corridor designation: 0 = no designation, 1 = ready, 2 = pending.'
+          COMNATURAL: 'CNG designation as text: Signage Ready or Signage Pending.'
+          LNG_ROUND: Most recent FHWA designation round (1-8) for Liquefied natural gas (LNG).
+          LNG: 'Liquefied natural gas (LNG) corridor designation: 0 = no designation, 1 = ready, 2 = pending.'
+          LIQNATURAL: 'LNG designation as text: Signage Ready or Signage Pending.'
+          LPG_ROUND: Most recent FHWA designation round (1-8) for Propane (LPG).
+          LPG: 'Propane (LPG) corridor designation: 0 = no designation, 1 = ready, 2 = pending.'
+          PROPANE: 'Propane (LPG) designation as text: Signage Ready, Signage Pending or Corridor Pending (not enough facilities
+            for LPG travel); N/A or 0 = not applicable / no information.'
+          HY_ROUND: Most recent FHWA designation round (1-8) for Hydrogen (HY).
+          HY: 'Hydrogen (HY) corridor designation: 0 = no designation, 1 = ready, 2 = pending.'
+          HYDROGEN: 'Hydrogen designation as text: Signage Ready, Signage Pending or Corridor Pending (not enough facilities
+            for hydrogen travel); None, N/A or 0 = no designation / not applicable / no information.'
+          Len_miles: Length of the corridor segment, in miles.
+          NOT_NHS: 'Whether the corridor is off the National Highway System: 0 = part of the NHS, 1 = not part of the NHS.'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
     tests:
     - stream: alternative_fuel_corridors
       config:
@@ -41,6 +74,7 @@ metadata:
     tags:
     - transportation
     - energy
+    field_guide: https://doi.org/10.21949/1529007
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Alternative_Fuel_Corridors/FeatureServer

@@ -31,6 +31,30 @@ metadata:
       national_transit_map_stops:
         title: National Transit Map Stops
         function: bts_transit_stops
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          ntd_id: FTA National Transit Database (NTD) id of the transit agency.
+          feed_id: BTS identifier of the source GTFS feed, linking the NTD id to the data processed for the agency.
+          stop_id: 'GTFS id of the location: stop/platform, station, entrance/exit, generic node or boarding area.'
+          stop_name: Name of the location.
+          stop_desc: Description of the location.
+          stop_lat: Latitude of the location in decimal degrees.
+          stop_lon: Longitude of the location in decimal degrees.
+          zone_id: Fare zone of the stop.
+          stop_url: URL of a web page about the location.
+          stop_code: Short rider-facing code or number for the stop, as on signage or phone systems.
+          location_type: 'GTFS location type: 0 or blank = stop/platform, 1 = station, 2 = entrance/exit, 3 = generic node,
+            4 = boarding area; null = not in source feed.'
+          parent_station: stop_id of the parent station, for locations inside a station.
+          stop_timezone: IANA time zone of the location.
+          wheelchair_boarding: 'Wheelchair access: 0 or empty = no info (or inherit from parent), 1 = accessible, 2 = not
+            accessible; null = not in source feed.'
+          level_id: Level of the location within a station (GTFS levels.txt id).
+          platform_code: Platform identifier for a stop that belongs to a station.
+          stop_type: 'Composite code of the transit modes serving the stop: 0 = tram/light rail, 1 = subway/metro, 2 = rail,
+            3 = bus, 4 = ferry, 5 = cable tram, 6 = aerial lift, 7 = funicular.'
+          stop_type_text: Text label for stop_type, e.g. Bus, Rail, Subway, Metro.
+          download_date: Date BTS downloaded the agency's GTFS data (MM-DD-YYYY).
     tests:
     - stream: national_transit_map_stops
       config:
@@ -41,6 +65,7 @@ metadata:
     tags:
     - transportation
     - transit
+    field_guide: https://doi.org/10.21949/1529049
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer

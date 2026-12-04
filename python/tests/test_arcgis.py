@@ -210,3 +210,47 @@ def test_a_layer_that_loses_its_geometry_when_simplified_is_not_simplified(monke
         BREAKS_ON_SIMPLIFY.clear()
     assert "default" not in props(recipe)
     assert recipe["metadata"]["opendata"]["generator"]["simplify"] is False
+
+
+# ---------------------------------------------------------------- column descriptions
+
+FGDC = """<?xml version="1.0"?><metadata><eainfo>
+<detailed><enttyp><enttypl>Parcels</enttypl></enttyp>
+  <attr><attrlabl>NAME</attrlabl><attrdef>Parcel name, as
+     recorded</attrdef></attr>
+  <attr><attrlabl>AREA</attrlabl><attrdef>Area in acres</attrdef></attr>
+</detailed>
+<detailed><enttyp><enttypl>Other Layer</enttypl></enttyp>
+  <attr><attrlabl>NAME</attrlabl><attrdef>Not this one</attrdef></attr>
+</detailed>
+</eainfo></metadata>"""
+
+
+def test_descriptions_come_from_the_fields_then_the_item_metadata(monkeypatch):
+    described = fields()
+    described[2] = {**described[2], "description": '{"value": "Area of the parcel, from the field", "fieldValueType": ""}'}
+    layers = [{**LAYERS[0], "fields": described}]
+    get_json = fake_service(layers)
+
+    def with_item(url, params=None, attempts=4):
+        data = get_json(url, params, attempts)
+        return {**data, "serviceItemId": "0123456789abcdef0123456789abcdef"} if url == SERVICE else data
+
+    monkeypatch.setattr(arcgis, "_get_json", with_item)
+    monkeypatch.setattr(arcgis, "_get_text", lambda url: FGDC if url.endswith("/items/0123456789abcdef0123456789abcdef/info/metadata/metadata.xml") else "")
+    recipe = arcgis.build_recipe(SERVICE, "demo", [-1.0, -1.0, 1.0, 1.0], None)
+    props = recipe["streams"][0]["schema_loader"]["schema"]["properties"]
+    assert props["NAME"]["description"] == "Parcel name, as recorded"          # item metadata, whitespace folded
+    assert props["AREA"]["description"] == "Area of the parcel, from the field"  # the field's own wins
+
+
+def test_no_item_metadata_is_fine(monkeypatch, recipe):
+    props = recipe["streams"][0]["schema_loader"]["schema"]["properties"]
+    assert props["NAME"]["description"] == "Name"  # the alias, as before
+
+
+def test_sync_skips_recipes_that_are_not_generated(monkeypatch, tmp_path):
+    from opendata import cli
+
+    (tmp_path / "datapackage.yaml").write_text("name: files\nresources: []\n")
+    assert cli.main(["arcgis", "sync", str(tmp_path / "datapackage.yaml")]) == 0

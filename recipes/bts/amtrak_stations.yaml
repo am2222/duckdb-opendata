@@ -30,6 +30,24 @@ metadata:
       amtrak_stations:
         title: Amtrak Stations
         function: bts_amtrak_stations
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          StaType: 'Station structure type: Station Building (with waiting room), Platform with Shelter, Platform only (no
+            shelter), Curbside Bus Stop only (no shelter).'
+          StnType: 'Station service type: TRAIN = train station, BUS = bus station.'
+          ZipCode: Station ZIP code.
+          State: Two-letter USPS state abbreviation.
+          City: City the station is in.
+          Address2: Second address line of the station.
+          Address1: First address line of the station.
+          Name: Common name of the station or of the place where it is located.
+          Code: Unique Amtrak station code.
+          StationName: City and state of the station.
+          StationFacilityName: Official name of the station.
+          StationAliases: Alternate names for the station.
+          DateModif: Date and time of last modification (YYYY-MM-DDTHH:MM:SS).
+          lon: Station longitude in decimal degrees.
+          lat: Station latitude in decimal degrees.
     tests:
     - stream: amtrak_stations
       config:
@@ -41,6 +59,7 @@ metadata:
     - transportation
     - rail
     - transit
+    field_guide: https://doi.org/10.21949/1529010
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Amtrak_Stations/FeatureServer
