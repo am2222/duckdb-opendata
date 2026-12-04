@@ -40,6 +40,18 @@ def test_bundle_is_up_to_date():
     assert BUNDLE.read_text() == build_bundle(RECIPES), "run `uv run opendata build`"
 
 
+@pytest.mark.parametrize("path", RECIPES, ids=lambda p: p.stem)
+def test_columns_parse_each_record_once(path):
+    """A column that reads its value with its own `_r->>` or `_r->` parses the record again: 120 columns took the
+    bridge inventory to 3 GB, past what the docs catalog has in the browser. Every value comes from the one parse in
+    `_values` (see compiler._one_parse); the live tests check the memory itself, under MEMORY_LIMIT."""
+    for c in compile_recipe(load_recipe(path)):
+        if "\nSELECT\n" not in c.sql:
+            continue  # a file recipe reads Parquet or CSV, not JSON records
+        select = c.sql.rsplit("\nSELECT\n", 1)[1]
+        assert "_r->" not in select, f"{c.macro}: a column parses the record again"  # also matches _r->>
+
+
 def test_bundle_loads(con):
     con.execute(BUNDLE.read_text())
     macros = {r[0] for r in con.execute("SELECT macro FROM opendata_catalog()").fetchall()}
@@ -88,6 +100,12 @@ TRANSIENT = [
 ]
 
 
+# The docs catalog runs each recipe's test call in the browser (DuckDB-WASM), which has about 3 GB in all: a recipe
+# must answer its test call in 2 GB, leaving the rest to the page, the map and WASM itself. (Before each record was
+# parsed once, the bridge inventory took 3 GB and the weather warnings over 2 GB; they now pass with room to spare.)
+MEMORY_LIMIT = "2GB"
+
+
 @pytest.mark.live
 @pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
 @pytest.mark.parametrize("compiled, case", LIVE_CASES)
@@ -96,6 +114,7 @@ def test_live(con, compiled, case):
         con.execute(BUNDLE.read_text())  # the extension embeds the same macros
     else:
         con.execute("LOAD spatial")
+    con.execute(f"SET memory_limit = '{MEMORY_LIMIT}'")
     config = dict(case.get("config") or {})
     for name, env in case["credentials"].items():
         if any(p.name == name for p in compiled.params):
