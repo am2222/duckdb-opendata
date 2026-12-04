@@ -14,6 +14,8 @@ docs/.vitepress/dist/
 # generated from recipes/ by `opendata docs` (the docs workflow runs it)
 docs/sources/
 docs/public/recipes/
+docs/public/catalog/
+docs/public/wasm/
 docs/.vitepress/sources.json
 docs/.vitepress/catalog.json
 .cache/

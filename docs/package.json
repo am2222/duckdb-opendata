@@ -5,9 +5,11 @@
     "gen": "cd .. && uv run opendata docs",
     "dev": "npm run gen && vitepress dev",
     "build": "npm run gen && vitepress build",
-    "preview": "vitepress preview"
+    "preview": "vitepress preview",
+    "wasm": "bash scripts/wasm.sh"
   },
   "devDependencies": {
+    "maplibre-gl": "^6.20.0",
     "vitepress": "^1.6.3"
   }
 }
