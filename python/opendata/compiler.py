@@ -514,7 +514,7 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
         f"THEN error({_sql_str('opendata ' + macro + ': ' + msg + ': ')} || left((_body->{_json_path(key.split('.'))})::VARCHAR, 300))\n         "
         for key, msg in fail_keys
     )
-    cols = ",\n  ".join(f"{c.sql} AS {_ident(c.name)}" for c in columns)
+    cols, values = _one_parse(columns)
 
     # One row per page. Each row's _resp is materialised by the recursive CTE, so every request is
     # sent exactly once (a macro argument or subquery referenced twice would send it twice).
@@ -562,9 +562,43 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
         f"WITH RECURSIVE _pages AS (\n  {pages}\n),\n"
         # each page's body, or an error naming the HTTP failure
         f"_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, {shown_url}) AS _body FROM _pages),\n"
-        f"_records AS (SELECT unnest({unnest_records}) AS _r FROM _bodies)\n"
-        f"SELECT\n  {cols}\nFROM _records;\n"
+        f"_records AS (SELECT unnest({unnest_records}) AS _r FROM _bodies){values}\n"
+        f"SELECT\n  {cols}\nFROM {'_values' if values else '_records'};\n"
     )
+
+
+_TEXT_AT = re.compile(r"\(_r->>('(?:[^']|'')*')\)")  # a value as text
+_JSON_AT = re.compile(r"\(_r->('(?:[^']|'')*')\)")  # a value as JSON: an object or array, like a geometry
+
+
+def _one_parse(columns: list[Column]) -> tuple[str, str]:
+    """The select list, and the `_values` CTE it reads from (or "" when no column reads from the record).
+
+    A column's `(_r->>'<path>')` or `(_r->'<path>')` parses the record's JSON again, each time it appears: for a wide
+    layer (the bridge inventory has 120 columns) that took 3 GB for 2,000 rows, and a geometry read four times took
+    the weather warnings past 1 GB; DuckDB-WASM has 3 GB in all. So every path is read in one
+    `json_extract_string(_r, [paths])` (text) and one `json_extract(_r, [paths])` (JSON), which parse each record once,
+    and each column takes its value from those lists. Same values, a fraction of the memory.
+    """
+    texts: list[str] = []
+    jsons: list[str] = []
+
+    def slot(paths: list[str], name: str):
+        def sub(m: re.Match) -> str:
+            if m.group(1) not in paths:
+                paths.append(m.group(1))
+            return f"{name}[{paths.index(m.group(1)) + 1}]"
+        return sub
+
+    cols = ",\n  ".join(
+        f"{_JSON_AT.sub(slot(jsons, '_j'), _TEXT_AT.sub(slot(texts, '_s'), c.sql))} AS {_ident(c.name)}" for c in columns
+    )
+    lists = ([f"json_extract_string(_r, [{', '.join(texts)}]) AS _s"] if texts else []) + (
+        [f"json_extract(_r, [{', '.join(jsons)}]) AS _j"] if jsons else []
+    )
+    if not lists:
+        return cols, ""
+    return cols, f",\n_values AS (SELECT _r, {', '.join(lists)} FROM _records)"
 
 
 # ---------------------------------------------------------------- runtime helpers + bundle
