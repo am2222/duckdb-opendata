@@ -26,7 +26,9 @@ KIND = {"airbyte": "API recipe (Airbyte manifest)", "datapackage": "File recipe 
 
 
 def _cell(text: object) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ")
+    """Text for a table cell: one line, and no `<`, `>` or `{{` that VitePress would read as HTML or Vue."""
+    text = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("{{", "&#123;&#123;")
+    return text.replace("|", "\\|").replace("\n", " ")
 
 
 def _literal(v: object) -> str:

@@ -29,6 +29,18 @@ metadata:
       principal_ports:
         title: Principal_Ports
         function: usace_ports
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          RANK: Rank of the port by total tonnage among the top 150 principal ports (1 = largest).
+          PORT: USACE port code assigned by the Waterborne Commerce Statistics Center.
+          TYPE: 'Port type by geography: Coastal, Inland, Great Lakes.'
+          PORTNAME: Port name.
+          TOTAL: Total commodity tonnage handled at the port in the calendar year, in short tons.
+          DOMESTIC: Domestic commodity tonnage, in short tons.
+          IMPORTS: Foreign import tonnage into the port, in short tons.
+          EXPORTS: Foreign export tonnage from the port, in short tons.
+          Shape__Area: Area of the geometry in the service's spatial reference units.
+          Shape__Length: Length of the geometry in the service's spatial reference units.
     tests:
     - stream: principal_ports
       config:
@@ -39,6 +51,7 @@ metadata:
     tags:
     - transportation
     - maritime
+    field_guide: https://doi.org/10.21949/1529073
 spec:
   type: Spec
   documentation_url: https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/Principal_Ports/FeatureServer

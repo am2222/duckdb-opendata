@@ -30,6 +30,60 @@ metadata:
       lock:
         title: Lock
         function: usace_locks
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          ID: Internal feature number (unique id).
+          NDCCODE: Unique Navigation Data Center (NDC) dock and lock id.
+          REGION: 'Geographic region: AT = Atlantic, GL = Great Lakes, GU = Gulf of Mexico, IN = Inland, PC = Pacific Coast.'
+          RIVERCD: Lock Performance Monitoring System (LPMS) river code.
+          LOCKCD: LPMS lock code.
+          CHMBCD: LPMS chamber code.
+          NOCHMB: Number of chambers in the lock (1 to 5).
+          PMSDATA: 'Whether LPMS data is collected at the lock site: Y or N.'
+          NAVSTR: Structure (lock) name.
+          CHAMBN: 'Chamber name: MAIN = main chamber, MAIN1 = secondary main chamber, CNTRL = control chamber, AUXILLARY =
+            auxiliary chamber.'
+          CHB1: 'Classification of the structure: M = Main, A = Auxiliary, C = Control structure.'
+          STR1: 'Type of structure: L = Lock and Dam, F = Flood Gate, C = Control Structure, B = Barrier.'
+          PMSNAME: Lock name as used in the Lock Performance Monitoring System (LPMS).
+          STATUS: 'Status of the lock: 1 = Operational, 2 = Seasonal, 5 = Caretaker, 6 = Inoperable, 7 = Closed with open
+            gates, 8 = Replaced.'
+          RIVER: Name of the river.
+          RIVERMI: River mile point of the structure.
+          BANK: 'Side of the river the lock is on: L = left bank, R = right bank, C = center.'
+          LIFT: Lift, the distance from empty to full, in feet.
+          LENGTH: Chamber length, in feet.
+          CHMBUL: Usable chamber length, in feet.
+          WIDTH: Chamber width, in feet.
+          CHMBUW: Usable chamber width, in feet.
+          AUDPA: Authorized channel depth above the lock, in feet.
+          AUDPB: Authorized channel depth below the lock, in feet.
+          UPDPTHMS: Depth over the upper miter sill, in feet.
+          LWDPTHMS: Depth over the lower miter sill, in feet.
+          YEAROPEN: Year the structure opened (four-digit year).
+          GATETYPE: Free-text physical description of the gate.
+          GATE: 'Type of gate: 1 or 2 = Miter, 3 = Sector, 4 = Tainter, 5 = Vertical and Submersible, 6 = Leaf, 7 = Replaced
+            (see GATETYPE).'
+          CHNLGTH: Channel length, in feet.
+          CHNDPTHA: Channel depth above the lock, in feet.
+          CHNDPTHB: Channel depth below the lock, in feet (the BTS dictionary labels it 'Channel width (below)').
+          CHNWDTHA: Channel width above the lock, in feet.
+          CHNWDTHB: Channel width below the lock, in feet.
+          WWPRJCT: Name of the waterway project.
+          MOORING: 'Whether mooring devices are present: Y = Yes, N = No, L = None.'
+          MULTI: 'Additional uses of the structure, as letter codes: N = Navigation, R = Recreation, C = Commercial, P = Power,
+            F = Flood Control, I = Irrigation.'
+          DIVISION: USACE division code, e.g. LRD = Great Lakes and Ohio River, MVD = Mississippi Valley, NAD = North Atlantic,
+            NWD = Northwestern, SAD, SPD, SWD.
+          DISTRICT: USACE district code, e.g. LRP = Pittsburgh, MVR = Rock Island, MVS = St. Louis, NWP = Portland, SWT =
+            Tulsa, ….
+          STATE: USPS state abbreviation of the lock.
+          MAINT1: 'Who maintains the lock: 1 or Y = USACE, 4 = State, 7 = Contractor, 8 = Caretaker.'
+          OPER1: 'Who operates the lock: 1 = USACE, 4 = State, 5 = Local (city), 7 = Contractor, 8 = Caretaker.'
+          OWNER1: 'Who owns the lock: 1 = USACE, 2 = TVA, 4 = State.'
+          TOWN: Town of the structure (USGS GNIS name).
+          COUNTY1: County or parish name (USGS GNIS).
+          MOORING_R: Free-text remarks about mooring.
     tests:
     - stream: lock
       config:
@@ -40,6 +94,7 @@ metadata:
     tags:
     - transportation
     - maritime
+    field_guide: https://doi.org/10.21949/1529089
 spec:
   type: Spec
   documentation_url: https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/Locks/FeatureServer

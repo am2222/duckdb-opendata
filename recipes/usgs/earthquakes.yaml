@@ -9,6 +9,7 @@ metadata:
     homepage: https://earthquake.usgs.gov/fdsnws/event/1/
     license: Public Domain (U.S. Government work)
     attribution: U.S. Geological Survey Earthquake Hazards Program
+    field_guide: https://earthquake.usgs.gov/data/comcat/data-eventterms.php
     maintainers: [majid]
     tags: [hazards, earthquakes]   # the first is the category in the docs menu
     streams:
@@ -79,13 +80,13 @@ streams:
       schema:
         type: object
         properties:
-          id: { type: string }
-          mag: { type: [number, "null"] }
-          magType: { type: [string, "null"] }
-          place: { type: [string, "null"] }
+          id: { type: string, description: "Unique id of the event: the current preferred id, usually a two-letter network code plus a network-assigned code (e.g. us2013mqbd). May change over time." }
+          mag: { type: [number, "null"], description: "Magnitude of the event, the USGS preferred (official) estimate; typically -1.0 to 10.0. See magType." }
+          magType: { type: [string, "null"], description: "Method used to calculate the preferred magnitude, e.g. Md, Ml, Ms, Mw, Me, Mi, Mb, MLg." }
+          place: { type: [string, "null"], description: "Text description of the named region near the event: a nearby city or a Flinn-Engdahl region name." }
           time: { type: integer, description: "origin time, ms since epoch (use epoch_ms(time))" }
-          updated: { type: integer }
-          tsunami: { type: integer }
+          updated: { type: integer, description: "Time the event was most recently updated, in milliseconds since the Unix epoch (UTC)." }
+          tsunami: { type: integer, description: "1 for large events in oceanic regions (the event page links to NOAA tsunami information), 0 otherwise. Does not mean a tsunami occurred." }
           sig: { type: integer, description: significance 0-1000 }
-          url: { type: string }
+          url: { type: string, description: "Link to the USGS event page." }
           geometry: { type: object, format: geojson, description: "epicentre point, EPSG:4326 (z = depth in km)" }

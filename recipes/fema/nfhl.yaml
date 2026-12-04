@@ -10,6 +10,7 @@ metadata:
     homepage: https://www.fema.gov/flood-maps/national-flood-hazard-layer
     license: Public Domain (U.S. Government work)
     attribution: FEMA National Flood Hazard Layer
+    field_guide: https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28
     maintainers: [majid]
     tags: [hazards, flood]   # the first is the category in the docs menu
     streams:
@@ -109,7 +110,7 @@ streams:
       schema:
         type: object
         properties:
-          OBJECTID: { type: integer }
+          OBJECTID: { type: integer, description: "Row id assigned by ArcGIS." }
           FLD_ZONE: { type: [string, "null"], description: "flood zone (A, AE, AO, VE, X, ...)" }
           ZONE_SUBTY: { type: [string, "null"], description: zone subtype }
           SFHA_TF: { type: [string, "null"], description: "T inside the Special Flood Hazard Area (100-year floodplain)" }

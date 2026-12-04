@@ -110,8 +110,8 @@ metadata:
           load_rating_method_l1: 'Load rating method (item L.1): 0 = field evaluation/engineering judgment, 1 = Load Factor,
             2 = Allowable Stress, 3 = LRFR, 4 = Load testing, 5 = no rating performed, A = assigned rating, N = load rating
             not required.'
-          inventory_load_rating_factor_l2: Inventory load rating factor for the AASHTO HS-20 or HL-93 loading (item L.2). Most tunnels have 0 here; a few values above 10 look like tons, not factors.
-          operating_load_rating_factor_l3: Operating load rating factor for the AASHTO HS-20 or HL-93 loading (item L.3). Most tunnels have 0 here; a few values above 10 look like tons, not factors.
+          inventory_load_rating_factor_l2: Inventory load rating factor for the AASHTO HS-20 or HL-93 loading (item L.2).
+          operating_load_rating_factor_l3: Operating load rating factor for the AASHTO HS-20 or HL-93 loading (item L.3).
           tunnel_load_posting_status_l4: 'Load posting status (item L.4): A = no restriction, B = posting recommended but
             not implemented, D = would be posted/closed but for temporary shoring, E = temporary structure in place, G = new,
             not open, K = closed, P = weight-limit posted, R = other load restriction posted.'

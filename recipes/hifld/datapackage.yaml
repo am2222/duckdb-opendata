@@ -14,6 +14,7 @@ sources:
 - title: HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)
   path: https://source.coop/seerai/hifld
 opendata:
+  field_guide: https://www.fcc.gov/sites/default/files/patower-4.pdf
   maintainers:
   - am2222
   tests:
@@ -67,17 +68,22 @@ resources:
     - name: INFERRED
       type: string
     - name: NAICS_CODE
+      description: "NAICS industry code; 221121 (electric bulk power transmission and control) for every line."
       type: string
     - name: NAICS_DESC
+      description: "NAICS industry description matching NAICS_CODE."
       type: string
     - name: OBJECTID
+      description: "Row id assigned by ArcGIS."
       type: integer
     - name: OWNER
       type: string
       description: owner
     - name: SOURCE
+      description: "Source the record's attributes were taken from (agency, document or URL)."
       type: string
     - name: SOURCEDATE
+      description: "Date of the source data; the dataset's time period corresponds to this field."
       type: integer
     - name: STATUS
       type: string
@@ -89,12 +95,16 @@ resources:
       type: string
       description: substation at the other end
     - name: Shape__Length
+      description: "Length of the geometry in the service's spatial reference units."
       type: number
     - name: TYPE
+      description: "Current type and placement of the line, e.g. AC; OVERHEAD, AC; UNDERGROUND, OVERHEAD. NOT AVAILABLE when missing."
       type: string
     - name: VAL_DATE
+      description: "Date the record's review (validation) step took place."
       type: integer
     - name: VAL_METHOD
+      description: "How the record's location was validated: IMAGERY, IMAGERY/OTHER, GEOCODE, OTHER, or UNVERIFIED."
       type: string
     - name: VOLTAGE
       type: number
@@ -120,50 +130,70 @@ resources:
   schema:
     fields:
     - name: ContAdd
+      description: "Street address of the ASR contact entity."
       type: string
     - name: ContCity
+      description: "City of the ASR contact entity."
       type: string
     - name: ContName
+      description: "Name of the contact entity on the FCC Antenna Structure Registration (ASR) entity record."
       type: string
     - name: ContPO
+      description: "PO box of the ASR contact entity."
       type: string
     - name: ContState
+      description: "State of the ASR contact entity."
       type: string
     - name: ContZip
+      description: "ZIP code of the ASR contact entity."
       type: number
     - name: CoordsType
+      description: "ASR coordinate type: T = Tower, A = Array."
       type: string
     - name: Entity
       type: string
       description: owner
     - name: FAAcirc
+      description: "FAA circular number (FAA advisory circular cited for marking and lighting)."
       type: string
     - name: FAAstudy
+      description: "FAA aeronautical study number for the structure, e.g. 01-AWP-1794-OE."
       type: string
     - name: FID
+      description: "Row id carried over from the source shapefile."
       type: integer
     - name: LatDeg
+      description: "Latitude degrees of the structure (ASR coordinates record)."
       type: number
     - name: LatDir
+      description: "Latitude direction: N or S."
       type: string
     - name: LatMin
+      description: "Latitude minutes of the structure."
       type: number
     - name: LatSec
+      description: "Latitude seconds of the structure."
       type: number
     - name: LocAdd
+      description: "Street address or location description of the structure."
       type: string
     - name: LocCity
       type: string
       description: city
     - name: LocState
+      description: "State code of the structure."
       type: string
     - name: LonDeg
+      description: "Longitude degrees of the structure."
       type: number
     - name: LonDir
+      description: "Longitude direction: W or E."
       type: string
     - name: LonMin
+      description: "Longitude minutes of the structure."
       type: number
     - name: LonSec
+      description: "Longitude seconds of the structure."
       type: number
     - name: RegNum
       type: integer
@@ -175,12 +205,16 @@ resources:
       type: number
       description: structure height, m
     - name: UniqSysID
+      description: "FCC Unique System Identifier of the ASR registration; joins to the FCC ULS tower files."
       type: integer
     - name: latdec
+      description: "Latitude in decimal degrees (negative = south)."
       type: number
     - name: londec
+      description: "Longitude in decimal degrees (negative = west)."
       type: number
     - name: url
+      description: "Link to the structure's registration page in the FCC ASR search."
       type: string
     - name: geometry
       type: geojson
@@ -198,63 +232,85 @@ resources:
   schema:
     fields:
     - name: AllStruc
+      description: "Overall height of the structure, from the FCC ULS location (LO) record."
       type: number
     - name: Callsign
       type: string
       description: call sign
     - name: FID
+      description: "Row id carried over from the source shapefile."
       type: integer
     - name: LatDeg
+      description: "Latitude degrees of the licensed location (ULS LO record)."
       type: integer
     - name: LatDir
+      description: "Latitude direction: N or S."
       type: string
     - name: LatMin
+      description: "Latitude minutes of the location."
       type: integer
     - name: LatSec
+      description: "Latitude seconds of the location."
       type: number
     - name: LicStatus
+      description: "License status code from the ULS license header record (e.g. A)."
       type: string
     - name: Licensee
       type: string
       description: licensee
     - name: LocAdd
+      description: "Location address (ULS LO record)."
       type: string
     - name: LocCity
+      description: "Location city (ULS LO record)."
       type: string
     - name: LocCounty
       type: string
       description: county
     - name: LocNum
+      description: "Location number of this site within the license (ULS LO record)."
       type: integer
     - name: LocState
       type: string
       description: state
     - name: LonDeg
+      description: "Longitude degrees of the location."
       type: integer
     - name: LonDir
+      description: "Longitude direction: W or E."
       type: string
     - name: LonMin
+      description: "Longitude minutes of the location."
       type: integer
     - name: LonSec
+      description: "Longitude seconds of the location."
       type: number
     - name: Nepa
+      description: "ULS NEPA flag for the location: Y or N; empty when not given."
       type: string
     - name: QZone
+      description: "ULS quiet zone field of the antenna location record."
       type: string
     - name: StrucType
       type: string
       description: structure type
     - name: SupStruc
+      description: "Height of the support structure, from the FCC ULS location (LO) record."
       type: number
     - name: TowReg
+      description: "FCC Antenna Structure Registration number of the tower (ULS 'Tower Registration Number'); 0 when none."
       type: number
     - name: UniqSysID
+      description: "FCC ULS Unique System Identifier of the license."
       type: integer
     - name: latdec
+      description: "Latitude in decimal degrees (negative = south)."
       type: number
     - name: londec
+      description: "Longitude in decimal degrees (negative = west)."
       type: number
     - name: url
+      description: "Link to the license location summary page in the FCC ULS search."
       type: string
     - name: geometry
       type: geojson
@@ -272,8 +328,10 @@ resources:
   schema:
     fields:
     - name: ADDRESS
+      description: "Street address of the hospital."
       type: string
     - name: ALT_NAME
+      description: "Alternate name of the hospital. NOT AVAILABLE when missing."
       type: string
     - name: BEDS
       type: number
@@ -285,37 +343,50 @@ resources:
       type: string
       description: city
     - name: COUNTRY
+      description: "Country code, e.g. USA, ASM (American Samoa)."
       type: string
     - name: COUNTY
+      description: "County name."
       type: string
     - name: COUNTYFIPS
+      description: "5-digit county FIPS code."
       type: string
     - name: HELIPAD
+      description: "Whether the hospital has a helipad: Y, N, or NOT AVAILABLE."
       type: string
     - name: ID
       type: string
     - name: LATITUDE
+      description: "Latitude in decimal degrees."
       type: number
     - name: LONGITUDE
+      description: "Longitude in decimal degrees."
       type: number
     - name: NAICS_CODE
+      description: "NAICS code of the hospital type, e.g. 622110 general medical and surgical, 622210 psychiatric and substance abuse, 622310 rehabilitation, …."
       type: string
     - name: NAICS_DESC
+      description: "NAICS description matching NAICS_CODE."
       type: string
     - name: NAME
       type: string
       description: name
     - name: OBJECTID
+      description: "Row id assigned by ArcGIS."
       type: integer
     - name: OWNER
+      description: "Ownership type: NON-PROFIT, PROPRIETARY, GOVERNMENT - LOCAL, GOVERNMENT - DISTRICT/AUTHORITY, GOVERNMENT - STATE, GOVERNMENT - FEDERAL, NOT AVAILABLE."
       type: string
     - name: POPULATION
       type: integer
     - name: SOURCE
+      description: "Source the record's attributes were taken from (agency, document or URL)."
       type: string
     - name: SOURCEDATE
+      description: "Date of the source data; the dataset's time period corresponds to this field."
       type: integer
     - name: STATE
+      description: "State postal abbreviation."
       type: string
     - name: STATE_ID
       type: string
@@ -323,8 +394,10 @@ resources:
       type: string
       description: open/closed
     - name: ST_FIPS
+      description: "2-digit state FIPS code."
       type: string
     - name: TELEPHONE
+      description: "Telephone number. NOT AVAILABLE when missing."
       type: string
     - name: TRAUMA
       type: string
@@ -335,14 +408,19 @@ resources:
       type: string
       description: hospital type
     - name: VAL_DATE
+      description: "Date the record's review (validation) step took place."
       type: integer
     - name: VAL_METHOD
+      description: "How the record's location was validated: IMAGERY, IMAGERY/OTHER, GEOCODE, OTHER, or UNVERIFIED."
       type: string
     - name: WEBSITE
+      description: "Hospital website URL. NOT AVAILABLE when missing."
       type: string
     - name: ZIP
+      description: "5-digit ZIP code."
       type: string
     - name: ZIP4
+      description: "ZIP+4 extension. NOT AVAILABLE when missing."
       type: string
     - name: geometry
       type: geojson
@@ -363,8 +441,10 @@ resources:
       type: string
       description: address
     - name: ADDRESSBUILDINGNAME
+      description: "Building name used in the station's address."
       type: string
     - name: ADMINTYPE
+      description: "Administrative level of the station: 0 = Unknown, 1 = Federal, 2 = Tribal, 3 = State, 4 = Regional, 5 = County, 6 = Municipal, 7 = Private."
       type: integer
     - name: CITY
       type: string
@@ -381,10 +461,13 @@ resources:
     - name: FOOT_ID
       type: string
     - name: FTYPE
+      description: "USGS structures feature type code; 740 for every row (FCODE 74026 = Fire Station/EMS Station)."
       type: integer
     - name: GLOBALID
+      description: "Globally unique id assigned by ArcGIS."
       type: string
     - name: GNIS_ID
+      description: "USGS Geographic Names Information System (GNIS) feature id, when the structure has one."
       type: string
     - name: ISLANDMARK
       type: integer
@@ -394,10 +477,12 @@ resources:
       type: string
       description: name
     - name: OBJECTID
+      description: "Row id assigned by ArcGIS."
       type: integer
     - name: PERMANENT_IDENTIFIER
       type: string
     - name: POINTLOCATIONTYPE
+      description: "Where on the facility the point is placed: 0 = Unknown, 1 = Centroid, 2 = Egress or Entrance, 3 = Turn-off location, 4 = Approximate."
       type: integer
     - name: SHAPE
       type: string
@@ -408,10 +493,13 @@ resources:
     - name: SOURCE_FEATUREID
       type: string
     - name: SOURCE_ORIGINATOR
+      description: "Organization that supplied the record, e.g. U.S. Geological Survey."
       type: string
     - name: STATE
+      description: "State of the station address."
       type: string
     - name: ZIPCODE
+      description: "ZIP code of the station address."
       type: string
     - name: geometry
       type: geojson
@@ -430,12 +518,15 @@ resources:
   schema:
     fields:
     - name: ADDRESS
+      description: "Street address of the utility."
       type: string
     - name: CITY
+      description: "City of the utility's address."
       type: string
     - name: CNTRL_AREA
       type: string
     - name: COUNTRY
+      description: "Country code: USA or CAN."
       type: string
     - name: CUSTOMERS
       type: number
@@ -446,8 +537,10 @@ resources:
     - name: ID
       type: string
     - name: NAICS_CODE
+      description: "NAICS industry code; 2211 (electric power generation, transmission and distribution)."
       type: string
     - name: NAICS_DESC
+      description: "NAICS industry description matching NAICS_CODE."
       type: string
     - name: NAME
       type: string
@@ -457,6 +550,7 @@ resources:
     - name: NET_GEN
       type: number
     - name: OBJECTID
+      description: "Row id assigned by ArcGIS."
       type: integer
     - name: PLAN_AREA
       type: string
@@ -467,20 +561,26 @@ resources:
     - name: RETAIL_MWH
       type: number
     - name: SOURCE
+      description: "Source the record's attributes were taken from (agency, document or URL)."
       type: string
     - name: SOURCEDATE
+      description: "Date of the source data; the dataset's time period corresponds to this field."
       type: integer
     - name: STATE
+      description: "State of the utility's address."
       type: string
     - name: SUMMER_CAP
       type: number
     - name: SUMMR_PEAK
       type: number
     - name: Shape__Area
+      description: "Area of the geometry in the service's spatial reference units."
       type: number
     - name: Shape__Length
+      description: "Length of the geometry in the service's spatial reference units."
       type: number
     - name: TELEPHONE
+      description: "Utility telephone number. NOT AVAILABLE when missing."
       type: string
     - name: TOTAL_MWH
       type: number
@@ -490,10 +590,13 @@ resources:
       type: string
       description: utility type (cooperative, investor owned, ...)
     - name: VAL_DATE
+      description: "Date the record's review (validation) step took place."
       type: integer
     - name: VAL_METHOD
+      description: "How the territory polygon was validated; OTHER for every row."
       type: string
     - name: WEBSITE
+      description: "Utility website URL. NOT AVAILABLE when missing."
       type: string
     - name: WINTER_CAP
       type: number
@@ -504,6 +607,7 @@ resources:
     - name: YEAR
       type: string
     - name: ZIP
+      description: "ZIP code of the utility's address."
       type: string
     - name: geometry
       type: geojson

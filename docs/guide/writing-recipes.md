@@ -103,6 +103,8 @@ A description there replaces the schema's, and naming a column the stream doesn'
 Data Package, describe each field in the resource's `schema.fields[].description`, and put the link in
 `opendata.field_guide`. Take definitions from the publisher's own dictionary, never a guess.
 
+Describe what a column **means**, not what its values look like today ("most rows are 0", "this archive's dates don't decode"): the data changes and the note goes stale. Declare the type the data really has instead (an integer stays `integer`, not `date`), and leave value checks to the live tests.
+
 ## Tags
 
 Every recipe has tags: `metadata.opendata.tags` in an API recipe, `keywords` in a Data Package. They are
