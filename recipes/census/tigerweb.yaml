@@ -40,7 +40,7 @@ spec:
     properties:
       bbox:
         type: string
-        description: "west,south,east,north in EPSG:4326"
+        description: "west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used"
       where:  # no default: a query without `where` returns everything in the bbox. Never default to 1=1:
         # some agency firewalls read `where=1=1` as SQL injection (USGS blocked it from an older HTTP client)
         type: string

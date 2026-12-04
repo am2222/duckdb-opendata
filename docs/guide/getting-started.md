@@ -58,6 +58,9 @@ GROUP BY ALL ORDER BY polygons DESC;
   asks FEMA for special flood hazard areas only. `WHERE SFHA_TF = 'T'` after it would download every zone first.
 - **Limits are checked first.** `usfws_wetlands(bbox, page_size := 600)` fails at once with
   `page_size must be <= 500`, because the server returns at most 500 features per request.
+- **A bbox can be a geometry.** Pass a `GEOMETRY` in EPSG:4326 instead of text and its bounding box is sent:
+  `hifld_hospitals(bbox := (SELECT geometry FROM census_tracts('-90.20,32.29,-90.17,32.31') WHERE GEOID = '28049001600'))`.
+  A geometry in another CRS fails: `ST_Transform` it first.
 
 ## Join sources
 

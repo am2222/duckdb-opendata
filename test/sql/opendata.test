@@ -94,7 +94,7 @@ SELECT tags FROM opendata_catalog() WHERE macro = 'hifld_ems_stations';
 query I
 SELECT opendata_runtime();
 ----
-2
+3
 
 query I
 SELECT current_setting('opendata_recipes_url');
@@ -106,3 +106,29 @@ query I
 SELECT opendata_http(NULL, NULL, NULL, NULL) IS NULL;
 ----
 true
+
+# a bbox argument may be a GEOMETRY: its bounding box is sent (DuckDB's own geometry, no spatial needed)
+query I
+SELECT opendata_bbox('POLYGON((-90.35 32.2, -90.05 32.2, -90.05 32.45, -90.35 32.45, -90.35 32.2))'::GEOMETRY);
+----
+-90.35,32.2,-90.05,32.45
+
+query I
+SELECT opendata_bbox('POINT Z(1.5 2 9)'::GEOMETRY);
+----
+1.5,2.0,1.5,2.0
+
+statement error
+SELECT opendata_bbox('POLYGON EMPTY'::GEOMETRY);
+----
+the bbox geometry is empty
+
+query III
+SELECT _opendata_bbox('-1,2,3,4'), _opendata_bbox(NULL), _opendata_bbox(ST_SetCRS('LINESTRING(0 0, 1 1)'::GEOMETRY, 'EPSG:4326'));
+----
+-1,2,3,4	NULL	0.0,0.0,1.0,1.0
+
+statement error
+SELECT _opendata_bbox(ST_SetCRS('POINT(1 2)'::GEOMETRY, 'EPSG:3857'));
+----
+must be in EPSG:4326

@@ -8,6 +8,8 @@
 #include "duckdb/catalog/catalog_entry/schema_catalog_entry.hpp"
 #include "duckdb/catalog/catalog_transaction.hpp"
 #include "duckdb/common/exception.hpp"
+#include "duckdb/common/types/geometry.hpp"
+#include "duckdb/common/vector_operations/unary_executor.hpp"
 #include "duckdb/common/vector/vector_iterator.hpp"
 #include "duckdb/common/vector/vector_writer.hpp"
 #include "duckdb/function/scalar_function.hpp"
@@ -37,9 +39,10 @@ namespace duckdb {
 // with opendata_update() (see OPENDATA_RUNTIME).
 
 // What recipe SQL may call. 1: opendata_http_get(url). 2: opendata_http_get(url, headers) and opendata_http(...).
+// 3: opendata_bbox(geometry).
 // Raise it when recipe SQL needs something new from C++; the published recipe files are built per runtime, so an
 // older extension keeps receiving every recipe it can run.
-static constexpr int32_t OPENDATA_RUNTIME = 2;
+static constexpr int32_t OPENDATA_RUNTIME = 3;
 // Marks the macros opendata created: opendata_load replaces only these, never a function of DuckDB or another extension
 static constexpr const char *OPENDATA_MARK = "opendata recipe";
 static constexpr const char *DEFAULT_RECIPES_URL = "https://am2222.github.io/duckdb-opendata/recipes/";
@@ -386,6 +389,21 @@ static void RuntimeFunction(DataChunk &args, ExpressionState &, Vector &result) 
 	result.Reference(Value::INTEGER(OPENDATA_RUNTIME), count_t(args.size()));
 }
 
+// opendata_bbox(geometry) -> 'west,south,east,north': the bounding box a recipe's bbox argument sends, so a
+// GEOMETRY can be passed where a bbox is asked for. Reads the extent from the WKB (no spatial extension needed);
+// Z and M are ignored. The recipe macros check the CRS first: the coordinates are sent as they are.
+static void BboxFunction(DataChunk &args, ExpressionState &, Vector &result) {
+	UnaryExecutor::Execute<string_t, string_t>(args.data[0], result, args.size(), [&](const string_t &wkb) {
+		auto extent = GeometryExtent::Empty();
+		if (Geometry::GetExtent(wkb, extent) == 0 || !extent.HasX() || !extent.HasY()) {
+			throw InvalidInputException("opendata: the bbox geometry is empty");
+		}
+		auto text = Value::DOUBLE(extent.x_min).ToString() + "," + Value::DOUBLE(extent.y_min).ToString() + "," +
+		            Value::DOUBLE(extent.x_max).ToString() + "," + Value::DOUBLE(extent.y_max).ToString();
+		return StringVector::AddString(result, text);
+	});
+}
+
 static void LoadInternal(ExtensionLoader &loader) {
 	ScalarFunctionSet http_get("opendata_http_get");
 	ScalarFunction plain({LogicalType::VARCHAR}, HttpResultType(), OpendataHttpGetFunction);
@@ -406,6 +424,9 @@ static void LoadInternal(ExtensionLoader &loader) {
 	http.SetNullHandling(FunctionNullHandling::SPECIAL_HANDLING); // a NULL body or header map is no body or headers
 	loader.RegisterFunction(http);
 
+	ScalarFunction bbox("opendata_bbox", {LogicalType::GEOMETRY()}, LogicalType::VARCHAR, BboxFunction);
+	bbox.SetFallible(); // an empty geometry is an error
+	loader.RegisterFunction(bbox);
 	loader.RegisterFunction(ScalarFunction("opendata_runtime", {}, LogicalType::INTEGER, RuntimeFunction));
 	TableFunction load("opendata_load", {LogicalType::VARCHAR}, LoadFunction, LoadBind, LoadInit);
 	loader.RegisterFunction(load);

@@ -23,7 +23,7 @@ The generator reads the service's layer list and writes one recipe with one func
   plus `geometry` as `GEOMETRY`. Their descriptions come from the service when it has them: a field's own
   description, else the field definitions in the ArcGIS Online item's FGDC metadata, else the field's alias.
   For a service without them, write them in the recipe ([Column descriptions](/guide/writing-recipes#column-descriptions)).
-- **Arguments** are `bbox` (required), `where` (an ArcGIS WHERE clause, sent to the server),
+- **Arguments** are `bbox` (required; text or a `GEOMETRY`, whose bounding box is sent), `where` (an ArcGIS WHERE clause, sent to the server),
   `page_size` (at most the service's `maxRecordCount`) and `max_allowable_offset`: geometry is
   simplified by 0.0001° (about 10 m) unless you pass `NULL`. Simplifying cut one Critical Habitat
   query from 27 s to 5 s.

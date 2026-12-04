@@ -85,7 +85,7 @@ def _bbox_coord(macro: str, i: int) -> str:
     """Coordinate i (1-based) of the bbox argument. Constant-folded at plan time, so a bad bbox fails
     before anything is read and a good one is a plain constant the Parquet reader can push down."""
     return (
-        f"CAST(CASE WHEN len(string_split(bbox, ',')) = 4 THEN trim(string_split(bbox, ',')[{i}]) "
+        f"CAST(CASE WHEN len(string_split(_opendata_bbox(bbox), ',')) = 4 THEN trim(string_split(_opendata_bbox(bbox), ',')[{i}]) "
         f"ELSE error({_sql_str(f'{macro}: bbox must be west,south,east,north')}) END AS DOUBLE)"
     )
 
@@ -131,7 +131,7 @@ def compile_resource(recipe: Recipe, res: dict[str, Any]) -> CompiledStream:
     where = ""
     needs_spatial = False
     if bbox_column or geometry:
-        params.append(Param("bbox", False, None, "west,south,east,north in EPSG:4326; NULL reads everything",
+        params.append(Param("bbox", False, None, "west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used; NULL reads everything",
                             {"type": "string", "examples": [t["config"]["bbox"] for t in recipe.meta["tests"]
                                                             if t.get("stream") == rname and "bbox" in (t.get("config") or {})][:1]}))
         w, s, e, n = (_bbox_coord(macro, i) for i in (1, 2, 3, 4))

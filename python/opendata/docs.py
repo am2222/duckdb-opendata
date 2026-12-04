@@ -237,8 +237,8 @@ CALL opendata_update();   -- optional: the latest recipes, without a new extensi
 
 ## Rules
 
-- `bbox` is `'west,south,east,north'` in EPSG:4326 (longitude first). Ask for a small area first: a large
-  one can mean thousands of requests.
+- `bbox` is `'west,south,east,north'` in EPSG:4326 (longitude first), or a GEOMETRY in EPSG:4326 whose bounding
+  box is used. Ask for a small area first: a large one can mean thousands of requests.
 - Filter with the function's arguments (`bbox`, `where`, dates): they are sent to the source. A SQL `WHERE`
   on the result runs after everything was downloaded.
 - `needs_key` true: the source needs a credential. Ask the user for it and run `auth_secret` with their key

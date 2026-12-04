@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from opendata.cli import validate
-from opendata.compiler import CompileError, compile_recipe, load_recipe
+from opendata.compiler import CompileError, compile_recipe, bbox_sql, load_recipe
 
 URL = "https://example.test/places.parquet"
 
@@ -52,6 +52,7 @@ def db(tmp_path):
     """The compiled macros, reading a local Parquet file with a GeoParquet-style bbox column."""
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial")
+    con.execute(bbox_sql("http_client"))
     parquet = tmp_path / "places.parquet"
     con.execute(f"""
         COPY (
@@ -97,6 +98,32 @@ def test_bbox_filter_reaches_the_parquet_scan(db):
 def test_bad_bbox_fails(db):
     with pytest.raises(duckdb.Error, match="bbox must be west,south,east,north"):
         db.execute("SELECT * FROM demo_places('0,0,1')").fetchall()
+
+
+@pytest.mark.parametrize(
+    "bbox, names",
+    [
+        ("ST_GeomFromText('POLYGON((-3 0, 0 0, 0 1, -3 1, -3 0))')", [("d",)]),  # its bounding box
+        ("ST_GeomFromText('LINESTRING(0 0, 1 1)')", [("a",), ("b",)]),
+        ("ST_GeomFromText('POINT Z(5 5 7)')", [("c",)]),  # Z is ignored
+        ("ST_SetCRS(ST_GeomFromText('POINT(5 5)'), 'EPSG:4326')", [("c",)]),
+        ("ST_SetCRS(ST_GeomFromText('POINT(5 5)'), 'OGC:CRS84')", [("c",)]),
+    ],
+)
+def test_bbox_can_be_a_geometry(db, bbox, names):
+    assert db.execute(f"SELECT name FROM demo_places(bbox := {bbox}) ORDER BY 1").fetchall() == names
+
+
+@pytest.mark.parametrize(
+    "bbox, message",
+    [
+        ("ST_SetCRS(ST_GeomFromText('POINT(5 5)'), 'EPSG:3857')", "must be in EPSG:4326"),
+        ("ST_GeomFromText('POLYGON EMPTY')", "bbox geometry is empty"),
+    ],
+)
+def test_bad_bbox_geometry_fails(db, bbox, message):
+    with pytest.raises(duckdb.Error, match=message):
+        db.execute(f"SELECT * FROM demo_places(bbox := {bbox})").fetchall()
 
 
 def test_without_bbox_column_uses_geometry(tmp_path):

@@ -151,3 +151,31 @@ def test_compiler_and_extension_agree_on_the_runtime():
 
     source = (ROOT / "src" / "opendata_extension.cpp").read_text()
     assert f"OPENDATA_RUNTIME = {RUNTIME};" in source, "raise RUNTIME in compiler.py and OPENDATA_RUNTIME together"
+
+
+# the same box as text and as a GEOMETRY: an ArcGIS layer (the bbox is sent) and a GeoParquet file (it filters)
+BOX = (-95.6, 29.6, -95.2, 29.9)
+POLYGON = "POLYGON(({0} {1}, {2} {1}, {2} {3}, {0} {3}, {0} {1}))".format(*BOX)
+
+
+@pytest.mark.live
+@pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
+@pytest.mark.parametrize("fn, arg", [("usace_dams", ""), ("hifld_hospitals", "bbox := ")])  # required, optional
+def test_live_bbox_geometry(con, fn, arg):
+    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_http_get'").fetchone()[0]:
+        con.execute(BUNDLE.read_text())
+    else:
+        con.execute("LOAD spatial")
+    text = ",".join(map(str, BOX))
+    as_text = con.execute(f"SELECT count(*) FROM {fn}({arg}'{text}')").fetchone()[0]
+    as_geometry = con.execute(f"SELECT count(*) FROM {fn}({arg}ST_SetCRS('{POLYGON}'::GEOMETRY, 'OGC:CRS84'))").fetchone()[0]
+    assert as_text > 0 and as_geometry == as_text
+
+
+def test_older_runtimes_take_bbox_as_text_only():
+    # opendata_bbox(geometry) is runtime 3: an older extension's recipe file must not call it, so its bbox
+    # functions keep working with text; the runtime-3 file says it needs runtime 3
+    for runtime in (1, 2):
+        bundle = build_bundle(RECIPES, backend="extension", runtime=runtime)
+        assert " opendata_bbox(" not in bundle and "Update it to pass a GEOMETRY" in bundle
+    assert build_bundle(RECIPES, backend="extension", runtime=3).startswith("-- opendata-runtime: 3\n")
