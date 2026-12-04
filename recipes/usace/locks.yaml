@@ -106,7 +106,7 @@ spec:
     properties:
       bbox:
         type: string
-        description: west,south,east,north in EPSG:4326
+        description: west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used
         examples:
         - -92.0,29.0,-88.0,32.0
       where:

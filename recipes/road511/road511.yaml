@@ -55,7 +55,7 @@ spec:
         examples: [TX]
       bbox:
         type: string
-        description: "west,south,east,north in EPSG:4326"
+        description: "west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used"
         examples: ["-97.8,30.2,-97.6,30.4"]
       type:
         type: string

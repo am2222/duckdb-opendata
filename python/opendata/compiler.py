@@ -42,9 +42,10 @@ class CompileError(ValueError):
 
 
 # What compiled SQL may call in the extension, the extension's OPENDATA_RUNTIME (src/opendata_extension.cpp):
-# 1: opendata_http_get(url); 2: opendata_http_get(url, headers) and opendata_http(method, url, headers, body).
+# 1: opendata_http_get(url); 2: opendata_http_get(url, headers) and opendata_http(method, url, headers, body);
+# 3: opendata_bbox(geometry), so a bbox argument can be a GEOMETRY (an older extension takes only text).
 # A recipe file is published per runtime (recipes-r<N>.sql), holding the streams that runtime can run.
-RUNTIME = 2
+RUNTIME = 3
 DOCS_URL = "https://am2222.github.io/duckdb-opendata"
 
 
@@ -189,7 +190,12 @@ class _Template:
         self.config_keys = [v for k, v in merged if k == "cfg"]
         self.is_literal = not self.config_keys
         self.text = "".join(v for _, v in merged) if self.is_literal else None
-        self.sql = " || ".join(_sql_str(v) if k == "lit" else f"{_ident(v)}::VARCHAR" for k, v in merged) or "''"
+        self.sql = " || ".join(_sql_str(v) if k == "lit" else _config_sql(v) for k, v in merged) or "''"
+
+
+def _config_sql(key: str) -> str:
+    """A config value as URL text. A `bbox` may also be a GEOMETRY: it sends the geometry's bounding box."""
+    return f"_opendata_bbox({_ident(key)})" if key == "bbox" else f"{_ident(key)}::VARCHAR"
 
 
 # ---------------------------------------------------------------- stream compilation
@@ -597,8 +603,31 @@ BACKENDS = {
 }
 
 
-def runtime_sql(backend: str = "http_client") -> str:
-    """Helper macros every recipe macro uses."""
+# A bbox argument is 'west,south,east,north' text or a GEOMETRY in EPSG:4326 / OGC:CRS84 (or without a CRS),
+# whose bounding box is sent. typeof() is known when the macro is bound, so only one branch is ever run.
+_BBOX_TYPES = "('GEOMETRY', 'GEOMETRY(''OGC:CRS84'')', 'GEOMETRY(''EPSG:4326'')')"
+_BBOX_CRS_ERROR = "error('opendata: a bbox geometry must be in EPSG:4326 (got ' || typeof(b) || '): ST_Transform it first')"
+
+
+def bbox_sql(backend: str, runtime: int = RUNTIME) -> str:
+    """_opendata_bbox(b): a bbox argument as the 'west,south,east,north' text a source is sent."""
+    if backend == "http_client":  # spatial is loaded whenever a function returns or reads geometry
+        g = "b::GEOMETRY"
+        extent = (f"CASE WHEN ST_IsEmpty({g}) THEN error('opendata: the bbox geometry is empty')\n"
+                  f"            ELSE concat_ws(',', ST_XMin({g}), ST_YMin({g}), ST_XMax({g}), ST_YMax({g})) END")
+    elif runtime >= 3:
+        extent = "opendata_bbox(b::GEOMETRY)"
+    else:
+        extent = "error('opendata: this extension takes bbox as text: west,south,east,north. Update it to pass a GEOMETRY')"
+    return ("CREATE OR REPLACE MACRO _opendata_bbox(b) AS\n"
+            "  CASE WHEN b IS NULL THEN NULL\n"
+            "       WHEN typeof(b) NOT LIKE 'GEOMETRY%' THEN b::VARCHAR\n"
+            f"       WHEN typeof(b) NOT IN {_BBOX_TYPES} THEN {_BBOX_CRS_ERROR}\n"
+            f"       ELSE {extent} END;")
+
+
+def runtime_sql(backend: str = "http_client", runtime: int = RUNTIME) -> str:
+    """Helper macros every recipe macro uses, for an extension of `runtime`."""
     b = BACKENDS[backend]
     out = [
         "-- runtime helpers",
@@ -612,6 +641,7 @@ def runtime_sql(backend: str = "http_client") -> str:
         f"CREATE OR REPLACE MACRO _opendata_text(r) AS {b['text']};",
         f"CREATE OR REPLACE MACRO _opendata_reason(r) AS {b['reason']};",
         "CREATE OR REPLACE MACRO _opendata_ok(r) AS _opendata_status(r) BETWEEN 200 AND 299;",
+        bbox_sql(backend, runtime),
         "CREATE OR REPLACE MACRO _opendata_body(r, url) AS\n"
         "  CASE WHEN _opendata_ok(r) THEN _opendata_text(r)::JSON\n"
         "       ELSE error('opendata: HTTP ' || _opendata_status(r) || ' ' || _opendata_reason(r)\n"
@@ -885,7 +915,7 @@ def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime
     if runtime is not None:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
-    macros = (runtime_sql(backend) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
+    macros = (runtime_sql(backend, RUNTIME if runtime is None else runtime) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
               + "\n" + _search_sql(recipes, compiled))
     if backend == "extension":  # embedded in the extension, which loads spatial itself when a function needs it
         if runtime is not None:  # a file for opendata_load

@@ -343,7 +343,7 @@ def build_recipe(service: str, recipe_id: str, test_bbox: list[float], only: lis
                 "properties": {
                     "bbox": {
                         "type": "string",
-                        "description": "west,south,east,north in EPSG:4326",
+                        "description": "west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used",
                         "examples": [",".join(map(str, test_bbox))],
                     },
                     "where": {"type": "string", "description": "ArcGIS WHERE clause on the layer's fields (not sent when NULL)"},
