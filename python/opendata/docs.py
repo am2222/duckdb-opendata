@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import json
 from pathlib import Path
 
@@ -12,9 +11,12 @@ from opendata.compiler import (
     Param,
     Recipe,
     _param_sql,
+    call_args as _args,
+    sql_literal as _literal,
     auth_secret_sql,
     auth_summary,
     build_bundle,
+    example_call,
     compile_recipe,
     load_recipe,
     stream_tags,
@@ -29,14 +31,6 @@ def _cell(text: object) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
-def _literal(v: object) -> str:
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return repr(v)
-    return "'" + str(v).replace("'", "''") + "'"
-
-
 def _signature(c: CompiledStream) -> str:
     def arg(p: Param) -> str:
         t = p.schema.get("type", "string")
@@ -48,29 +42,6 @@ def _signature(c: CompiledStream) -> str:
         return f"{p.name} {t} := {default}"
 
     return f"TABLE {c.macro}({', '.join(arg(p) for p in c.params)})"
-
-
-@functools.cache
-def _reserved() -> frozenset[str]:
-    import duckdb
-
-    return frozenset(r[0] for r in duckdb.sql("SELECT keyword_name FROM duckdb_keywords() WHERE keyword_category = 'reserved'").fetchall())
-
-
-def _name(name: str) -> str:
-    """An argument name as a call writes it: a reserved word (`limit`, `where`) needs quotes."""
-    return f'"{name}"' if name.lower() in _reserved() else name
-
-
-def _args(c: CompiledStream, config: dict) -> list[str]:
-    """A call's arguments: the required ones (from config, else the schema's example), then config's named ones."""
-    args = []
-    for p in c.params:
-        if p.required:
-            args.append(_literal(config.get(p.name, (p.schema.get("examples") or ["…"])[0])))
-        elif p.name in config:
-            args.append(f"{_name(p.name)} := {_literal(config[p.name])}")
-    return args
 
 
 def _auth_section(c: CompiledStream, test: dict | None) -> list[str]:
@@ -191,7 +162,67 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
     catalog.sort(key=lambda r: (r["source"].lower(), r["function"]))
     pages[".vitepress/sources.json"] = json.dumps(tree, indent=2) + "\n"
     pages[".vitepress/catalog.json"] = json.dumps(catalog, indent=2) + "\n"
+    pages["public/llms.txt"] = llms_txt(recipe_paths)
     # what opendata_update() downloads: one file per extension runtime, each with the streams that runtime runs
     for runtime in range(1, RUNTIME + 1):
         pages[f"public/recipes/recipes-r{runtime}.sql"] = build_bundle(recipe_paths, backend="extension", runtime=runtime)
     return pages
+
+
+LLMS_INTRO = """# duckdb-opendata
+
+> Public data sources (U.S. federal GIS layers, APIs and open files) as DuckDB table functions. Each function
+> pages through its source and returns typed columns, with geometry as GEOMETRY. Every function is live-tested
+> against its source each night.
+
+## Use it
+
+```sql
+INSTALL opendata FROM community;
+LOAD opendata;
+CALL opendata_update();   -- optional: the latest recipes, without a new extension release
+```
+
+## Find the function for a question, then call it
+
+1. `FROM opendata_search('bridges near flood zones');` ranks the functions. Each result has `usage` (the
+   signature), `example` (a query that runs today), `needs_key`, `auth_secret` and `docs`.
+2. `FROM opendata_describe('bts_bridges');` lists the arguments (type, default, limits, examples) and the
+   columns (type, description).
+3. Run the `example`, then change its arguments.
+
+## Rules
+
+- `bbox` is `'west,south,east,north'` in EPSG:4326 (longitude first). Ask for a small area first: a large
+  one can mean thousands of requests.
+- Filter with the function's arguments (`bbox`, `where`, dates): they are sent to the source. A SQL `WHERE`
+  on the result runs after everything was downloaded.
+- `needs_key` true: the source needs a credential. Ask the user for it and run `auth_secret` with their key
+  (`LOAD httpfs;` first), or pass it as an argument. Never print the key.
+- An error says what went wrong: `HTTP 403` from a source is usually a plan or key limit; an argument outside
+  its limits fails before any request.
+- Cite `attribution` from `FROM opendata_catalog();` when you publish results.
+
+## Functions
+
+"""
+
+
+def llms_txt(recipe_paths: list[Path]) -> str:
+    """https://llmstxt.org: what an agent needs to pick and call a function, in one file."""
+    from opendata.compiler import DOCS_URL, docs_link
+
+    lines = [LLMS_INTRO.rstrip("\n"), ""]
+    for path in sorted(recipe_paths):
+        recipe = load_recipe(path)
+        for c in compile_recipe(recipe):
+            usage = f"{c.macro}({', '.join(_param_sql(p).replace(chr(34), '') for p in c.params)})"
+            key = " Needs a key." if c.auth else ""
+            lines.append(f"- [`{usage}`]({docs_link(recipe, c)}): {c.title}. {_title(recipe)}.{key}")
+            lines.append(f"  Example: `{example_call(recipe, c)}`")
+    lines += ["", "## Optional", "",
+              f"- [API keys]({DOCS_URL}/guide/api-keys): secrets and arguments for sources that need a key",
+              f"- [Core functions]({DOCS_URL}/functions/core): opendata_search, opendata_describe, opendata_catalog, "
+              "opendata_update",
+              f"- [Catalog]({DOCS_URL}/catalog): every function, with its live status"]
+    return "\n".join(lines) + "\n"

@@ -17,6 +17,8 @@ Every stream becomes one table macro, `<recipe id>_<stream name>`:
 from __future__ import annotations
 
 import copy
+import functools
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,6 +45,7 @@ class CompileError(ValueError):
 # 1: opendata_http_get(url); 2: opendata_http_get(url, headers) and opendata_http(method, url, headers, body).
 # A recipe file is published per runtime (recipes-r<N>.sql), holding the streams that runtime can run.
 RUNTIME = 2
+DOCS_URL = "https://am2222.github.io/duckdb-opendata"
 
 
 @dataclass
@@ -681,6 +684,150 @@ def _catalog_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
     )
 
 
+# ---------------------------------------------------------------- calling a function
+
+
+def sql_literal(v: object) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+@functools.cache
+def _reserved() -> frozenset[str]:
+    import duckdb
+
+    return frozenset(r[0] for r in duckdb.sql("SELECT keyword_name FROM duckdb_keywords() WHERE keyword_category = 'reserved'").fetchall())
+
+
+def _arg_name(name: str) -> str:
+    """An argument name as a call writes it: a reserved word (`limit`, `where`) needs quotes."""
+    return f'"{name}"' if name.lower() in _reserved() else name
+
+
+def call_args(c: CompiledStream, config: dict) -> list[str]:
+    """A call's arguments: the required ones (from config, else the schema's example), then config's named ones."""
+    args = []
+    for p in c.params:
+        if p.required:
+            args.append(sql_literal(config.get(p.name, (p.schema.get("examples") or ["…"])[0])))
+        elif p.name in config:
+            args.append(f"{_arg_name(p.name)} := {sql_literal(config[p.name])}")
+    return args
+
+
+def example_call(recipe: Recipe, c: CompiledStream) -> str:
+    """A query that runs: the arguments of the stream's first live test, which CI proves every night."""
+    test = next((t for t in recipe.meta.get("tests") or [] if t.get("stream") == c.stream and "expect_error" not in t), {})
+    return f"FROM {c.macro}({', '.join(call_args(c, test.get('config') or {}))}) LIMIT 10;"
+
+
+def docs_link(recipe: Recipe, c: CompiledStream) -> str:
+    return f"{DOCS_URL}/sources/{recipe.id}#{c.macro.lower().replace('_', '-')}"
+
+
+# ---------------------------------------------------------------- opendata_search
+
+# words that say nothing about which function to use; stemmed, like every term
+_STOPWORDS = frozenset("""
+a an and are as at be by for from has have in into is it its of on or that the this to was were which with
+data dataset layer feature objectid globalid fid shape geometry
+""".split())
+# how much a word counts, by where it is: a function's name, title and tags say what it is; columns, what it has
+_WEIGHTS = {"name": 3.0, "title": 3.0, "tags": 3.0, "description": 1.0, "column": 1.0, "column_description": 0.5}
+
+
+def search_stem(word: str) -> str:
+    """Plural to singular, the same as _opendata_search_stem in SQL: bridges -> bridge, facilities -> facility."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith("sses"):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
+def _search_words(text: str | None) -> list[str]:
+    words = (search_stem(w) for w in re.split(r"[^a-z0-9]+", (text or "").lower()) if len(w) >= 2 and re.search("[a-z]", w))
+    return [w for w in words if w not in _STOPWORDS]
+
+
+def search_terms(name: str, title: str, tags: list[str], description: str | None,
+                 columns: list[tuple[str, str]]) -> list[tuple[str, float]]:
+    """(term, weight) for one function: each word's weight summed over the fields it appears in."""
+    out: dict[str, float] = {}
+
+    def add(text: str | None, field_: str) -> None:
+        for w in _search_words(text):
+            out[w] = out.get(w, 0.0) + _WEIGHTS[field_]
+
+    add(name, "name")
+    add(title, "title")
+    add(" ".join(tags), "tags")
+    add(description, "description")
+    for col, desc in columns:
+        add(col, "column")
+        add(desc, "column_description")
+    return sorted(out.items())
+
+
+def _search_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
+    by_id = {r.id: r for r in recipes}
+    terms, info = [], []
+    for c in compiled:
+        recipe = by_id[c.recipe_id]
+        description = (recipe.manifest or {}).get("description") if isinstance(recipe.manifest, dict) else None
+        for term, weight in search_terms(c.macro, c.title, stream_tags(recipe, c.stream), description,
+                                         [(col.name, col.description) for col in c.columns]):
+            terms.append(f"({sql_literal(c.macro)}, {sql_literal(term)}, {round(weight, 2)})")
+        info.append(f"({sql_literal(c.macro)}, {sql_literal(example_call(recipe, c))}, {sql_literal(docs_link(recipe, c))})")
+    stop = ", ".join(sql_literal(w) for w in sorted(_STOPWORDS))
+    return (
+        "CREATE OR REPLACE MACRO _opendata_search_stem(w) AS CASE\n"
+        "  WHEN length(w) > 4 AND suffix(w, 'ies') THEN left(w, length(w) - 3) || 'y'\n"
+        "  WHEN suffix(w, 'sses') THEN left(w, length(w) - 2)\n"
+        "  WHEN length(w) > 3 AND suffix(w, 's') AND NOT (suffix(w, 'ss') OR suffix(w, 'us') OR suffix(w, 'is'))\n"
+        "    THEN left(w, length(w) - 1)\n"
+        "  ELSE w END;\n"
+        "CREATE OR REPLACE MACRO _opendata_search_terms() AS TABLE\n"
+        "SELECT * FROM (VALUES\n  " + ",\n  ".join(terms) + "\n) AS t(macro, term, weight);\n"
+        "CREATE OR REPLACE MACRO _opendata_search_info() AS TABLE\n"
+        "SELECT * FROM (VALUES\n  " + ",\n  ".join(info) + "\n) AS t(macro, example, docs);\n"
+        # BM25 (k1 1.2, b 0.75) over the weighted terms; a query word also matches the longer words it starts
+        "CREATE OR REPLACE MACRO opendata_search(query, k := 10) AS TABLE\n"
+        "WITH q AS (\n"
+        "  SELECT DISTINCT term FROM (\n"
+        "    SELECT _opendata_search_stem(w) AS term\n"
+        "    FROM (SELECT unnest(regexp_split_to_array(lower(coalesce(query, '')), '[^a-z0-9]+')) AS w)\n"
+        "    WHERE length(w) >= 2 AND regexp_matches(w, '[a-z]'))\n"
+        f"  WHERE term NOT IN ({stop})\n"
+        "), p AS (FROM _opendata_search_terms()),\n"
+        "dl AS (SELECT macro, sum(weight) AS len FROM p GROUP BY macro),\n"
+        "n AS (SELECT count(*) AS docs, avg(len) AS avglen FROM dl),\n"
+        "per AS (\n"
+        "  SELECT p.macro, q.term, sum(p.weight * CASE WHEN p.term = q.term THEN 1.0 ELSE 0.5 END) AS tf\n"
+        "  FROM p JOIN q ON p.term = q.term OR (length(q.term) >= 3 AND starts_with(p.term, q.term))\n"
+        "  GROUP BY ALL\n"
+        "), df AS (SELECT term, count(*) AS df FROM per GROUP BY term),\n"
+        "scored AS (\n"
+        "  SELECT per.macro,\n"
+        "         sum(ln(1 + (n.docs - df.df + 0.5) / (df.df + 0.5))\n"
+        "             * per.tf * 2.2 / (per.tf + 1.2 * (0.25 + 0.75 * dl.len / n.avglen))) AS score,\n"
+        "         list(per.term ORDER BY per.term) AS matched\n"
+        "  FROM per JOIN df USING (term) JOIN dl USING (macro) CROSS JOIN n\n"
+        "  GROUP BY per.macro\n"
+        ")\n"
+        "SELECT s.macro, c.title, round(s.score, 3) AS score, s.matched, c.usage, i.example, c.tags,\n"
+        "       c.auth IS NOT NULL AS needs_key, c.auth_secret, i.docs\n"
+        "FROM scored s JOIN opendata_catalog() c USING (macro) JOIN _opendata_search_info() i USING (macro)\n"
+        "ORDER BY s.score DESC, s.macro\n"
+        "LIMIT k;\n"
+    )
+
+
 _SCHEMA_TO_DUCKDB = {**_JSON_TO_DUCKDB, "object": "JSON", "array": "JSON"}
 
 
@@ -728,7 +875,8 @@ def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime
     if runtime is not None:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
-    macros = runtime_sql(backend) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
+    macros = (runtime_sql(backend) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
+              + "\n" + _search_sql(recipes, compiled))
     if backend == "extension":  # embedded in the extension, which loads spatial itself when a function needs it
         if runtime is not None:  # a file for opendata_load
             needs = max([1] + [c.runtime for c in compiled])
