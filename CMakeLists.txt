@@ -8,7 +8,7 @@ set(LOADABLE_EXTENSION_NAME ${TARGET_NAME}_loadable_extension)
 
 project(
   ${TARGET_NAME}
-  VERSION 0.1.0 # x-release-please-version
+  VERSION 0.1.1 # x-release-please-version
   LANGUAGES CXX C
   DESCRIPTION
     "DuckDB extension: public data sources as table functions, from declarative recipes"
