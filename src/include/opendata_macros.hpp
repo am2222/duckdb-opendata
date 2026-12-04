@@ -3,6 +3,7 @@
 
 namespace duckdb {
 
+// clang-format off
 static const char *const OPENDATA_MACROS[] = {
     R"__opendata__(CREATE OR REPLACE MACRO _opendata_url(base, query) AS
   CASE WHEN query = '' THEN base
@@ -4746,5 +4747,6 @@ SELECT * EXCLUDE (function) FROM (VALUES
 ) AS t(function, kind, name, type, required, "default", description, limits, examples)
 WHERE function = fn;)__opendata__",
     nullptr};
+// clang-format on
 
 } // namespace duckdb
