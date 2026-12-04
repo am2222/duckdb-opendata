@@ -3,6 +3,54 @@
 Most public GIS data in the US is served by ArcGIS MapServers and FeatureServers. Their recipes are
 generated, not written.
 
+## Find a service
+
+Cities, counties, states and federal agencies list most of their services on ArcGIS Online.
+`opendata arcgis search` searches it and prints the `add` line for each service it finds:
+
+```sh
+uv run opendata arcgis search "fire hydrants" --bbox=-79,35.7,-78.5,36 --check
+```
+```
+Fire_Hydrants_Zones
+  Feature Service, GISadmin_apexnc, 780 views
+  https://services1.arcgis.com/nry3yyvaEfskMEXA/arcgis/rest/services/Fire_Hydrants_Zones/FeatureServer
+  uv run opendata arcgis add https://services1.arcgis.com/.../FeatureServer --id fire_hydrants_zones --test-bbox=-78.9581,35.7,-78.803,35.7782
+
+OutOfServiceHydrants
+  Feature Service, townofcary_carync, 28,167 views
+  ...
+```
+
+- **`--bbox`** keeps services whose extent overlaps it, the most local first: a town's layer comes before a
+  state's, and both before a class exercise that claims the whole world. The test bbox it suggests is the
+  part of the service's extent inside yours.
+- **`--check`** asks each service whether it answers and can be queried, and leaves out the ones that
+  can't. Without it, a dead server or a map that only serves pictures shows up too.
+- **`--owner nconemap`** keeps one account's services. **`--popular`** sorts by views. **`--json`**
+  prints one JSON object per line.
+- A service that already has a recipe says so instead of printing an `add` line.
+- Anyone can publish on ArcGIS Online: read the credits and license it prints before adding a service.
+  A service on an agency's own server that is not listed there won't be found: open its
+  `https://<server>/arcgis/rest/services` page instead.
+
+### List every service
+
+`opendata arcgis harvest` lists every public Feature and Map Service on ArcGIS Online in one Parquet file:
+
+```sh
+uv run opendata arcgis harvest harvest/ --bbox=-179.2,18.9,-66.9,71.4 --parquet services.parquet
+```
+
+- A search returns at most 10,000 results, so each month is split by creation time until every part fits.
+  One file per month is written to `harvest/`; run the command again to resume after an interruption or
+  to refresh the current month.
+- A second pass asks ArcGIS Hub which of those items organizations publish on their open data sites and
+  sets `open_data`: `WHERE open_data AND NOT tiles` keeps cities', counties', states' and agencies'
+  queryable services.
+- One row per item: several items can point at the same service, so group by `service_url`.
+- `--pause` (default 0.5 s) is the wait between requests. The US since 2012 is roughly 25,000 requests.
+
 ## Add a service
 
 ```sh
