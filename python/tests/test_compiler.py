@@ -347,3 +347,24 @@ def test_a_null_geometry_is_null(con, tmp_path, fake_api):
     _load_manifest(con, tmp_path, m)
     rows = con.execute("SELECT id, ST_AsText(shape) FROM fake_items('x') ORDER BY id LIMIT 3").fetchall()
     assert rows == [(0, None), (1, "POINT (1 0)"), (2, "POINT (2 0)")]
+
+
+# ---------------------------------------------------------------- column descriptions
+
+
+def test_a_recipe_describes_its_columns(tmp_path):
+    m = yaml.safe_load(MANIFEST.format(base="http://x", path="/items"))
+    m["metadata"]["opendata"]["streams"] = {"items": {"columns": {"colour": "Paint colour of the item"}}}
+    f = tmp_path / "r.yaml"
+    f.write_text(yaml.safe_dump(m))
+    [c] = compile_recipe(load_recipe(f))
+    assert {col.name: col.description for col in c.columns}["colour"] == "Paint colour of the item"
+
+
+def test_describing_a_column_that_does_not_exist_is_refused(tmp_path):
+    m = yaml.safe_load(MANIFEST.format(base="http://x", path="/items"))
+    m["metadata"]["opendata"]["streams"] = {"items": {"columns": {"color": "typo"}}}
+    f = tmp_path / "r.yaml"
+    f.write_text(yaml.safe_dump(m))
+    with pytest.raises(CompileError, match="color"):
+        compile_recipe(load_recipe(f))

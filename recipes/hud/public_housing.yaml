@@ -143,562 +143,733 @@ streams:
           type:
           - integer
           - 'null'
+          description: In ArcGIS, a system-managed value that uniquely identifies a record or feature.
         PARTICIPANT_CODE:
           type:
           - string
           - 'null'
+          description: PHA code of the PHA administering the FSS contract.
         FORMAL_PARTICIPANT_NAME:
           type:
           - string
           - 'null'
+          description: Business title of the participant used in addresses and letterhead.
         DEVELOPMENT_CODE:
           type:
           - string
           - 'null'
+          description: A code that uniquely identifies a project or a development.
         PROJECT_NAME:
           type:
           - string
           - 'null'
+          description: The name of the physical development.
         BUILDING_NAME:
           type:
           - string
           - 'null'
+          description: The name of the building.
         BUILDING_NUMBER:
           type:
           - string
           - 'null'
+          description: A number, which uniquely identifies the building.
         BUILDING_TYPE_CODE:
           type:
           - string
           - 'null'
+          description: A code uniquely identifying the type of building structure and includes ES (Elevator Structure), NDS
+            (Non Dwelling Structure), RW, SD, SF, WU and MX (Mixed Type).
         BUILDING_STATUS_TYPE_CODE:
           type:
           - string
           - 'null'
+          description: A code, which uniquely identifies the status of a building entrance. The different building_status_type_codes
+            include (“DDAPRD” – Demo/Dispo Approved "DDDRFT" – Demo/Dispo Draft "DDPROP" – Demo/Dispo Proposed "INAPCP" –
+            Initial Approval Completed "INUPLD" – Initial Upload "RMI" – Removed from Inven…
         NATIONAL_BLDG_ID:
           type:
           - string
           - 'null'
+          description: A unique ID assigned to each building.
         CONSTRUCT_DATE:
           type:
           - integer
           - 'null'
+          description: Construction Date of Building
         DOFA_ACTUAL_DT:
           type:
           - integer
           - 'null'
+          description: Actual date the physical development reached the Date of Full Availability (DOFA).
         TOTAL_DWELLING_UNITS:
           type:
           - integer
           - 'null'
+          description: summ_total_dwelling_unit_count The total number of all the dwelling units within the HA.
         ACC_UNITS:
           type:
           - integer
           - 'null'
+          description: summ_acc_unit_count The total number of all the acc units within the HA.
         TOTAL_OCCUPIED:
           type:
           - integer
           - 'null'
+          description: summ_occupied_unit_count The total number of all the occupied units within the HA.
         REGULAR_VACANT:
           type:
           - integer
           - 'null'
+          description: summ_vacant_unit_count The total number of all the vacant units within the HA.
         TOTAL_UNITS:
           type:
           - integer
           - 'null'
+          description: total_units_count The number of total units associated with the participant.
         PCT_OCCUPIED:
           type:
           - number
           - 'null'
+          description: Occupied units as the % of units available.
         NUMBER_REPORTED:
           type:
           - integer
           - 'null'
+          description: Number of households for which reports (Form-50058, From-50059) were received (These are households
+            reported as of 12/2004 with effective dates spanning the prior 18 months.)
         PCT_REPORTED:
           type:
           - number
           - 'null'
+          description: Households for which reports were received, as % of occupied units. (These are households reported
+            as of 12/2004 with effective dates spanning the prior 18 months)
         MONTHS_SINCE_REPORT:
           type:
           - integer
           - 'null'
+          description: Average number of months since manager reported on household. (Calculations exclude zero values and
+            missing values.)
         PCT_MOVEIN:
           type:
           - number
           - 'null'
+          description: '% of reported households who participates in the program for less than a year. The numerator is calculated
+            as the difference between effective date and date of admission .'
         PEOPLE_PER_UNIT:
           type:
           - number
           - 'null'
+          description: Average size of household (with decimal point and place, e.g., 2.5). (Excludes zerovalues and missing
+            values.)
         PEOPLE_TOTAL:
           type:
           - integer
           - 'null'
+          description: Total number of people (shown in thousands).
         RENT_PER_MONTH:
           type:
           - integer
           - 'null'
+          description: Average gross household contribution towards rent per month (includes payment toward rent and utilities).
+            (Excludes zero values and missing values.)
         SPENDING_PER_MONTH:
           type:
           - integer
           - 'null'
+          description: Average federal spending per unit per month (not fully comparable across programs). For public housing,
+            sum of the operating subsidy and capital improvement cost is divided by the total number of occupied units (such
+            spending data is available at the PHA level only). For tenant-based Section 8, Sec…
         SPENDING_PER_MONTH_PREV_YR:
           type:
           - integer
           - 'null'
+          description: Previous Year Spending per Month
         HH_INCOME:
           type:
           - integer
           - 'null'
+          description: Average total household income per year (shown in thousands of dollars per year with decimal point).
+            (Numerator includes zero income but excludes missing income; denominator includes all households.)
         PERSON_INCOME:
           type:
           - integer
           - 'null'
+          description: Average household income per person per year (shown in thousands of dollars per year with decimal point).
+            (Numerator includes zero income but excludes missing income; denominator includes all members of households.)
         PCT_LT5K:
           type:
           - number
           - 'null'
+          description: '% of housholds with income below $5,000 per year.'
         PCT_5K_LT10K:
           type:
           - number
           - 'null'
+          description: '% of housholds with income between $5,000-$9,999 per year.'
         PCT_10K_LT15K:
           type:
           - number
           - 'null'
+          description: '% of housholds with income between $10,000-$14,999 per year.'
         PCT_15K_LT20K:
           type:
           - number
           - 'null'
+          description: '% of housholds with income between $15,000-$19,999 per year.'
         PCT_GE20K:
           type:
           - number
           - 'null'
+          description: '% of housholds with income $20,000 or more per year.'
         PCT_WAGE_MAJOR:
           type:
           - number
           - 'null'
+          description: '% of households where the majority of household income is derived from wages and/or business'
         PCT_WELFARE_MAJOR:
           type:
           - number
           - 'null'
+          description: '% of households where the majority of household income is derived from welfare (TANF, General Assistance,
+            or Public Assistance).'
         PCT_OTHER_MAJOR:
           type:
           - number
           - 'null'
+          description: '% of households where the majority of household income is derived from a source other than wage and
+            welfare.'
         PCT_MEDIAN:
           type:
           - number
           - 'null'
+          description: Household income as a percent of local area median family income, as defined by HUD, and adjusted for
+            household size. (Numerator includes zero income but excludes missing income; denominator includes all households.)
         PCT_LT50_MEDIAN:
           type:
           - number
           - 'null'
+          description: '% of households with income below 50% of local area median family income, as defined by HUD, adjusted
+            for household size (refer to the downloadable file only, not in published report). (Numerator includes zero income
+            but excludes missing income; denominator includes all households.)'
         PCT_LT30_MEDIAN:
           type:
           - number
           - 'null'
+          description: '% of households with income below 30% of local area median family income, as defined by HUD, adjusted
+            for household size. (Numerator includes zero income but excludes missing income; denominator includes all households.)'
         PCT_2ADULTS:
           type:
           - number
           - 'null'
+          description: '% with two spouses and 1 or more children under 18 years.'
         PCT_1ADULT:
           type:
           - number
           - 'null'
+          description: '% where spouse not present and 1 or more children under 18 years.'
         PCT_FEMALE_HEAD:
           type:
           - number
           - 'null'
+          description: '% of households headed by a female.'
         PCT_FEMALE_HEAD_CHILD:
           type:
           - number
           - 'null'
+          description: '% of households headed by a female with children.'
         PCT_DISABLED_LT62:
           type:
           - number
           - 'null'
+          description: '% of households below age 62 where either household head or spouse (or cohead)has a disability.'
         PCT_DISABLED_GE62:
           type:
           - number
           - 'null'
+          description: '% of households age 62 or older where either household head or spouse (or cohead) has a disability.'
         PCT_DISABLED_ALL:
           type:
           - number
           - 'null'
+          description: '% of all persons in household with a disability.'
         PCT_LT24_HEAD:
           type:
           - number
           - 'null'
+          description: '% 24 or less years: household head or spouse (whoever is older).'
         PCT_AGE25_50:
           type:
           - number
           - 'null'
+          description: '% 25 to 50 years: household head or spouse (whoever is older).'
         PCT_AGE51_61:
           type:
           - number
           - 'null'
+          description: '% 51 to 61 years: household head or spouse (whoever is older).'
         PCT_AGE62PLUS:
           type:
           - number
           - 'null'
+          description: '% age 62 and older.'
         PCT_AGE85PLUS:
           type:
           - number
           - 'null'
+          description: '% age 85 and older.'
         PCT_MINORITY:
           type:
           - number
           - 'null'
+          description: '% Minority. Percent of reported households that are designated as minority'
         PCT_BLACK:
           type:
           - number
           - 'null'
+          description: '% Black, non-Hispanic. Percent of reported households who are black and non-Hispanic'
         PCT_NATIVE_AMERICAN:
           type:
           - number
           - 'null'
+          description: '% Native American, non-Hispanic. Percent of reported households who are Native Amercican and non-Hispanic'
         PCT_ASIAN:
           type:
           - number
           - 'null'
+          description: '% Asian or Pacific Islander, non-Hispanic. Percent of reported households who are Asian and non-Hispanic'
         PCT_HISPANIC:
           type:
           - number
           - 'null'
+          description: '% Hispanic (of any race). Percent of reported households who are Hispanic.'
         MONTHS_WAITING:
           type:
           - integer
           - 'null'
+          description: Average number of months on waiting list among admissions. Excludes programs that do not report waiting
+            list dates. (Excludes zero values and missing values.)
         MONTHS_FROM_MOVEIN:
           type:
           - integer
           - 'null'
+          description: Average number od months since moved in. (Excludes zero values and missing values.)
         PCT_UTILITY_ALLOW:
           type:
           - number
           - 'null'
+          description: '% with valid utility allowance ($1 to $1000). This is an estimate of the utilities that the household
+            pays to the utility company. It is zero if all utilities are included in the rent.'
         AVE_UTIL_ALLOW:
           type:
           - integer
           - 'null'
+          description: Average utility allowance among households who have it (in $ per month). (Excludes zero values and
+            missing values.)
         PCT_BED1:
           type:
           - number
           - 'null'
+          description: '% of households with 0- or 1-bedroom units (efficiencies and one-bedrooms).'
         PCT_BED2:
           type:
           - number
           - 'null'
+          description: '% of households with 2-bedroom units.'
         PCT_BED3:
           type:
           - number
           - 'null'
+          description: '% of households with 3- or more bedroom units.'
         PCT_OVERHOUSED:
           type:
           - number
           - 'null'
+          description: '% overhoused (households with more bedrooms than people).'
         TMINORITY:
           type:
           - number
           - 'null'
+          description: Minorities as % of total population in the census tract where HUD assisted families reside (Census
+            2000 designation)
         TPOVERTY:
           type:
           - number
           - 'null'
+          description: Percent of the population below poverty level, in census tract where HUD assisted households reside
+            (Census 2000 designation)
         TPCT_OWNSFD:
           type:
           - number
           - 'null'
+          description: '% of households who are owner-occupants of single-family detached homes in the census tract that surrounds
+            the project.'
         CHLDRN_MBR_CNT:
           type:
           - integer
           - 'null'
+          description: Total Number of Children
         ELDLY_PRCNT:
           type:
           - number
           - 'null'
+          description: '% of household members age 62 or older'
         PCT_DISABLED_LT62_ALL:
           type:
           - number
           - 'null'
+          description: '% of all household members below age 62 with a disability'
         PCT_LT80_MEDIAN:
           type:
           - number
           - 'null'
+          description: '% of households with income below 80% of local area median family income, as defined by HUD, adjusted
+            for household size'
         MEDIAN_INC_AMNT:
           type:
           - integer
           - 'null'
+          description: Median of Total Annual Income for the households served
         STATE2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 FIPS State Code
         CNTY_NM2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 County Name
         CNTY2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 FIPS County Code
         TRACT2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Tract
         BG2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Block Group
         BLOCK2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Block ID
         DPVACT:
           type:
           - string
           - 'null'
+          description: DPV Vacancy Flag
         DPVNOST:
           type:
           - string
           - 'null'
+          description: DPV "No Stat" Flag
         CURCNTY_NM:
           type:
           - string
           - 'null'
+          description: Current FIPS County Name
         CURCNTY:
           type:
           - string
           - 'null'
+          description: Current FIPS County Code
         CURCOSUB:
           type:
           - string
           - 'null'
+          description: Current County Subdivision Code
         CURCOSUB_NM:
           type:
           - string
           - 'null'
+          description: Current County Subdivision Name
         PLACE2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place Code
         PLACE_NM2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place name
         PLACE_CC2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place Class Code
         PLACE_INC2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place Incorporated Flag
         MSA:
           type:
           - string
           - 'null'
+          description: Metropolitan Statistical Area Code
         MSA_NM:
           type:
           - string
           - 'null'
+          description: Metropolitan Statistical Area Name
         CBSA:
           type:
           - string
           - 'null'
+          description: Core Based Statistical Area
         CBSA_NM:
           type:
           - string
           - 'null'
+          description: Core Based Statistical Area, Lowest Level Name
         NECTA:
           type:
           - string
           - 'null'
+          description: New England City and Town Area (NECTA)
         NECTA_NM:
           type:
           - string
           - 'null'
+          description: NECTA Lowest Level Name
         METRO:
           type:
           - string
           - 'null'
+          description: CBSA Metropolitan Area Indicator
         MICRO:
           type:
           - string
           - 'null'
+          description: CBSA Micropolitan Area Indicator
         FCD_FIPS91:
           type:
           - string
           - 'null'
+          description: Federal Congressional District (FIPS 9.1 std.)
         HLC:
           type:
           - string
           - 'null'
+          description: HUD Locality Code
         DPV:
           type:
           - string
           - 'null'
+          description: Delivery Point Validation(DPV) Indicator
         DPVRC:
           type:
           - string
           - 'null'
+          description: DPV Return Code
         STD_ADDR:
           type:
           - string
           - 'null'
+          description: USPS Standardized Address
         URB_OUT:
           type:
           - string
           - 'null'
+          description: Puerto Rico Urbanization Name
         STD_CITY:
           type:
           - string
           - 'null'
+          description: USPS Standardized City Name
         STD_ST:
           type:
           - string
           - 'null'
+          description: USPS Standardized State Abbreviation
         STD_ZIP5:
           type:
           - string
           - 'null'
+          description: USPS Standardized ZIP Code
         STD_ZIP9:
           type:
           - string
           - 'null'
+          description: USPS Standardized ZIP+4 Code
         ZIP_CLASS:
           type:
           - string
           - 'null'
+          description: Type of Zip Code
         ZCTA2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Zip Code Tabulation Area
         DPBC:
           type:
           - string
           - 'null'
+          description: Delivery Point Bar Code
         DPBC_CKSUM:
           type:
           - string
           - 'null'
+          description: Delivery Point Bar Code, Check Digit
         STD_ZIP11:
           type:
           - string
           - 'null'
+          description: Postnet Bar Code
         ADDR_TYPE:
           type:
           - string
           - 'null'
+          description: USPS Address Type "" - no match, "S" - House/Street match, "H" - Highrise, "P" - PO Box, "G" - General
+            Delivery, "R" - Rural Route/Highway Contract
         APT_NO:
           type:
           - string
           - 'null'
+          description: Apartment Number
         APT_TYPE:
           type:
           - string
           - 'null'
+          description: 'Apartment Type; Contains the secondary address type abbreviation (Apt = Apartment, Ste = Suite, #
+            = Apartment, RM = Room, FL = Floor, etc..)'
         C1PGRC:
           type:
           - string
           - 'null'
+          description: General Return Code
         C1PPRB:
           type:
           - string
           - 'null'
+          description: Address Match Probability
         C1PDRC:
           type:
           - string
           - 'null'
+          description: Directional Return Code
         C1PSRC:
           type:
           - string
           - 'null'
+          description: Suffix Return Code
         C1PARC:
           type:
           - string
           - 'null'
+          description: Apartment Return Code
         C1PZRC:
           type:
           - string
           - 'null'
+          description: Not Defined in codebook
         MSGUSPS:
           type:
           - string
           - 'null'
+          description: Postal Matcher Status Message
         LAT:
           type:
           - number
           - 'null'
+          description: Latitude (decimal)
         LON:
           type:
           - number
           - 'null'
+          description: Longitude (decimal)
         RC2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder General Return Code
         STM2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder Street Matcher Return Code
         LVL2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder Lat/Long Geocoding Return Code
         UR:
           type:
           - string
           - 'null'
+          description: Urban/Rural Indicator
         MSG2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder Lat/Long Level Status
         COUNTY_LEVEL:
           type:
           - string
           - 'null'
+          description: 5 character combination of state and county FIPS codes
         PLACE_LEVEL:
           type:
           - string
           - 'null'
+          description: 7 characters. For CDBG Entitlement Cities, this is the CDBG ID. For Urban Counties and State Nonentitlement
+            Areas, is a concatenation of state and place FIPS codes
         TRACT_LEVEL:
           type:
           - string
           - 'null'
+          description: 11 character combination of state, county, and Census Tract codes
         BLKGRP_LEVEL:
           type:
           - string
           - 'null'
+          description: 12 character combination of State, county, tract, and block group codes
         RAD_CHAP_INDR:
           type:
           - string
           - 'null'
+          description: Indicates that the RAD application has reached Commitment to enter into a Housing Assistance Payment
+            (CHAP)
         RAD_TYPE:
           type:
           - string
           - 'null'
+          description: Type of RAD conversion - Project Based Vouchers (PBV) or Project-Based Rental Assistance (PBRA)
         LAST_UPDT_DTTM:
           type:
           - integer
           - 'null'
+          description: Not Defined in codebook
         ANNL_EXPNS_AMNT:
           type:
           - number
           - 'null'
+          description: Annual Expenditure amount for the current Fiscal year
         ANNL_EXPNS_AMNT_PREV_YR:
           type:
           - number
           - 'null'
+          description: Annual Expenditure amount for the previous Fiscal year
         PHA_TOTAL_UNITS:
           type:
           - integer
           - 'null'
+          description: Number of units under contract for federal subsidy and available for occupancy
         DEV_BUIL_NU_ENTRANCE:
           type:
           - string
           - 'null'
+          description: Concatenation of development code, building number, building number entrance with the maximum number
+            of ACC units and high quality of address
         HA_PHN_NUM:
           type:
           - string

@@ -9,11 +9,16 @@ metadata:
     homepage: https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html
     license: Public Domain (U.S. Government work)
     attribution: U.S. Census Bureau TIGERweb
+    field_guide: https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_attribute_glossary.html
     maintainers: [majid]
     tags: [boundaries, census]   # the first is the category in the docs menu
     streams:
-      tracts: { title: "Census tracts (TIGERweb, current)" }
-      block_groups: { title: "Census block groups (TIGERweb, current)" }
+      tracts:
+        title: "Census tracts (TIGERweb, current)"
+        columns: { GEOID: "Census tract geographic identifier: 11 digits = state FIPS (2) + county FIPS (3) + tract code (6), e.g. 28051950300.", NAME: "Tract name with its legal/statistical description, e.g. Census Tract 9503." }
+      block_groups:
+        title: "Census block groups (TIGERweb, current)"
+        columns: { GEOID: "Block group geographic identifier: 12 digits = state FIPS (2) + county FIPS (3) + tract code (6) + block group (1), e.g. 280490101022.", NAME: "Block group name with its legal/statistical description, e.g. Block Group 2." }
     tests:
       - stream: tracts
         config: { bbox: "-90.35,32.20,-90.05,32.45" }

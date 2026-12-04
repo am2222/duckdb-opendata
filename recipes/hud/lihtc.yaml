@@ -143,34 +143,44 @@ streams:
           type:
           - integer
           - 'null'
+          description: In ArcGIS, a system-managed value that uniquely identifies a record or feature.
         HUD_ID:
           type:
           - string
           - 'null'
+          description: 'Unique Project Identifier for the Database characters 1-3: Allocating agency code (see table below)
+            digits 4-7: Year placed in service (0000 or 0001 if unknown or missing) digits 8-10: Record number within allocating
+            agency and year placed in service'
         PROJECT:
           type:
           - string
           - 'null'
+          description: Project name
         PROJ_ADD:
           type:
           - string
           - 'null'
+          description: Project street address
         PROJ_CTY:
           type:
           - string
           - 'null'
+          description: Project city
         PROJ_ST:
           type:
           - string
           - 'null'
+          description: Project state
         PROJ_ZIP:
           type:
           - string
           - 'null'
+          description: Project zip
         STATE_ID:
           type:
           - string
           - 'null'
+          description: State-defined Project ID
         CONTACT:
           type:
           - string
@@ -179,222 +189,280 @@ streams:
           type:
           - string
           - 'null'
+          description: Name of contact company
         CO_ADD:
           type:
           - string
           - 'null'
+          description: Contact's business address
         CO_CTY:
           type:
           - string
           - 'null'
+          description: Contact's city
         CO_ST:
           type:
           - string
           - 'null'
+          description: Contact's state
         CO_ZIP:
           type:
           - string
           - 'null'
+          description: Contact's zip
         CO_TEL:
           type:
           - string
           - 'null'
+          description: Contact's telephone
         ALLOCAMT:
           type:
           - number
           - 'null'
+          description: Annual dollar amount of tax credits allocated
         N_UNITS:
           type:
           - integer
           - 'null'
+          description: Total number of units
         LI_UNITS:
           type:
           - integer
           - 'null'
+          description: Total number of low income units
         N_0BR:
           type:
           - integer
           - 'null'
+          description: Number of efficiencies
         N_1BR:
           type:
           - integer
           - 'null'
+          description: Number of 1 bedroom units
         N_2BR:
           type:
           - integer
           - 'null'
+          description: Number of 2 bedroom units
         N_3BR:
           type:
           - integer
           - 'null'
+          description: Number of 3 bedroom units
         N_4BR:
           type:
           - integer
           - 'null'
+          description: Number of 4 bedroom units
         INC_CEIL:
           type:
           - string
           - 'null'
+          description: Elected rent/income ceiling for low income units
         LOW_CEIL:
           type:
           - string
           - 'null'
+          description: Units set aside with rents lower than elected rent/income ceiling
         CEILUNIT:
           type:
           - integer
           - 'null'
+          description: Number of units set aside with rents lower than elected rent/income ceiling
         YR_PIS:
           type:
           - string
           - 'null'
+          description: Year placed in service
         YR_ALLOC:
           type:
           - string
           - 'null'
+          description: Allocation year
         NON_PROF:
           type:
           - string
           - 'null'
+          description: Non-profit sponsor
         BASIS:
           type:
           - string
           - 'null'
+          description: Increase in eligible basis
         BOND:
           type:
           - string
           - 'null'
+          description: Tax-exempt bond received
         MFF_RA:
           type:
           - string
           - 'null'
+          description: HUD Multi-Family financing/rental assistance
         FMHA_514:
           type:
           - string
           - 'null'
+          description: FmHA (RHS) Section 514 loan
         FMHA_515:
           type:
           - string
           - 'null'
+          description: FmHA (RHS) Section 515 loan
         FMHA_538:
           type:
           - string
           - 'null'
+          description: FmHA (RHS) Section 538 loan
         HOME:
           type:
           - string
           - 'null'
+          description: HOME Investment Partnership Program funds
         HOME_AMT:
           type:
           - number
           - 'null'
+          description: HOME Investment Partnership Program funds
         TCAP:
           type:
           - string
           - 'null'
+          description: Tax Credit Assistance Program (TCAP) funds
         TCAP_AMT:
           type:
           - number
           - 'null'
+          description: TCAP Amount
         CDBG:
           type:
           - string
           - 'null'
+          description: Community Development Block Grant funds
         CDBG_AMT:
           type:
           - number
           - 'null'
+          description: Dollar amount of CDBG funds
         FHA:
           type:
           - string
           - 'null'
+          description: FHA-insured loan
         HOPEVI:
           type:
           - string
           - 'null'
+          description: Forms part of a HOPEVI development
         HPVI_AMT:
           type:
           - number
           - 'null'
+          description: Dollar amount of HOPEVI funds for development or building costs
         TCEP:
           type:
           - string
           - 'null'
+          description: TCEP Funds
         TCEP_AMT:
           type:
           - number
           - 'null'
+          description: TCEP Amount
         RENTASSIST:
           type:
           - string
           - 'null'
+          description: Federal or state project-based rental assistance contract
         TRGT_POP:
           type:
           - string
           - 'null'
+          description: Targets a specific population with specialized services or facilities
         TRGT_FAM:
           type:
           - string
           - 'null'
+          description: Targets a specific population – families
         TRGT_ELD:
           type:
           - string
           - 'null'
+          description: Targets a specific population – elderly
         TRGT_DIS:
           type:
           - string
           - 'null'
+          description: Targets a specific population – disabled
         TRGT_HML:
           type:
           - string
           - 'null'
+          description: Targets a specific population – homeless
         TRGT_OTHER:
           type:
           - string
           - 'null'
+          description: Targets a specific population – other
         TRGT_SPC:
           type:
           - string
           - 'null'
+          description: Targets a specific population – other as specified
         TYPE:
           type:
           - string
           - 'null'
+          description: Type of construction
         CREDIT:
           type:
           - string
           - 'null'
+          description: Type of credit percentage
         N_UNITSR:
           type:
           - integer
           - 'null'
+          description: Total number of units or if total units missing or inconsistent, total low income units
         LI_UNITR:
           type:
           - integer
           - 'null'
+          description: Total number of low income units or if total low income units missing, total units
         DDA:
           type:
           - string
           - 'null'
+          description: Is the census tract in a difficult development area?(DDA status is based on placed in service year.)
         QCT:
           type:
           - string
           - 'null'
+          description: Is the census tract a qualified census tract? (For projects placed in service prior to 2003, QCT is
+            based on 1990 Census tract. For projects placed in service since 2003, QCT is based on 2000 Census tract.)
         NONPROG:
           type:
           - string
           - 'null'
+          description: No longer monitored for LIHTC program due to expired use or other reason (Status of no longer being
+            monitored for the LIHTC Program is indicated for projects as specified by the allocating agency. This does not
+            indicate whether or not a project remains affordable to low income populations.)
         DATANOTE:
           type:
           - string
           - 'null'
+          description: Notes about data record changes processed for database update.
         METRO_TRACT:
           type:
           - string
           - 'null'
+          description: Type of construction
         STATE2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 FIPS State Code
         CNTY_NM2KX:
           type:
           - string
@@ -403,130 +471,163 @@ streams:
           type:
           - string
           - 'null'
+          description: Census 2010 FIPS County Code
         TRACT2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Tract
         BG2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Block Group
         BLOCK2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Block ID
         CURCNTY_NM:
           type:
           - string
           - 'null'
+          description: Current FIPS County Name
         CURCNTY:
           type:
           - string
           - 'null'
+          description: Current FIPS County Code
         CURCOSUB:
           type:
           - string
           - 'null'
+          description: Current County Subdivision Code (MCD/CC
         CURCOSUB_NM:
           type:
           - string
           - 'null'
+          description: Current County Subdivision Name (MCD/CC
         PLACE2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place Code
         PLACE_NM2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place name
         PLACE_CC2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place Class Code
         PLACE_INC2KX:
           type:
           - string
           - 'null'
+          description: FIPS Place Incorporated Flag
         MSA:
           type:
           - string
           - 'null'
+          description: Metropolitan Statistical Area Code
         MSA_NM:
           type:
           - string
           - 'null'
+          description: MSA/PMSA Name
         METRO:
           type:
           - string
           - 'null'
+          description: CBSA Metropolitan Area Indicator
         MICRO:
           type:
           - string
           - 'null'
+          description: CBSA Micropolitan Area Indicator
         FCD_FIPS91:
           type:
           - string
           - 'null'
+          description: Federal Congressional District (FIPS 9.1 std.)
         HLC:
           type:
           - string
           - 'null'
+          description: HUD Locality Code
         DPV:
           type:
           - string
           - 'null'
+          description: Delivery Point Validation(DPV) Indicator
         DPVRC:
           type:
           - string
           - 'null'
+          description: DPV Return Code
         STD_ADDR:
           type:
           - string
           - 'null'
+          description: USPS Standardized Address
         URB_OUT:
           type:
           - string
           - 'null'
+          description: Puerto Rico Urbanization Name
         STD_CITY:
           type:
           - string
           - 'null'
+          description: USPS Standardized City Name
         STD_ST:
           type:
           - string
           - 'null'
+          description: USPS Standardized State Abbreviation
         STD_ZIP5:
           type:
           - string
           - 'null'
+          description: USPS Standardized ZIP Code
         STD_ZIP9:
           type:
           - string
           - 'null'
+          description: USPS Standardized ZIP+4 Code
         ZIP_CLASS:
           type:
           - string
           - 'null'
+          description: Type of Zip Code
         ZCTA2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Zip Code Tabulation Area
         DPBC:
           type:
           - string
           - 'null'
+          description: Delivery Point Bar Code
         DPBC_CKSUM:
           type:
           - string
           - 'null'
+          description: Delivery Point Bar Code, Check Digit
         STD_ZIP11:
           type:
           - string
           - 'null'
+          description: Postnet Bar Code
         ADDR_TYPE:
           type:
           - string
           - 'null'
+          description: USPS Address Type "" - no match, "S" - House/Street match, "H" - Highrise, "P" - PO Box, "G" - General
+            Delivery, "R" - Rural Route/Highway Contract
         APT_NO:
           type:
           - string
@@ -535,94 +636,119 @@ streams:
           type:
           - string
           - 'null'
+          description: 'Apartment Type; Contains the secondary address type abbreviation (Apt = Apartment, Ste = Suite, #
+            = Apartment, RM = Room, FL = Floor, etc..)'
         C1PGRC:
           type:
           - string
           - 'null'
+          description: General Return Code
         C1PPRB:
           type:
           - string
           - 'null'
+          description: Address Match Probability
         C1PDRC:
           type:
           - string
           - 'null'
+          description: Directional Return Code
         C1PSRC:
           type:
           - string
           - 'null'
+          description: Suffix Return Code
         C1PARC:
           type:
           - string
           - 'null'
+          description: Apartment Return Code
         C1PRC9:
           type:
           - string
           - 'null'
+          description: ZIP Return Code
         MSGUSPS:
           type:
           - string
           - 'null'
+          description: Postal Matcher Status Message
         LAT:
           type:
           - number
           - 'null'
+          description: Latitude (decimal)
         LON:
           type:
           - number
           - 'null'
+          description: Longitude (decimal)
         RC2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder General Return Code
         STM2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder Street Matcher Return Code
         LVL2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder Lat/Long Geocoding Return Code
         UR:
           type:
           - string
           - 'null'
+          description: Urban/Rural Indicator
         MSG2KX:
           type:
           - string
           - 'null'
+          description: Census 2010 Geocoder Lat/Long Level Status
         CBSA:
           type:
           - string
           - 'null'
+          description: Core Based Statistical Area
         CBSA_NM:
           type:
           - string
           - 'null'
+          description: Core Based Statistical Area, Lowest Level N
         NECTA:
           type:
           - string
           - 'null'
+          description: New England City and Town Area, Lowest Le
         NECTA_NM:
           type:
           - string
           - 'null'
+          description: NECTA Lowest Level Name
         COUNTY_LEVEL:
           type:
           - string
           - 'null'
+          description: 5 character combination of state and county FIPS codes
         PLACE_LEVEL:
           type:
           - string
           - 'null'
+          description: 7 characters. For CDBG Entitlement Cities, this is the CDBG ID. For Urban Counties and State Nonentitlement
+            Areas, is a concatenation of state and place FIPS codes
         TRACT_LEVEL:
           type:
           - string
           - 'null'
+          description: 11 character combination of state, county, and Census Tract codes
         BLKGRP_LEVEL:
           type:
           - string
           - 'null'
+          description: 12 character combination of State, county, tract, and block group
         geometry:
           type: object
           format: geojson

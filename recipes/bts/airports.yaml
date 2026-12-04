@@ -31,6 +31,124 @@ metadata:
       aviation_facilities:
         title: Aviation Facilities
         function: bts_airports
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          EFF_DATE: Effective date of the FAA NASR data cycle this record comes from.
+          SITE_NO: FAA landing facility site number; unique key of the airport record in the NFDC (5010) database.
+          SITE_TYPE_CODE: 'Landing facility type: A = airport, B = balloonport, C = seaplane base, G = gliderport, H = heliport,
+            U = ultralight.'
+          STATE_CODE: Two-letter USPS code of the state or territory of the facility.
+          ARPT_ID: 'FAA location identifier: unique 3-4 character alphanumeric id of the landing facility (FAA Order 7350.9).'
+          CITY: Associated city name.
+          COUNTRY_CODE: Country code where the facility is located.
+          REGION_CODE: 'FAA region: AAL = Alaska, ACE = Central, AEA = Eastern, AGL = Great Lakes, ANE = New England, ANM
+            = Northwest Mountain, ASO = Southern, ASW = Southwest, AWP = Western-Pacific.'
+          ADO_CODE: FAA Airports District or Field Office responsible for the facility, e.g. ATL = Atlanta ADO, CHI = Chicago
+            ADO, DEN = Denver ADO, …
+          STATE_NAME: Associated state name.
+          COUNTY_NAME: Associated county or parish name (for non-U.S. facilities, territory or province).
+          COUNTY_ASSOC_STATE: Postal code of the state containing the associated county; may differ from the associated city's
+            state.
+          ARPT_NAME: Official facility name.
+          OWNERSHIP_TYPE_CODE: 'Owner type: PU = publicly owned, PR = privately owned, MA = Air Force, MN = Navy, MR = Army,
+            CG = Coast Guard.'
+          FACILITY_USE_CODE: 'Facility use: PU = open to the public, PR = private.'
+          LAT_DEG: Degrees part of the airport reference point latitude.
+          LAT_MIN: Minutes part of the airport reference point latitude.
+          LAT_SEC: Seconds part of the airport reference point latitude.
+          LAT_HEMIS: 'Latitude hemisphere of the airport reference point: N = north, S = south.'
+          LAT_DECIMAL: Airport reference point latitude in decimal degrees.
+          LONG_DEG: Degrees part of the airport reference point longitude.
+          LONG_MIN: Minutes part of the airport reference point longitude.
+          LONG_SEC: Seconds part of the airport reference point longitude.
+          LONG_HEMIS: 'Longitude hemisphere of the airport reference point: W = west, E = east.'
+          LONG_DECIMAL: Airport reference point longitude in decimal degrees.
+          SURVEY_METHOD_CODE: 'How the airport reference point was determined: E = estimated, S = surveyed.'
+          ELEV: Airport elevation in feet above mean sea level (nearest tenth), measured at the highest point on the centerline
+            of the usable landing surface.
+          ELEV_METHOD_CODE: 'How the airport elevation was determined: E = estimated, S = surveyed.'
+          MAG_VARN: Magnetic variation at the airport, in degrees.
+          MAG_HEMIS: 'Direction of the magnetic variation: E = east, W = west.'
+          MAG_VARN_YEAR: Epoch year of the magnetic variation.
+          TPA: Traffic pattern altitude, in whole feet above ground level.
+          CHART_NAME: Aeronautical sectional chart on which the facility appears.
+          DIST_CITY_TO_AIRPORT: Distance from the central business district of the associated city to the airport, in nautical
+            miles.
+          DIRECTION_CODE: Direction of the airport from the associated city's central business district, to the nearest 1/8
+            compass point (N, NNE, NE, …).
+          ACREAGE: Land area covered by the airport, in acres.
+          RESP_ARTCC_ID: Identifier of the responsible Air Route Traffic Control Center (ARTCC), the FAA center with control
+            over the airport.
+          COMPUTER_ID: FAA computer identifier of the responsible ARTCC.
+          ARTCC_NAME: Name of the responsible ARTCC.
+          FSS_ON_ARPT_FLAG: 'Whether the tie-in flight service station is physically on the airport: Y = yes, N = no.'
+          FSS_ID: Identifier of the tie-in flight service station (FSS).
+          FSS_NAME: Name of the tie-in flight service station.
+          PHONE_NO: Local phone number from the airport to the FSS for administrative services.
+          TOLL_FREE_NO: Toll-free phone number from the airport to the FSS for pilot briefing services.
+          ALT_FSS_ID: Identifier of the full-time alternate FSS that takes over the airport during the off hours of a part-time
+            primary FSS.
+          ALT_FSS_NAME: Name of the alternate FSS.
+          ALT_TOLL_FREE_NO: Toll-free phone number from the airport to the alternate FSS for pilot briefing services.
+          NOTAM_ID: Identifier of the facility responsible for issuing NOTAMs and weather information for the airport.
+          NOTAM_FLAG: 'Whether NOTAM ''D'' service is available at the airport: Y = yes, N = no.'
+          ACTIVATION_DATE: Year and month (YYYY/MM) the facility was added to the NFDC airport database; only available for
+            facilities opened since 1981.
+          ARPT_STATUS: 'Airport status: O = operational, CI = closed indefinitely, CP = closed permanently.'
+          FAR_139_TYPE_CODE: '14 CFR Part 139 certification: class (I-IV) followed by ARFF index A-E for full certificates,
+            or L for limited certification; blank if not certificated.'
+          FAR_139_CARRIER_SER_CODE: 'Part 139 carrier service code: S = receives scheduled air carrier service, U = no scheduled
+            service.'
+          ARFF_CERT_TYPE_DATE: Date of the airport's ARFF (Part 139) certification, YYYY/MM.
+          NASP_CODE: 'NPIAS/federal agreements code: 1-7 letters for the federal agreements at the airport, e.g. N = NPIAS,
+            G = grant agreements under FAAP/ADAP/AIP, P/R = surplus property, …'
+          ASP_ANLYS_DTRM_CODE: 'Airport airspace analysis determination: CONDL = conditional, NOT ANALYZED, NO OBJECTION,
+            OBJECTIONABLE.'
+          CUST_FLAG: 'Whether DHS designates the facility an international airport of entry for customs: Y = yes, N = no.'
+          LNDG_RIGHTS_FLAG: 'Whether DHS designates the facility a customs landing rights airport: Y = yes, N = no.'
+          JOINT_USE_FLAG: 'Whether a military/civil joint use agreement allows civil operations at a military airport: Y =
+            yes, N = no.'
+          MIL_LNDG_FLAG: 'Whether the airport has an agreement granting landing rights to the military: Y = yes, N = no.'
+          INSPECT_METHOD_CODE: 'Airport inspection method: F = federal, S = state, C = contractor, 1 = 5010-1 public use mailout,
+            2 = 5010-2 private use mailout.'
+          INSPECTOR_CODE: 'Who performed the physical inspection: F = FAA airports field personnel, S = state aeronautical
+            personnel, C = private contractor, N = owner.'
+          LAST_INSPECTION: Date of the last physical inspection, YYYY/MM/DD.
+          LAST_INFO_RESPONSE: Date the facility owner or manager last completed an information request, YYYY/MM/DD.
+          FUEL_TYPES: Fuel types available for public use, e.g. 100LL = low-lead avgas, A = Jet A, A1 = Jet A-1, MOGAS = auto
+            gasoline, UL94 = unleaded 94, …
+          AIRFRAME_REPAIR_SER_CODE: 'Airframe repair service available: MAJOR, MINOR or NONE.'
+          PWR_PLANT_REPAIR_SER: 'Power plant (engine) repair service available: MAJOR, MINOR or NONE.'
+          BOTTLED_OXY_TYPE: 'Bottled oxygen available (replacement bottle pressure): HIGH, LOW, HIGH/LOW or NONE.'
+          BULK_OXY_TYPE: 'Bulk oxygen available (cylinder pressure): HIGH, LOW, HIGH/LOW or NONE.'
+          LGT_SKED: Local times the standard airport lights operate, e.g. SS-SR = sunset to sunrise; SEE RMK = details in
+            a facility remark.
+          BCN_LGT_SKED: Local times the rotating airport beacon operates, e.g. SS-SR = sunset to sunrise; SEE RMK = details
+            in a facility remark.
+          TWR_TYPE_CODE: 'Air traffic control tower type: ATCT = tower, NON-ATCT = no tower, ATCT-A/C = tower plus approach
+            control, ATCT-TRACON, ATCT-RAPCON, ATCT-RATCF.'
+          SEG_CIRCLE_MKR_FLAG: 'Segmented circle airport marker system on the airport: Y = yes, N = no, Y-L = yes, lighted.'
+          BCN_LENS_COLOR: 'Lens color of the operable beacon: WG = white-green (lighted land airport), WY = white-yellow (lighted
+            seaplane base), WGY = heliport, SWG = military, …'
+          LNDG_FEE_FLAG: 'Whether a landing fee is charged to non-commercial users: Y = yes, N = no.'
+          MEDICAL_USE_FLAG: 'Whether the landing facility is used for medical purposes: Y = yes, N = no.'
+          ARPT_PSN_SOURCE: Source of the airport position, e.g. FAA, NGS, STATE, OWNER, FAA-EST, MILITARY, 3RD PARTY SURVEY,
+            …
+          POSITION_SRC_DATE: Date of the airport position source, YYYY/MM/DD.
+          ARPT_ELEV_SOURCE: Source of the airport elevation, e.g. FAA, NGS, STATE, OWNER, FAA-EST, MILITARY, 3RD PARTY SURVEY,
+            …
+          ELEVATION_SRC_DATE: Date of the airport elevation source, YYYY/MM/DD.
+          CONTR_FUEL_AVBL: 'Whether contract fuel is available: Y = yes, N = no.'
+          TRNS_STRG_BUOY_FLAG: 'Whether buoy transient storage is available: Y = yes, N = no.'
+          TRNS_STRG_HGR_FLAG: 'Whether hangar transient storage is available: Y = yes, N = no.'
+          TRNS_STRG_TIE_FLAG: 'Whether tie-down transient storage is available: Y = yes, N = no.'
+          OTHER_SERVICES: Comma-separated list of other services at the airport, e.g. AFRT = air freight, AGRI = crop dusting,
+            AMB = air ambulance, AVNCS = avionics, CHTR = charter, INSTR = pilot instruction, RNTL = aircraft rental, …
+          WIND_INDCR_FLAG: 'Wind indicator at the airport: N = none, Y = unlighted, Y-L = lighted.'
+          ICAO_ID: ICAO airport identifier.
+          MIN_OP_NETWORK: 'Whether the airport is part of the Minimum Operational Network (MON): Y = yes, N = no.'
+          USER_FEE_FLAG: Customs user fee airport designation; 'US CUSTOMS USER FEE ARPT.' when flagged in NASR.
+          CTA: 'Cold temperature airport: altitude correction required at or below the temperature given, in degrees Celsius.'
     tests:
     - stream: aviation_facilities
       config:
@@ -41,6 +159,7 @@ metadata:
     tags:
     - transportation
     - aviation
+    field_guide: https://doi.org/10.21949/1529011
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer

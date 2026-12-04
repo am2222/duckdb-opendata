@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import copy
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -242,6 +242,16 @@ def _columns(stream: dict[str, Any], flatten: list[list[str]]) -> list[Column]:
     return out
 
 
+def _described(columns: list[Column], recipe: Recipe, stream: str, where: str) -> list[Column]:
+    """Column descriptions written in the recipe (`metadata.opendata.streams.<stream>.columns`), which take the
+    place of the schema's: a generated schema is rewritten on each sync, these are people's and stay."""
+    written = ((recipe.meta.get("streams") or {}).get(stream) or {}).get("columns") or {}
+    unknown = sorted(set(written) - {c.name for c in columns})
+    if unknown:
+        raise CompileError(f"{where}: metadata.opendata.streams.{stream}.columns describes columns it doesn't have: {unknown}")
+    return [replace(c, description=str(written[c.name]).strip()) if c.name in written else c for c in columns]
+
+
 def _arg_checks(macro: str, params: list[Param]) -> list[tuple[str, str]]:
     """(condition, message) from each argument's JSON Schema: minimum, maximum, enum."""
     out = []
@@ -433,7 +443,7 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
 
     macro = function_name(recipe, name, where)
     title = stream.get("title") or (recipe.meta.get("streams") or {}).get(name, {}).get("title") or name
-    columns = _columns(stream, flatten)
+    columns = _described(_columns(stream, flatten), recipe, name, where)
     sql = _render_macro(
         macro=macro,
         params=params,
@@ -749,7 +759,8 @@ def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime
 def macros_header(recipe_paths: list[Path]) -> str:
     """The extension backend's macros as a C++ header: one string per CREATE MACRO statement.
 
-    Each statement is split into raw-string pieces of at most 8 KB (MSVC caps a single literal at 16 KB).
+    Each statement is split into raw-string pieces of at most 8 KB (MSVC caps a single literal at 16 KB). The array is
+    fenced off from clang-format: `make format-check` would reflow it once a statement is split into pieces.
     """
     sql = build_bundle(recipe_paths, backend="extension")
     statements = ["CREATE " + part.strip() for part in re.split(r"(?m)^CREATE ", sql) if part.strip() and not part.strip().startswith("--")]
@@ -762,6 +773,7 @@ def macros_header(recipe_paths: list[Path]) -> str:
         "",
         "namespace duckdb {",
         "",
+        "// clang-format off",
         "static const char *const OPENDATA_MACROS[] = {",
     ]
     for st in statements:
@@ -770,5 +782,5 @@ def macros_header(recipe_paths: list[Path]) -> str:
             raise CompileError("macro SQL contains the raw string delimiter")
         pieces = [st[i : i + 8000] for i in range(0, len(st), 8000)]
         lines.append("    " + "\n    ".join(f'R"{delim}({piece}){delim}"' for piece in pieces) + ",")
-    lines += ["    nullptr};", "", "} // namespace duckdb", ""]
+    lines += ["    nullptr};", "// clang-format on", "", "} // namespace duckdb", ""]
     return "\n".join(lines)

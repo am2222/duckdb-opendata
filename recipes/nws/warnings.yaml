@@ -32,15 +32,20 @@ metadata:
       watcheswarnings:
         title: WatchesWarnings
         function: nws_warnings
+        columns:
+          objectid: Row id assigned by ArcGIS.
     tests:
     - stream: watcheswarnings
       config:
         bbox: -125.0,24.0,-66.0,50.0
       min_rows: 0
+      columns:
+        geometry: GEOMETRY
     tags:
     - hazards
     - weather
     - alerts
+    field_guide: https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1
 spec:
   type: Spec
   documentation_url: https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/MapServer

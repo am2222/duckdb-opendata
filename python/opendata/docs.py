@@ -26,7 +26,9 @@ KIND = {"airbyte": "API recipe (Airbyte manifest)", "datapackage": "File recipe 
 
 
 def _cell(text: object) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ")
+    """Text for a table cell: one line, and no `<`, `>` or `{{` that VitePress would read as HTML or Vue."""
+    text = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("{{", "&#123;&#123;")
+    return text.replace("|", "\\|").replace("\n", " ")
 
 
 def _literal(v: object) -> str:
@@ -126,6 +128,7 @@ def recipe_page(recipe: Recipe, compiled: list[CompiledStream], source: str) -> 
         f"| Tags | {', '.join(f'`{t}`' for t in meta.get('tags') or [])} |",
         f"| License | {_cell(meta.get('license', ''))} |",
         f"| Attribution | {_cell(meta.get('attribution', ''))} |",
+        *([f"| Field definitions | {meta['field_guide']} |"] if meta.get("field_guide") else []),
     ]
     gen = meta.get("generator")
     if gen:

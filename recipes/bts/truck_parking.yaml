@@ -30,6 +30,19 @@ metadata:
       truck_stop_parking:
         title: Truck Stop Parking
         function: bts_truck_parking
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          state_number: FIPS state code.
+          nhs_rest_stop: Name of the rest stop, weigh station, information/welcome center or other facility; may include highway
+            side and exit.
+          highway_route: National Highway System route the facility is on.
+          mile_post: Mile post where the facility is located.
+          municipality: Municipality of the facility.
+          county: County of the facility.
+          state: Two-letter USPS state abbreviation.
+          latitude: Latitude in decimal degrees.
+          longitude: Longitude in decimal degrees.
+          number_of_spots: Number of truck parking spots.
     tests:
     - stream: truck_stop_parking
       config:
@@ -38,6 +51,7 @@ metadata:
     tags:
     - transportation
     - freight
+    field_guide: https://doi.org/10.21949/1529087
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Truck_Stop_Parking/FeatureServer

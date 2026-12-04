@@ -56,6 +56,9 @@ ids). `opendata arcgis sync` rewrites everything except the human-owned keys of 
 Any API recipe may name a stream's function with `metadata.opendata.streams.<stream>.function`: the recipe id,
 or a name that starts with `<id>_`. Without it the function is `<id>_<stream>`.
 
+`metadata.opendata.streams.<stream>.columns` maps column names to descriptions that replace the schema's (and
+survive `sync`); `metadata.opendata.field_guide` links the data dictionary they come from.
+
 # File recipes: Frictionless Data Package
 
 A `datapackage.yaml` (validated against `frictionless_datapackage_v2.json`, from datapackage.org)

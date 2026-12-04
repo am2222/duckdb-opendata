@@ -31,6 +31,54 @@ metadata:
       railroad_grade_crossings:
         title: Railroad Grade Crossings
         function: bts_grade_crossings
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          CrossingID: U.S. DOT crossing inventory number; unique id of the crossing.
+          ReasonCode: 'Reason for the latest inventory update (Form 6180.71 box C): 14 = change in data, 15 = new crossing,
+            16 = closed, 19 = re-open, 20 = date change only, 21 = change in primary operating RR, 22 = admin correction,
+            23 = quiet zone update, 24 = no train traffic.'
+          StateCode: FIPS state code.
+          CountyCode: FIPS county code.
+          CityCode: Code of the city of the crossing.
+          StateAbbreviation: Two-letter USPS state abbreviation.
+          RailroadCode: FRA code of the primary operating railroad.
+          RailroadDivision: Railroad division or region.
+          RailroadSubdivision: Railroad subdivision or district.
+          HighwayName: Highway type and number.
+          TimetableStation: Nearest railroad timetable station.
+          RailroadMilepostNumber: Railroad milepost of the crossing.
+          CrossingType: 'Crossing type: Public or Private.'
+          CrossingPosition: 'Position of the crossing: At Grade, RR Over (railroad over road) or RR Under (railroad under
+            road).'
+          CrossingPurpose: 'Crossing purpose: Highway, Pathway,Ped. (pedestrian pathway) or Station,Ped. (pedestrian station
+            crossing).'
+          OperatingRailroadType: Type of operating railroad for this record, e.g. Primary.
+          SignsOrSignals: 'Whether signs or signals are present at the crossing: Yes or No.'
+          ReportingAgencyName: Name of the agency that submitted the record.
+          Longitude: Crossing longitude in decimal degrees.
+          LatLongSource: 'Source of the coordinates: Actual (measured) or Estimated.'
+          WhistleBan: 'Quiet zone (train horn ban): No, 24 hr, Partial, or Chicago Excused.'
+          RailroadContactTelephoneNumber: Railroad contact telephone number.
+          EmergencyTelephoneNumber: Emergency contact telephone number for the crossing, normally the ENS number posted at
+            the crossing.
+          URL: Link to the U.S. DOT Crossing Inventory record for the crossing.
+          AccURL: Link to the U.S. DOT highway-rail grade crossing accident/incident report for the crossing, if any.
+          AnnualAverageDailyTrafficCount: Annual average daily highway traffic (AADT) over the crossing, in vehicles per day.
+          AnnualAverageDailyTrafficYear: Year of the AADT count.
+          ParentRailroadCode: FRA code of the parent railroad of the operating railroad; -1 = none.
+          NearestTimetableStation: Name of the nearest railroad timetable station.
+          MaximumTimetableSpeed: Maximum timetable train speed over the crossing, in mph (Form 6180.71 box II.3.A).
+          TotalDaylightThruTrains: Typical number of daylight through trains (6 AM to 6 PM).
+          TotalNighttimeThruTrains: Typical number of nighttime through trains (6 PM to 6 AM).
+          NumberOfMainTracks: Number of main tracks at the crossing.
+          NumberOfSidingTracks: Number of siding tracks at the crossing.
+          NumberOfYardTracks: Number of yard tracks at the crossing.
+          NumberOfTransitTracks: Number of transit tracks at the crossing.
+          NumberOfIndistryTracks: Number of industry tracks at the crossing.
+          RRCoStartDate: Revision date of the crossing record.
+          RRCoEndDate: Date the existing submission was modified.
+          LATDD: Crossing latitude in decimal degrees.
+          LONGDD: Crossing longitude in decimal degrees.
     tests:
     - stream: railroad_grade_crossings
       config:
@@ -42,6 +90,7 @@ metadata:
     - transportation
     - rail
     - safety
+    field_guide: https://doi.org/10.21949/1529075
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Railroad_Grade_Crossings/FeatureServer

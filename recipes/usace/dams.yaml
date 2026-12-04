@@ -142,212 +142,248 @@ streams:
           type:
           - integer
           - 'null'
-          description: Object ID
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         NIDID:
           type:
           - string
           - 'null'
-          description: National Inventory of Dams ID (NID ID)
+          description: The official National Inventory of Dams ID (NID ID) identification number for the dam. The first two
+            characters of the identity are the two-letter state abbreviation, based on the location of the dam. The last five
+            to six characters of the identity are a unique number (AB#####)
         OTHER_STRUCTURE_ID:
           type:
           - string
           - 'null'
-          description: Other Structure ID
+          description: The identification number (S001, S002, etc.) of a separate structure, such as a saddle dam or dike,
+            associated with the dam project. This field applies only to saddle dams, dikes or other separate structures associated
+            with a primary dam. This field is blank for all other dams
         FEDERAL_ID:
           type:
           - string
           - 'null'
-          description: Federal ID
+          description: The unique identifier for each dam record. For saddle dams, dikes or other separate structures associated
+            with the dam project, it is a concatenation of the primary dam’s NID ID and the Other Structure ID. For all other
+            dams, it is the NID ID.
         DATA_UPDATED:
           type:
           - integer
           - 'null'
-          description: Data Last Updated
+          description: Date data was submitted to the US Army Corps of Engineers for inclusion to the NID or date the regulatory
+            agency updated the online NID database
         NAME:
           type:
           - string
           - 'null'
-          description: Dam Name
+          description: The official name of the dam. No abbreviations unless the abbreviation is a part of the official name.
+            For dams that do not have an official name, the popular name is used
         OTHER_NAMES:
           type:
           - string
           - 'null'
-          description: Other Names
+          description: Names other than the official name (i.e., reservoir name) of the dam in common use. Multiple names
+            are separated by a semi-colon. Blank if not applicable
         OWNER_TYPES:
           type:
           - string
           - 'null'
-          description: Owner Types
+          description: Category describing the dam owner(s)
         PRIMARY_OWNER_TYPE:
           type:
           - string
           - 'null'
-          description: Primary Owner Type
+          description: Category describing the owner type. If more than one owner type, the main owner type is used
         STATE_FED_AGENCY:
           type:
           - string
           - 'null'
-          description: State or Federal Agency ID
+          description: The State or Agency identification number for the dam (if applicable)
         NUMBER_ASSOCIATED_STRUCTURES:
           type:
           - integer
           - 'null'
-          description: Number of Associated Structures
+          description: 'Number of separate structures associated with this dam project. Includes saddle dams (or dikes) as
+            defined in FEMA 148: Federal Guidelines for Dam Safety, Glossary of Terms, as a subsidiary dam of any type constructed
+            across a saddle or low point on the perimeter of a reservoir'
         DESIGNER_NAMES:
           type:
           - string
           - 'null'
-          description: Designer Names
+          description: Principal firm(s) or agency accomplishing design of dam and major appurtenant operating features, and
+            major modifications.
         NON_FED_ON_FED:
           type:
           - string
           - 'null'
-          description: Non-Federal Dam on Federal Property
+          description: Indicates whether this dam is a non-federal dam located on federal property
         STATE_REGULATED:
           type:
           - string
           - 'null'
-          description: State Regulated Dam
+          description: Indicates if dam is state regulated, based on State Permitting Authority, State Inspection Authority
+            and State Enforcement Authority
         STATE_JURISDICTION:
           type:
           - string
           - 'null'
-          description: State Jurisdictional Dam
+          description: Indicates if this dam meets the state regulatory organization’s definition of a jurisdictional dam
         STATE_REGULATORY_AGENCY:
           type:
           - string
           - 'null'
-          description: State Regulatory Agency
+          description: Name of the primary state agency with regulatory or approval authority over the dam
         STATE_PERMITTING:
           type:
           - string
           - 'null'
-          description: State Permitting Authority
+          description: Indicates if the state regulatory organization has the authority to review and approve plans and specifications
+            to construct, enlarge, remove, and abandon dams (from the National Dam Safety Program
         STATE_INSPECTION:
           type:
           - string
           - 'null'
-          description: State Inspection Authority
+          description: Indicates if the state regulatory organization has the authority to require or perform the inspection,
+            at least once every five years, of all dams and reservoirs that would pose a significant threat to human life
+            and property in case of failure to determine the continued safety of the dams and rese…
         STATE_ENFORCEMENT:
           type:
           - string
           - 'null'
-          description: State Enforcement Authority
+          description: Indicates if the state regulatory organization has the authority to issue notices, when applicable,
+            to require owners of dams to perform necessary maintenance or remedial work, revise operating procedures, or take
+            other actions, including breaching dams when necessary (from the National Dam Safety…
         PRIMARY_SOURCE_AGENCY:
           type:
           - string
           - 'null'
-          description: Source Agency
+          description: Primary state or federal agency responsible for providing and updating the (National Inventory of Dams
+            (NID) data
         LATITUDE:
           type:
           - number
           - 'null'
-          description: Latitude (North–South)
+          description: The north–south geographic coordinates
         LONGITUDE:
           type:
           - number
           - 'null'
-          description: Longitude (East–West)
+          description: The east–west geographic coordinates
         STATE:
           type:
           - string
           - 'null'
-          description: State or Territory
+          description: State or territory where dam is located
         COUNTYSTATE:
           type:
           - string
           - 'null'
-          description: County and State
+          description: County and state of the dam site for administrative reference. This helps align the record to local
+            emergency management and planning. It also supports GIS joins with county datasets.
         CITY:
           type:
           - string
           - 'null'
-          description: Nearest City or Town
+          description: Nearest city or town associated with the dam’s location. Used for public communication and situational
+            awareness. Helps non‑technical users identify the general area.
         DISTANCE:
           type:
           - number
           - 'null'
-          description: Distance to Nearest City/Town (Miles)
+          description: Distance from the dam to the nearest affected downstream city/town/village (listed in the Nearest Downstream
+            City/Town), to the nearest mile (and tenth if appropriate).
         RIVER_OR_STREAM:
           type:
           - string
           - 'null'
-          description: River or Stream
+          description: The River or Stream designation may be entered in one of two ways. For the convenience of some organizations,
+            an alternative field entry is provided which is consistent with the “tributary and offstream” designations used
+            in the 1995-96 NID.
         CONGDIST:
           type:
           - string
           - 'null'
-          description: Congressional Representative District
+          description: Congressional District where dam is located
         CONG_REPRESNTATIVE:
           type:
           - string
           - 'null'
-          description: Congressional Representative
+          description: Name of the U.S. Representative for the listed congressional district. Included to support public communication
+            and outreach. May change with redistricting and election cycles.
         FED_AGENCY_OWNERS:
           type:
           - string
           - 'null'
-          description: Federal Agency Owner
+          description: Federal agency that owns the dam (or a component of the dam). If multiple agencies are involved in
+            owning the dam, agencies are separated by semi-colon
         FED_AGENCY_FUNDINGS:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement in Funding
+          description: Federal agency that was involved in funding of the dam. If multiple agencies were/are involved with
+            the funding, agencies are separated by semi-colon
         FED_AGENCY_DESIGNERS:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement in Design
+          description: Federal agency that was involved in the design of the dam. If multiple agencies were/are involved with
+            the design, agencies are separated by semi-colon
         FED_AGENCY_CONSTRUCTIONS:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement in Construction
+          description: Federal agency that was involved in the construction of the dam. If multiple agencies were/are involved
+            with the construction, agencies are separated by semi-colon
         FED_AGENCY_REGULATORIES:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement in Regulatory
+          description: Federal agency that is involved in the regulation of the dam. If multiple agencies are involved in
+            regulating the dam, agencies are separated by semi-colon
         FED_AGENCY_INSPECTIONS:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement in Inspection
+          description: Federal agency that is involved in the inspection of the dam. If multiple agencies are involved in
+            inspecting the dam, agencies are separated by semi-colon
         FED_AGENCY_OPERATIONS:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement in Operation
+          description: Federal agency that is involved in the operation of the dam. If multiple agencies are involved in operating
+            the dam, agencies are separated by semi-colon
         FED_AGENCY_OTHERS:
           type:
           - string
           - 'null'
-          description: Federal Agency Involvement – Other
+          description: Federal agency that was/is involved in other aspects of the dam. If multiple agencies are involved
+            in other aspects, agencies are separated by semi-colon
         PRIMARY_PURPOSE:
           type:
           - string
           - 'null'
-          description: Primary Purpose
+          description: Category describing the main purpose for which the reservoir is used. If more than one purpose, the
+            most important is used
         PURPOSES:
           type:
           - string
           - 'null'
-          description: Purposes
+          description: Category describing the current purpose(s) for which the reservoir is used
         PRIMARY_DAM_TYPE:
           type:
           - string
           - 'null'
-          description: Primary Dam Type
+          description: Category describing the main type of dam. If more than one type, the most dominant is used
         DAM_TYPES:
           type:
           - string
           - 'null'
-          description: Dam Types
+          description: Category describing the type of dam
         CORE_TYPES:
           type:
           - string
           - 'null'
-          description: Core Types
+          description: Indicates the position, type of watertight member and certainty
         FOUNDATIONS:
           type:
           - string
@@ -357,187 +393,217 @@ streams:
           type:
           - number
           - 'null'
-          description: Dam Height (feet)
+          description: Height of the dam, in feet to the nearest foot. The vertical distance between the lowest point on the
+            crest of the dam and the lowest point in the original streambed
         HYDRAULIC_HEIGHT:
           type:
           - number
           - 'null'
-          description: Hydraulic Height (feet)
+          description: Hydraulic height of the dam, in feet to the nearest foot, which is defined as the vertical difference
+            between the maximum design water level and the lowest point in the original streambed
         STRUCTURAL_HEIGHT:
           type:
           - number
           - 'null'
-          description: Structural Height (feet)
+          description: Structural height of the dam, which is defined as the vertical distance from the lowest point of the
+            excavated foundation to the top of the dam. Top of dam refers to the parapet wall and not the crest
         NID_HEIGHT:
           type:
           - integer
           - 'null'
-          description: National Inventory of Dams (NID) Height
+          description: Maximum value of dam height, structural height, and hydraulic height. Accepted as the general height
+            of the dam
         DAM_LENGTH:
           type:
           - number
           - 'null'
-          description: Dam Length (feet)
+          description: Length of the dam, in feet. T is defined as the length along the top of the dam. This also includes
+            the spillway, powerplant, navigation lock, fish pass, etc., where these form part of the length of the dam. If
+            detached from the dam, these structures should not be included.
         DAM_VOLUME:
           type:
           - integer
           - 'null'
-          description: Dam Volume (cubic yards)
+          description: Total number of cubic yards occupied by the materials used in the dam structure. Portions of powerhouse,
+            locks, and spillways are included only if they are an integral part of the dam and required for structural stability
         YEAR_COMPLETED:
           type:
           - integer
           - 'null'
-          description: Year Completed
+          description: Year (four digits) when the original main dam structure was completed. If unknown, and reasonable estimate
+            is unavailable, the value will be blank
         NID_STORAGE:
           type:
           - number
           - 'null'
-          description: National Inventory of Dams (NID) Storage
+          description: Maximum value of normal storage and maximum storage. Accepted as the general storage of the dam
         MAX_STORAGE:
           type:
           - number
           - 'null'
-          description: Maximum Storage
+          description: Maximum storage, in acre-feet, which is defined as the total storage space in a reservoir below the
+            maximum attainable water surface elevation, including any surcharge storage
         NORMAL_STORAGE:
           type:
           - number
           - 'null'
-          description: Normal Storage (acre feet)
+          description: Normal storage, in acre-feet, which is defined as the total storage space in a reservoir below the
+            normal retention level, including dead and inactive storage and excluding any flood control or surcharge storage.
+            For normally dry dams, the normal storage will be a zero value. If unknown, the value…
         SURFACE_AREA:
           type:
           - number
           - 'null'
-          description: Surface Area (acres)
+          description: Surface area of the impoundment at its normal retention level
         DRAINAGE_AREA:
           type:
           - number
           - 'null'
-          description: Drainage Area (Square Miles)
+          description: Drainage area of the dam, in square miles, which is defined as the area that drains to a particular
+            point (in this case, the dam) on a river or stream
         MAX_DISCHARGE:
           type:
           - number
           - 'null'
-          description: Maximum Discharge
+          description: Number of cubic feet per second which the spillway is capable of discharging when the reservoir is
+            at its maximum designed water surface elevation
         SPILLWAY_TYPE:
           type:
           - string
           - 'null'
-          description: Spillway Type
+          description: Category describing the type of spillway
         SPILLWAY_WIDTH:
           type:
           - integer
           - 'null'
-          description: Spillway Width (feet)
+          description: The width of the spillway available for discharge when the reservoir is at its maximum designed water
+            surface elevation
         NUMBER_OF_LOCKS:
           type:
           - integer
           - 'null'
-          description: Number of Locks
+          description: Number of existing navigation locks for the project
         LENGTH_OF_LOCKS:
           type:
           - number
           - 'null'
-          description: Length of Locks (feet)
+          description: Length of the primary navigation lock to the nearest foot
         WIDTH_OF_LOCKS:
           type:
           - number
           - 'null'
-          description: Lock Width (feet)
+          description: Width of the primary navigation lock
         YEARS_MODIFIED:
           type:
           - string
           - 'null'
-          description: Year Modified
+          description: Year (four digits) when major modifications or rehabilitation of dam or major control structures were
+            completed. Major modifications are defined as a structural, foundation, or mechanical construction activity which
+            significantly restores the project to original condition; changes the project’s ope…
         OUTLET_GATES:
           type:
           - string
           - 'null'
-          description: Outlet Gates
+          description: Category describing the type of (1) spillway and (2) controlled outlet gates, if any
         ASSOCIATED_STRUCTURES:
           type:
           - string
           - 'null'
-          description: Number of Associated Structures
+          description: Number of separate structures associated with this dam project
         LAST_INSPECTION_DATE:
           type:
           - integer
           - 'null'
-          description: Last Inspection Date
+          description: Date of the most recent periodic or comprehensive inspection of the dam prior to the National Inventory
+            of Dams (NID) data transmittal by the submitting agency
         INSPECTION_FREQUENCY:
           type:
           - integer
           - 'null'
-          description: Inspection Frequency
+          description: The scheduled frequency interval for periodic or comprehensive inspections, in years
         HAZARD_POTENTIAL:
           type:
           - string
           - 'null'
-          description: Hazard Potential Classification
+          description: Category to indicate the potential hazard to the downstream area resulting from failure or mis-operation
+            of the dam or facilities. It reflects probable loss of human life and impacts on economic, environmental, and
+            lifeline interests. The hazard potential does not speak to the condition of the dam…
         CONDITION_ASSESSMENT:
           type:
           - string
           - 'null'
-          description: Dam Condition Assessment
+          description: Assessment that best describes the condition of the dam based on available information
         CONDITION_ASSESS_DATE:
           type:
           - integer
           - 'null'
-          description: Recent Dam Assessment Date
+          description: Date of the most recent assessment of the dam prior to the NID data transmittal by the submitting agency
         EAP_PREPARED:
           type:
           - string
           - 'null'
-          description: Emergency Action Plan (EAP) Prepared
+          description: Indicates whether this dam has an Emergency Action Plan (EAP) developed by the dam owner. An EAP is
+            defined as a plan of action to be taken to reduce the potential for property damage and loss of life in an area
+            affected by a dam failure or large flood
         EAP_LAST_REV_DATE:
           type:
           - integer
           - 'null'
-          description: Emergency Action Plan (EAP) Last Reviewed Date
+          description: Indicates whether this dam has an Emergency Action Plan (EAP) developed by the dam owner. An EAP is
+            defined as a plan of action to be taken to reduce the potential for property damage and loss of life in an area
+            affected by a dam failure or large flood
         FORMER_NAMES:
           type:
           - string
           - 'null'
-          description: Former Names
+          description: Previous reservoir or dam name(s), if changed. Multiple names are separated by a semi-colon
         IS_ASSOCIATED_STRUCTURE:
           type:
           - string
           - 'null'
-          description: Is Associated Structure?
+          description: 'Calculated field: Listed as Yes if there is an Other Structure ID to indicate the dam is a separate/associated
+            structure to a primary dam.'
         AIANNH:
           type:
           - string
           - 'null'
-          description: American Indian/Alaska Native/Native Hawaiian
+          description: Name of federally recognized American Indian reservations and off-reservation trust land areas, state-recognized
+            American Indian reservations, or Hawaiian home lands (HHLs).
         FEDERALLY_REGULATED_DAM:
           type:
           - string
           - 'null'
-          description: Federally Regulated Dam
+          description: 'Calculated field: based on the data field “Federal Agency Involvement Regulatory”. If a Federal Agency
+            is listed as being involved in the regulatory aspects of the dam, then the dam is listed as Yes, federally regulated.'
         BUILT_UNDER_SEC_OF_AG_AUTH:
           type:
           - string
           - 'null'
-          description: Built Under the Authority of the Secretary of Agriculture
+          description: Indicating whether this dam was designed and built by the Natural Resources Conservation Service (NRCS)
+            through one of the four Watershed Program authorizations.
         NRCS_WATERSHED_DAM_AUTH:
           type:
           - string
           - 'null'
-          description: Natural Resources Conservation Service (NRCS) Watershed Dam Authorization
+          description: If this dam was designed and built by the Natural Resources Conservation Service (NRCS) through one
+            of the four Watershed Program authorizations, the specific authorization is listed.
         OPERATIONAL_STATUS:
           type:
           - string
           - 'null'
-          description: Operational Status
+          description: Category that best describes the operational or remediation activities of the dam based on available
+            information.
         OPERATIONAL_STATUS_DATE:
           type:
           - integer
           - 'null'
-          description: Operational Status Date
+          description: Date of the most recent operational status assessment of the dam prior to the NID data transmittal
+            by the submitting agency.
         WEBSITE_URL:
           type:
           - string
           - 'null'
-          description: Website URL
+          description: Web Site for more information on specific dam or regulatory agency.
         geometry:
           type: object
           format: geojson
