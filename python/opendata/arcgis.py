@@ -463,3 +463,273 @@ def write(path: Path, recipe: dict[str, Any]) -> str:
         return ", ".join(parts)
     # descriptions, a test's row count or a page size: worth a look in the diff, not a change to the functions
     return "no layer or field changes, other details updated" if rewritten else "no layer or field changes"
+
+
+# ---------------------------------------------------------------- finding services
+
+SEARCH_URL = "https://www.arcgis.com/sharing/rest/search"
+_SERVICE_TYPES = {"feature": ['"Feature Service"'], "map": ['"Map Service"'], "all": ['"Feature Service"', '"Map Service"']}
+
+
+@dataclass
+class Hit:
+    title: str
+    owner: str
+    type: str
+    url: str  # the MapServer/FeatureServer, or one of its layers
+    extent: list[float] | None  # w,s,e,n in EPSG:4326
+    views: int
+    credits: str
+    license: str
+    snippet: str
+    item: str  # the ArcGIS Online item id
+    status: str = ""  # with check: "ok", or why the service can't be used
+
+
+def search(query: str, bbox: list[float] | None = None, owner: str | None = None, kind: str = "all",
+           limit: int = 20, sort: str | None = None) -> tuple[int, list[Hit]]:
+    """Public Feature and Map Services on ArcGIS Online (where most US cities, counties and states list
+    theirs). Returns the total match count and up to `limit` services: tile services (pictures of a map, no
+    features to query) and items without a service URL are left out.
+
+    With a bbox, the most local services come first: up to 300 matches are read and sorted by the size of
+    their extent, since a city's layer and a world-wide class exercise both "overlap" a city."""
+    q = f"({query}) AND ({' OR '.join(f'type:{t}' for t in _SERVICE_TYPES[kind])})"
+    if owner:
+        q += f' AND owner:"{owner}"'
+    hits: list[Hit] = []
+    seen: set[str] = set()
+    total, start = 0, 1
+    wanted = max(limit, 300) if bbox else limit
+    while len(hits) < wanted and start > 0:
+        params: dict[str, Any] = {"q": q, "num": 100, "start": start}
+        if bbox:
+            params["bbox"] = ",".join(map(str, bbox))
+        if sort:
+            params.update(sortField=sort, sortOrder="desc")
+        data = _get_json(SEARCH_URL, params)
+        total = data.get("total", 0)
+        for r in data.get("results") or []:
+            url = (r.get("url") or "").strip()
+            try:
+                key = service_url(url).lower()
+            except ArcGISError:
+                continue
+            if "tiles.arcgis.com" in key or "/tiles/" in key or key in seen:
+                continue
+            seen.add(key)
+            ext = r.get("extent") or []
+            hits.append(Hit(
+                title=r.get("title") or "", owner=r.get("owner") or "", type=r.get("type") or "", url=url,
+                extent=[ext[0][0], ext[0][1], ext[1][0], ext[1][1]] if len(ext) == 2 else None,
+                views=r.get("numViews") or 0, credits=_plain(r.get("accessInformation"), 120),
+                license=_plain(html.unescape(r.get("licenseInfo") or ""), 120), snippet=_plain(r.get("snippet"), 160),
+                item=r.get("id") or ""))
+            if len(hits) == wanted:
+                break
+        start = data.get("nextStart", -1)
+    if bbox:
+        hits.sort(key=lambda h: _area(h.extent) if h.extent else float("inf"))
+        for h in hits:  # where to test it: the part of its extent the search asked about
+            h.extent = _overlap(h.extent, bbox) if h.extent else list(bbox)
+    return total, hits[:limit]
+
+
+def _area(e: list[float]) -> float:
+    return max(e[2] - e[0], 0) * max(e[3] - e[1], 0)
+
+
+def _overlap(a: list[float], b: list[float]) -> list[float]:
+    o = [max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])]
+    return o if o[0] < o[2] and o[1] < o[3] else list(b)
+
+
+def check(hit: Hit) -> str:
+    """"ok" when the service answers and can be queried for features, else why not."""
+    try:
+        info = _get_json(service_url(hit.url), attempts=1)
+    except ArcGISError as e:
+        return "unreachable: " + _plain(str(e).split(": ", 1)[-1], 80)
+    if "Query" not in (info.get("capabilities") or ""):
+        return "no Query capability (a picture of a map)"
+    if not info.get("layers"):
+        return "no layers"
+    return "ok"
+
+
+def known_services(recipe_paths: list[Path]) -> dict[str, Path]:
+    """The services generated recipes already read: service URL (lowercase) -> recipe."""
+    out = {}
+    for p in recipe_paths:
+        gen = ((yaml.safe_load(p.read_text()).get("metadata") or {}).get("opendata") or {}).get("generator") or {}
+        if gen.get("type") == "arcgis" and gen.get("url"):
+            try:
+                out[service_url(gen["url"]).lower()] = p
+            except ArcGISError:
+                continue
+    return out
+
+
+def add_command(hit: Hit) -> str:
+    """The `opendata arcgis add` line for a hit: an id from its title, and its extent as the test bbox
+    (add shrinks it until a test reads a small sample)."""
+    cmd = f"uv run opendata arcgis add {hit.url} --id {snake(hit.title)[:40].rstrip('_')}"
+    if hit.extent:
+        cmd += " --test-bbox=" + ",".join(f"{v:.4f}".rstrip("0").rstrip(".") for v in hit.extent)
+    return cmd
+
+
+# ---------------------------------------------------------------- harvesting every service link
+
+HARVEST_FIELDS = ("id", "title", "owner", "orgId", "type", "url", "created", "modified", "numViews", "tags")
+_CAP = 10000  # ArcGIS Online returns at most this many results per query (start + num <= 10000)
+
+
+def _harvest_row(r: dict[str, Any]) -> dict[str, Any] | None:
+    try:
+        service = service_url((r.get("url") or "").strip())
+    except ArcGISError:
+        return None  # no MapServer/FeatureServer URL
+    ext = r.get("extent") or []
+    return {
+        **{k: r.get(k) for k in HARVEST_FIELDS},
+        "service_url": service,
+        "tiles": "tiles.arcgis.com" in service.lower() or "/tiles/" in service.lower(),  # pictures, no query
+        "extent": [ext[0][0], ext[0][1], ext[1][0], ext[1][1]] if len(ext) == 2 else None,
+        "credits": _plain(r.get("accessInformation"), 300),
+        "license": _plain(html.unescape(r.get("licenseInfo") or ""), 300),
+        "snippet": _plain(r.get("snippet"), 300),
+    }
+
+
+def harvest_window(t0: int, t1: int, bbox: list[float] | None, kind: str = "all", pause: float = 0.5,
+                   log=lambda msg: None) -> list[dict[str, Any]]:
+    """Every public service item created in [t0, t1) (epoch ms). A window holding the search's cap or more
+    is halved until each half fits, then read 100 at a time."""
+    q = f"({' OR '.join(f'type:{t}' for t in _SERVICE_TYPES[kind])}) AND created:[{t0:019d} TO {t1 - 1:019d}]"
+    base: dict[str, Any] = {"q": q, "num": 100, "sortField": "created", "sortOrder": "asc"}
+    if bbox:
+        base["bbox"] = ",".join(map(str, bbox))
+    first = _get_json(SEARCH_URL, {**base, "start": 1})
+    time.sleep(pause)
+    total = first.get("total", 0)
+    if total >= _CAP and t1 - t0 > 1000:
+        mid = (t0 + t1) // 2
+        log(f"  {total}+ items: splitting")
+        return (harvest_window(t0, mid, bbox, kind, pause, log) + harvest_window(mid, t1, bbox, kind, pause, log))
+    results = list(first.get("results") or [])
+    start = first.get("nextStart", -1)
+    while start and start > 0 and start + 100 <= _CAP + 1:
+        page = _get_json(SEARCH_URL, {**base, "start": start})
+        time.sleep(pause)
+        results += page.get("results") or []
+        start = page.get("nextStart", -1)
+    if total >= _CAP:
+        log(f"  WARNING: more than {_CAP} items in one second: kept {len(results)}")
+    return [row for r in results if (row := _harvest_row(r))]
+
+
+def _months(first: str, last: str) -> list[tuple[str, int, int]]:
+    """(YYYY-MM, start ms, end ms) for each month from `first` through `last` (both YYYY-MM)."""
+    import datetime as dt
+
+    y, m = map(int, first.split("-"))
+    ly, lm = map(int, last.split("-"))
+    out = []
+    while (y, m) <= (ly, lm):
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        t0 = int(dt.datetime(y, m, 1, tzinfo=dt.timezone.utc).timestamp() * 1000)
+        t1 = int(dt.datetime(ny, nm, 1, tzinfo=dt.timezone.utc).timestamp() * 1000)
+        out.append((f"{y:04d}-{m:02d}", t0, t1))
+        y, m = ny, nm
+    return out
+
+
+def harvest(out_dir: Path, first: str, last: str, bbox: list[float] | None, kind: str = "all",
+            pause: float = 0.5, log=print) -> int:
+    """Write <out_dir>/<YYYY-MM>.jsonl, one service item per line, for each month. A month whose file exists
+    is skipped (the run resumes where it stopped), except the last one, which is still filling up."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    months = _months(first, last)
+    written = 0
+    for i, (name, t0, t1) in enumerate(months):
+        path = out_dir / f"{name}.jsonl"
+        if path.exists() and i < len(months) - 1:
+            continue
+        rows = harvest_window(t0, t1, bbox, kind, pause, lambda msg: log(f"{name}{msg}"))
+        part = path.with_suffix(".part")
+        part.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        part.replace(path)
+        written += len(rows)
+        log(f"{name}: {len(rows)} services")
+    return written
+
+
+# Hub indexes the ArcGIS Online items organizations publish on their open data sites (cities, counties,
+# states, agencies). Harvested only to mark those items: ArcGIS Online's own search is the list of record.
+HUB_SEARCH_URL = "https://hub.arcgis.com/api/search/v1/collections/all/items"
+_HUB_TYPES = {"feature": ["Feature Service"], "map": ["Map Service"], "all": ["Feature Service", "Map Service"]}
+
+
+def _hub_page(params: dict[str, Any], attempts: int = 4) -> dict[str, Any]:
+    full = f"{HUB_SEARCH_URL}?{urllib.parse.urlencode(params)}"
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            req = urllib.request.Request(full, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                return json.load(resp)
+        except Exception as e:
+            last = e
+            time.sleep(2**attempt)
+    raise ArcGISError(f"{HUB_SEARCH_URL}: {last}")
+
+
+def hub_window(t0: int, t1: int, bbox: list[float] | None, kind: str = "all", pause: float = 0.5,
+               log=lambda msg: None) -> list[str]:
+    """The ids of open data service items created in [t0, t1). Sorted by creation time: without a sort,
+    Hub's pages overlap and skip items."""
+    ids: list[str] = []
+    for t in _HUB_TYPES[kind]:
+        base: dict[str, Any] = {"type": t, "openData": "true", "limit": 100, "sortBy": "properties.created",
+                                "filter": f"created BETWEEN {t0} AND {t1 - 1}"}
+        if bbox:
+            base["bbox"] = ",".join(map(str, bbox))
+        first = _hub_page({**base, "startindex": 1})
+        time.sleep(pause)
+        total = first.get("numberMatched") or 0
+        if total > _CAP - 100 and t1 - t0 > 1000:
+            mid = (t0 + t1) // 2
+            log(f"  hub {t}: {total} items: splitting")
+            ids += hub_window(t0, mid, bbox, "feature" if t == "Feature Service" else "map", pause, log)
+            ids += hub_window(mid, t1, bbox, "feature" if t == "Feature Service" else "map", pause, log)
+            continue
+        features = list(first.get("features") or [])
+        start = 101
+        while start <= total and start + 100 <= _CAP + 1:
+            features += _hub_page({**base, "startindex": start}).get("features") or []
+            time.sleep(pause)
+            start += 100
+        ids += [f["properties"]["id"] for f in features if (f.get("properties") or {}).get("id")]
+    return ids
+
+
+def harvest_hub(out_dir: Path, first: str, last: str, bbox: list[float] | None, kind: str = "all",
+                pause: float = 0.5, log=print) -> int:
+    """Write <out_dir>/hub/<YYYY-MM>.txt: the ids of that month's open data service items, one per line.
+    Resumes like harvest()."""
+    hub = out_dir / "hub"
+    hub.mkdir(parents=True, exist_ok=True)
+    months = _months(first, last)
+    written = 0
+    for i, (name, t0, t1) in enumerate(months):
+        path = hub / f"{name}.txt"
+        if path.exists() and i < len(months) - 1:
+            continue
+        ids = sorted(set(hub_window(t0, t1, bbox, kind, pause, lambda msg: log(f"{name}{msg}"))))
+        part = path.with_suffix(".part")
+        part.write_text("".join(x + "\n" for x in ids))
+        part.replace(path)
+        written += len(ids)
+        log(f"{name}: {len(ids)} open data services (hub)")
+    return written
