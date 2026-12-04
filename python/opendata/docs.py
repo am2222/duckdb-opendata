@@ -126,6 +126,7 @@ def recipe_page(recipe: Recipe, compiled: list[CompiledStream], source: str) -> 
         f"| Tags | {', '.join(f'`{t}`' for t in meta.get('tags') or [])} |",
         f"| License | {_cell(meta.get('license', ''))} |",
         f"| Attribution | {_cell(meta.get('attribution', ''))} |",
+        *([f"| Field definitions | {meta['field_guide']} |"] if meta.get("field_guide") else []),
     ]
     gen = meta.get("generator")
     if gen:

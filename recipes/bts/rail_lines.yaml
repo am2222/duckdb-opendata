@@ -31,6 +31,48 @@ metadata:
       north_american_rail_network_lines:
         title: North American Rail Network Lines
         function: bts_rail_lines
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          FRAARCID: Unique FRA identifier of the rail line segment.
+          FRFRANODE: FRA node number at the topological start of the segment.
+          TOFRANODE: FRA node number at the topological end of the segment.
+          STFIPS: FIPS state code.
+          CNTYFIPS: FIPS county code.
+          STCNTYFIPS: Combined FIPS state and county code.
+          STATEAB: Two-letter postal state abbreviation.
+          COUNTRY: 'Country: US = United States, CA = Canada, MX = Mexico.'
+          FRADISTRCT: 'FRA district: 1 = New England/NY/NJ, 2 = DC/DE/MD/OH/PA/VA/WV, 3 = Southeast, 4 = IL/IN/MI/MN/WI, 5
+            = AR/LA/NM/OK/TX, 6 = CO/IA/KS/MO/NE, 7 = AZ/CA/HI/NV/UT, 8 = Northwest, 99 = outside the U.S.'
+          RROWNER1: Reporting mark of the first railroad responsible for dispatching, maintenance and/or ownership of the
+            line.
+          RROWNER2: Reporting mark of the second railroad, if any, responsible for dispatching, maintenance and/or ownership
+            of the line.
+          RROWNER3: Reporting mark of the third railroad, if any, responsible for dispatching, maintenance and/or ownership
+            of the line.
+          TRKRGHTS1: Reporting mark of the first railroad with trackage rights on the line.
+          TRKRGHTS2: Reporting mark of an additional (2nd) railroad with trackage rights on the line.
+          TRKRGHTS3: Reporting mark of an additional (3rd) railroad with trackage rights on the line.
+          TRKRGHTS4: Reporting mark of an additional (4th) railroad with trackage rights on the line.
+          TRKRGHTS5: Reporting mark of an additional (5th) railroad with trackage rights on the line.
+          TRKRGHTS6: Reporting mark of an additional (6th) railroad with trackage rights on the line.
+          TRKRGHTS7: Reporting mark of an additional (7th) railroad with trackage rights on the line.
+          TRKRGHTS8: Reporting mark of an additional (8th) railroad with trackage rights on the line.
+          TRKRGHTS9: Reporting mark of an additional (9th) railroad with trackage rights on the line.
+          DIVISION: 'Railroad division or region name; #N\A = none.'
+          SUBDIV: 'Railroad subdivision or district name; #N\A = none.'
+          BRANCH: 'Railroad branch or line name; #N\A = none.'
+          YARDNAME: 'Rail yard name; #N\A = none.'
+          PASSNGR: 'Passenger service on the line: A = Amtrak, B = Amtrak and commuter, C = commuter, D = Alaska Railroad,
+            E = intercity HSR and commuter, I = intercity HSR, R = rapid transit, T = tourist/scenic, …'
+          STRACNET: 'Strategic Rail Corridor Network (2018), lines most important to national defense: S = on STRACNET, C
+            = STRACNET connector.'
+          TRACKS: Number of main line tracks.
+          NET: 'Network type: M = main, I = major industrial lead, O = other track, S = passing siding over 4,000 ft, Y =
+            yard, F = rail ferry, X = out of service, A = abandoned, R = removed, T = rail trail.'
+          MILES: Segment length in miles.
+          KM: Segment length in kilometers.
+          TIMEZONE: 'Time zone: E = Eastern, C = Central, M = Mountain, P = Pacific, Z = Arizona, K = Alaska, H = Hawaii.'
+          Shape__Length: Length of the geometry in the service's spatial reference units.
     tests:
     - stream: north_american_rail_network_lines
       config:
@@ -41,6 +83,7 @@ metadata:
     tags:
     - transportation
     - rail
+    field_guide: https://doi.org/10.21949/1528950
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_North_American_Rail_Network_Lines/FeatureServer

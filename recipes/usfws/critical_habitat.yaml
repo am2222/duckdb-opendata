@@ -13,10 +13,6 @@ metadata:
     attribution: U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species
     maintainers:
     - am2222
-    tags:
-    - environment
-    - wildlife
-    - endangered-species
     generator:
       type: arcgis
       url: https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer
@@ -33,8 +29,59 @@ metadata:
     streams:
       final_critical_habitat_features:
         title: Final Critical Habitat Features
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          comname: Legal common name of the species.
+          sciname: Binomial or trinomial scientific name of the species.
+          spcode: 4-character USFWS species code of the species the critical habitat is for (see ECOS).
+          vipcode: 3-character USFWS population code of the listed population the critical habitat is for (e.g. V01, I01).
+          unit: Critical habitat unit code as described in the Federal Register document.
+          subunit: Critical habitat subunit code as described in the Federal Register document.
+          unitname: Critical habitat unit name as described in the Federal Register document.
+          subunitname: Critical habitat subunit name as described in the Federal Register document.
+          status: 'Critical habitat status: Final, Proposed, Exempt / Excluded (Exempt 4a3 or Excluded 4b2), Vacated (by court
+            order).'
+          leadoffice: Cost center code of the lead USFWS office.
+          coopoffice: Cost center code of the cooperating USFWS office ("None" if there is none).
+          coopofmore: Cost center codes of additional cooperating USFWS offices, comma-separated.
+          fedreg: 'Federal Register citation of the critical habitat rule: <volume>FR<first page> (e.g. 60FR26255).'
+          pubdate: Federal Register publication date of the rule, text YYYYMMDD.
+          effectdate: Effective date of the critical habitat designation, text YYYYMMDD.
+          vacatedate: Date the critical habitat designation was vacated, text YYYYMMDD.
+          accuracy: 'Accuracy concerns: Temporal, Seasonal, Tidal, Historical, Source or Other Adjustment (see metadata);
+            "Please check current species specific shapefile" = unknown.'
+          source_id: Identifier used only for USFWS internal purposes.
+          listing_status: 'ESA listing status of the species: Endangered, Threatened, Resolved Taxon.'
+          GlobalID: Globally unique row id assigned by ArcGIS.
+          Shape__Area: Area of the geometry in the service's spatial reference units.
+          Shape__Length: Length of the geometry's boundary in the service's spatial reference units.
       proposed_critical_habitat_features:
         title: Proposed Critical Habitat Features
+        columns:
+          comname: Legal common name of the species.
+          sciname: Binomial or trinomial scientific name of the species.
+          spcode: 4-character USFWS species code of the species the critical habitat is for (see ECOS).
+          vipcode: 3-character USFWS population code of the listed population the critical habitat is for (e.g. V01, I01).
+          unit: Critical habitat unit code as described in the Federal Register document.
+          subunit: Critical habitat subunit code as described in the Federal Register document.
+          unitname: Critical habitat unit name as described in the Federal Register document.
+          status: 'Critical habitat status: Final, Proposed, Exempt / Excluded (Exempt 4a3 or Excluded 4b2), Vacated (by court
+            order).'
+          leadoffice: Cost center code of the lead USFWS office.
+          coopoffice: Cost center code of the cooperating USFWS office ("None" if there is none).
+          coopofmore: Cost center codes of additional cooperating USFWS offices, comma-separated.
+          fedreg: 'Federal Register citation of the critical habitat rule: <volume>FR<first page> (e.g. 60FR26255).'
+          pubdate: Federal Register publication date of the rule, text YYYYMMDD.
+          effectdate: Effective date of the critical habitat designation, text YYYYMMDD.
+          vacatedate: Date the critical habitat designation was vacated, text YYYYMMDD.
+          accuracy: 'Accuracy concerns: Temporal, Seasonal, Tidal, Historical, Source or Other Adjustment (see metadata);
+            "Please check current species specific shapefile" = unknown.'
+          source_id: Identifier used only for USFWS internal purposes.
+          subunitname: Critical habitat subunit name as described in the Federal Register document.
+          listing_status: 'ESA listing status of the species: Endangered, Threatened, Resolved Taxon.'
+          GlobalID: Globally unique row id assigned by ArcGIS.
+          Shape__Area: Area of the geometry in the service's spatial reference units.
+          Shape__Length: Length of the geometry's boundary in the service's spatial reference units.
     tests:
     - stream: final_critical_habitat_features
       config:
@@ -48,6 +95,11 @@ metadata:
       min_rows: 1
       columns:
         geometry: GEOMETRY
+    tags:
+    - environment
+    - wildlife
+    - endangered-species
+    field_guide: https://www.fws.gov/sites/default/files/documents/FWS_Critical_Habitat_Spatial_Data_Specifications_2020.pdf
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer

@@ -80,6 +80,29 @@ metadata:
 The name must be lower_snake_case and be the recipe id or start with it followed by `_`, so a recipe can't take
 a name that belongs to another recipe or to DuckDB. `opendata build` fails when two streams name the same function.
 
+## Column descriptions
+
+Describe every column a user would have to guess at: what the value is, its unit, and the main codes of a
+coded field. Descriptions show in the reference pages, in `opendata_describe()`, and in what search reads.
+
+In an API recipe they are the `description` of each property in the stream's schema. When the schema is
+generated (ArcGIS), write them under `metadata.opendata.streams.<stream>.columns` instead, which `sync` keeps,
+and link the official data dictionary you took them from:
+
+```yaml
+metadata:
+  opendata:
+    field_guide: https://www.fhwa.dot.gov/bridge/mtguide.pdf
+    streams:
+      national_bridge_inventory:
+        columns:
+          YEAR_BUILT_027: "Year the bridge was built (item 27)."
+```
+
+A description there replaces the schema's, and naming a column the stream doesn't have fails the build. In a
+Data Package, describe each field in the resource's `schema.fields[].description`, and put the link in
+`opendata.field_guide`. Take definitions from the publisher's own dictionary, never a guess.
+
 ## Tags
 
 Every recipe has tags: `metadata.opendata.tags` in an API recipe, `keywords` in a Data Package. They are

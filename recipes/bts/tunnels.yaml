@@ -31,6 +31,108 @@ metadata:
       national_tunnel_inventory:
         title: National Tunnel Inventory
         function: bts_tunnels
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          tunnel_number_i1: Unique tunnel number assigned by the agency per its own policy; does not change once assigned
+            (SNTI item I.1, up to 15 characters).
+          tunnel_name_i2: Tunnel name assigned by the agency, e.g. 'Fort Pitt Tunnel'; blank if unnamed (item I.2).
+          state_code_i3: FIPS state code where the tunnel is located, e.g. 06 = California, 42 = Pennsylvania, 72 = Puerto
+            Rico (item I.3).
+          county_code_i4: FIPS code of the county, parish or borough where the tunnel is located (item I.4).
+          place_code_i5: FIPS place code of the city, town, township, village or census-designated place where the tunnel
+            is located; 0 if none (item I.5).
+          highway_district_i6: State DOT district or region number/abbreviation where the tunnel is located, e.g. 06, NW (item
+            I.6).
+          route_number_i7: Route number of the route carried by the tunnel, including letters that are part of it (e.g. 35W);
+            0 for roads without route numbers (item I.7).
+          route_direction_i8: 'Route direction of the route carried (item I.8): 0 = two route directions (undivided, or both
+            directions of a divided highway), 1 = North, 2 = East, 3 = South, 4 = West.'
+          route_type_i9: 'Route type (item I.9): 1 = Interstate, 2 = U.S. numbered highway, 3 = State highway, 4 = County
+            highway, 5 = City street, 6 = Federal lands road, 7 = State lands road, 8 = Other (incl. toll roads).'
+          facility_carried_i10: Name of the facility carried through the tunnel, e.g. 'Interstate 90 - Massachusetts Turnpike'
+            (item I.10).
+          lrs_route_id_i11: Linear referencing system (LRS) route ID as reported by the State to HPMS; blank if not available
+            (item I.11).
+          lrs_mile_point_i12: LRS mile point of the tunnel portal with the lowest mile point, in miles to the nearest thousandth,
+            consistent with HPMS (item I.12).
+          portal_latitude_i13: Latitude of the tunnel portal in decimal degrees (NAD 83), at the LRS mile point location (item
+            I.13).
+          portal_longitude_i14: Longitude of the tunnel portal in decimal degrees (NAD 83), at the LRS mile point location
+            (item I.14).
+          border_state_i15: For border tunnels, the neighboring State's FIPS code, or CA = Canada, MX = Mexico; blank otherwise
+            (item I.15).
+          border_financial_resp_i16: For border tunnels, total percent financial responsibility of all entities within this
+            State (item I.16).
+          border_tunnel_number_i17: For border tunnels, the neighboring State's tunnel number (item I.17).
+          border_inspection_resp_i18: 'For border tunnels, inspection responsibility of entities within this State (item I.18):
+            0 = none, 1 = shared with bordering State or country, 2 = full.'
+          year_built_a1: Year construction was completed and the tunnel could carry traffic (first phase for phased construction)
+            (item A.1).
+          year_rehabilitated_a2: Year the most recent rehabilitation of the tunnel was completed; 0 if never rehabilitated
+            (item A.2).
+          total_number_of_lanes_a3: Number of highway traffic lanes carried through the tunnel (item A.3).
+          adt_a4: Annual average daily traffic (vehicles/day, all traffic including trucks) for the route, most recent count
+            (item A.4).
+          adtt_a5: Annual average daily truck traffic (FHWA vehicle classes 4-13) for the route, most recent count (item A.5).
+          detour_length_a7: 'Detour length in miles: total additional travel if the tunnel were closed; 1 for multiple-bore
+            tunnels where another bore can be used; 999 = no detour exists (item A.7).'
+          service_in_tunnel_a8: 'Type of service in the tunnel (item A.8): 1 = Highway, 2 = Highway and railroad, 3 = Highway
+            and pedestrian, 4 = Highway, railroad and pedestrian, 5 = Other.'
+          owner_c1: 'Agency that owns the tunnel (item C.1): 1 = State highway agency, 2 = County, 3 = Town/township, 4 =
+            City/municipal, 26 = Private, 27 = Railroad, 31 = State toll authority, 32 = Local toll authority, 60-79 = Federal
+            agencies, 80 = Unknown, ...'
+          operator_c2: Type of agency with primary maintenance responsibility for the tunnel, using the owner codes of item
+            C.1 (item C.2).
+          direction_of_traffic_c3: 'Direction of traffic (item C.3): 0 = highway traffic not carried, 1 = one-way, 2 = two-way,
+            3 = variable, 4 = one-lane two-way.'
+          toll_c4: 'Toll status (item C.4): 0 = no tolls, 1 = toll tunnel, 2 = on toll route.'
+          nhs_designation_c5: 'Whether the route is on the National Highway System (item C.5): 0 = no, 1 = yes.'
+          strahnet_designation_c6: 'Whether the route is on the Strategic Highway Network, connectors included (item C.6):
+            0 = no, 1 = yes.'
+          functional_classification_c7: 'Functional classification of the route (item C.7): 1 = Interstate, 2 = Principal
+            arterial - other freeways and expressways, 3 = Principal arterial - other, 4 = Minor arterial, 5 = Major collector,
+            6 = Minor collector, 7 = Local.'
+          urban_code_c8: HPMS urbanized area code; 99999 = rural (population under 5,000), 99998 = small urban area (5,000-49,999)
+            (item C.8).
+          tunnel_length_g1: Tunnel length along the roadway centerline, in feet; for multiple bores reported as one tunnel,
+            the longest bore (item G.1).
+          roadway_width_curb_to_curb_g3: Most restrictive minimum distance between curbs or rails on the mainline tunnel roadway,
+            in feet (item G.3).
+          left_sidewalk_width_g4: Minimum width of the left sidewalk from tunnel liner face to curb face, in feet; 0 if none
+            (item G.4).
+          right_sidewalk_width_g5: Minimum width of the right sidewalk from tunnel liner face to curb face, in feet; 0 if
+            none (item G.5).
+          routine_inspection_interval_d3: Number of months between designated routine inspections (item D.3).
+          in_depth_inspection_d4: 'Whether an in-depth inspection is scheduled (item D.4): 0 = not scheduled, 1 = scheduled.'
+          damage_inspection_d5: 'Whether a damage inspection was performed since the previous routine inspection (item D.5):
+            0 = no, 1 = yes.'
+          special_inspection_d6: 'Whether a special inspection is scheduled (item D.6): 0 = not scheduled, 1 = scheduled.'
+          load_rating_method_l1: 'Load rating method (item L.1): 0 = field evaluation/engineering judgment, 1 = Load Factor,
+            2 = Allowable Stress, 3 = LRFR, 4 = Load testing, 5 = no rating performed, A = assigned rating, N = load rating
+            not required.'
+          inventory_load_rating_factor_l2: Inventory load rating factor for the AASHTO HS-20 or HL-93 loading (item L.2). Most tunnels have 0 here; a few values above 10 look like tons, not factors.
+          operating_load_rating_factor_l3: Operating load rating factor for the AASHTO HS-20 or HL-93 loading (item L.3). Most tunnels have 0 here; a few values above 10 look like tons, not factors.
+          tunnel_load_posting_status_l4: 'Load posting status (item L.4): A = no restriction, B = posting recommended but
+            not implemented, D = would be posted/closed but for temporary shoring, E = temporary structure in place, G = new,
+            not open, K = closed, P = weight-limit posted, R = other load restriction posted.'
+          posting_load_gross_l5: Gross weight limit on the load posting sign, in U.S. tons (item L.5).
+          posting_load_axle_l6: Axle weight limit on the load posting sign, in U.S. tons (item L.6).
+          posting_load_type_3_l7: Posted weight limit for the AASHTO Type 3 vehicle or State equivalent, in U.S. tons (item
+            L.7).
+          posting_load_type_33_l9: Posted weight limit for the AASHTO Type 3-3 vehicle or State equivalent, in U.S. tons (item
+            L.9).
+          height_restriction_l10: 'Whether the tunnel has a height restriction (item L.10): 0 = no, 1 = yes.'
+          other_restrictions_l12: 'Whether the tunnel has a restriction other than load posting, height or hazardous material,
+            e.g. width or police escort (item L.12): 0 = no, 1 = yes.'
+          under_navigable_waterway_n1: 'Whether a navigable waterway is above the tunnel (item N.1): 0 = no, 1 = yes.'
+          navigable_waterway_clearance_n2: Minimum navigation vertical clearance above the tunnel or its protection system
+            per the navigation permit, in feet; 0 if not under a navigable waterway (item N.2).
+          number_of_bores_s1: Number of bores in the tunnel (item S.1).
+          tunnel_shape_s2: 'Tunnel shape (item S.2): 1 = Oval, 2 = Horseshoe, 3 = Rectangular, 4 = Circular.'
+          portal_shapes_s3: 'Portal shape (item S.3): 1 = Oval, 2 = Horseshoe, 3 = Rectangular, 4 = Circular, 5 = Other.'
+          ground_conditions_s4: 'Ground conditions around the tunnel (item S.4): 1 = Soil, 2 = Rock, 3 = Mixed face.'
+          complex_s5: 'Whether the tunnel is complex, i.e. has advanced or unique structural elements or functional systems
+            (item S.5): 0 = not complex, 1 = complex.'
     tests:
     - stream: national_tunnel_inventory
       config:
@@ -42,6 +144,7 @@ metadata:
     - transportation
     - infrastructure
     - tunnels
+    field_guide: https://www.fhwa.dot.gov/bridge/inspection/tunnel/snti/hif15006.pdf
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Tunnel_Inventory/FeatureServer

@@ -29,6 +29,116 @@ metadata:
       fatality_analysis_reporting_system_fars_final_release_accidents:
         title: Fatality Analysis Reporting System (FARS) Final Release - Accidents
         function: bts_fatal_crashes
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          STATE: State of the crash, GSA geographic location code (FIPS-equivalent), e.g. 1 = Alabama, 6 = California, 48
+            = Texas.
+          STATENAME: Name of the state of the crash.
+          ST_CASE: 'Unique case number of the crash: 2-digit state code followed by a 4-digit case number; key for joining
+            other FARS files of the same year.'
+          PEDS: Number of person forms for people not in motor vehicles (non-occupants) in the crash.
+          PERNOTMVIT: Number of non-motorists in the crash (pedestrians, cyclists, occupants of vehicles not in transport,
+            and other non-motorists).
+          VE_TOTAL: Number of motor vehicles in the crash, in transport and not in transport (parked/working).
+          VE_FORMS: Number of motor vehicles in transport involved in the crash; legally parked vehicles are excluded.
+          PVH_INVL: Number of parked and working vehicles involved in the crash.
+          PERSONS: Number of person forms for motor vehicle occupants in the crash.
+          PERMVIT: Number of motorists in the crash (drivers, passengers and unknown occupants of motor vehicles in transport).
+          COUNTY: County of the crash, GSA geographic location code; 0 = not applicable, 997 = other, 998 = not reported,
+            999 = unknown.
+          COUNTYNAME: Text label for COUNTY.
+          CITY: City of the crash, GSA geographic location code; 0 = not applicable, 9997 = other, 9898 = not reported, 9999
+            = unknown.
+          CITYNAME: Text label for CITY.
+          MONTH: Month of the crash, 1-12.
+          MONTHNAME: Text label for MONTH.
+          DAY: Day of the month of the crash, 1-31.
+          DAYNAME: Text label for DAY.
+          DAY_WEEK: 'Day of the week of the crash: 1 = Sunday, 2 = Monday, … 7 = Saturday.'
+          DAY_WEEKNAME: Text label for DAY_WEEK.
+          YEAR: Year of the crash.
+          HOUR: Hour of the crash, 0-23; 99 = unknown.
+          HOURNAME: Text label for HOUR.
+          MINUTE: Minute after the hour of the crash, 0-59; 99 = unknown.
+          MINUTENAME: Text label for MINUTE.
+          TWAY_ID: 'Trafficway on which the crash occurred: posted number, assigned number or common name.'
+          TWAY_ID2: Second trafficway identifier, for intersection and intersection-related crashes.
+          ROUTE: 'Route signing of the trafficway: 1 = Interstate, 2 = U.S. highway, 3 = state highway, 4 = county, 5 = township,
+            6 = municipal, … 96 = not in state inventory, 99 = unknown/not reported.'
+          ROUTENAME: Text label for ROUTE.
+          RUR_URB: 'Rural/urban classification of the trafficway segment: 1 = rural, 2 = urban, 6 = not in state inventory,
+            8 = not reported, 9 = unknown.'
+          RUR_URBNAME: Text label for RUR_URB.
+          FUNC_SYS: 'Functional classification of the trafficway segment: 1 = Interstate, 2 = other freeways and expressways,
+            3 = other principal arterial, 4 = minor arterial, 5 = major collector, 6 = minor collector, 7 = local, 96/98/99
+            = not in inventory/not reported/unknown.'
+          FUNC_SYSNAME: Text label for FUNC_SYS.
+          RD_OWNER: 'Legal owner of the trafficway segment: 1 = state highway agency, 2 = county, 3 = town/township, 4 = city/municipal,
+            26 = private, 31 = state toll road, … 98 = not reported, 99 = unknown.'
+          RD_OWNERNAME: Text label for RD_OWNER.
+          NHS: 'Whether the crash occurred on the National Highway System: 0 = no, 1 = yes, 9 = unknown.'
+          NHSNAME: Text label for NHS.
+          SP_JUR: 'Special jurisdiction of the crash location: 0 = none, 1 = National Park Service, 2 = military, 3 = Indian
+            reservation, 4 = college/university campus, 5 = other federal property, 8 = other, 9 = unknown.'
+          SP_JURNAME: Text label for SP_JUR.
+          MILEPT: Milepoint nearest the crash, in tenths of a mile (12345 = 1234.5); 0 = none, 99998 = not reported, 99999
+            = unknown.
+          MILEPTNAME: Text label for MILEPT.
+          LATITUDE: Crash latitude in decimal degrees; 77.7777 = not reported, 88.8888 = not available, 99.9999 = reported
+            as unknown.
+          LATITUDENAME: Text label for LATITUDE.
+          LONGITUD: Crash longitude in decimal degrees; 777.7777 = not reported, 888.8888 = not available, 999.9999 = reported
+            as unknown.
+          LONGITUDNAME: Text label for LONGITUD.
+          HARM_EV: 'First injury- or damage-producing event of the crash: 1 = rollover, 8 = pedestrian, 9 = pedalcyclist,
+            12 = motor vehicle in transport, 14 = parked vehicle, 42 = tree, … 99 = unknown.'
+          HARM_EVNAME: Text label for HARM_EV.
+          MAN_COLL: 'Manner of collision of the first harmful event: 0 = not a collision with a motor vehicle in transport,
+            1 = front-to-rear, 2 = front-to-front, 6 = angle, 7 = sideswipe same direction, 8 = sideswipe opposite direction,
+            … 98/99 = not reported/unknown.'
+          MAN_COLLNAME: Text label for MAN_COLL.
+          RELJCT1: 'Whether the first harmful event was within an interchange area: 0 = no, 1 = yes, 8 = not reported, 9 =
+            reported as unknown.'
+          RELJCT1NAME: Text label for RELJCT1.
+          RELJCT2: 'Crash location relative to a junction: 1 = non-junction, 2 = intersection, 3 = intersection related, 4
+            = driveway access, 5 = ramp related, 6 = railway grade crossing, … 98/99 = not reported/unknown.'
+          RELJCT2NAME: Text label for RELJCT2.
+          TYP_INT: 'Type of intersection: 1 = not an intersection, 2 = four-way, 3 = T, 4 = Y, 5 = traffic circle, 6 = roundabout,
+            7 = five-point or more, 10 = L, 11 = other, 98/99 = not reported/unknown.'
+          TYP_INTNAME: Text label for TYP_INT.
+          REL_ROAD: 'Location of the first harmful event relative to the trafficway: 1 = on roadway, 2 = shoulder, 3 = median,
+            4 = roadside, 5 = outside trafficway, 7 = parking lane/zone, 8 = gore, … 98/99 = not reported/unknown.'
+          REL_ROADNAME: Text label for REL_ROAD.
+          WRK_ZONE: 'Work zone at the first harmful event: 0 = none, 1 = construction, 2 = maintenance, 3 = utility, 4 = work
+            zone, type unknown.'
+          WRK_ZONENAME: Text label for WRK_ZONE.
+          LGT_COND: 'Light condition at the time of the crash: 1 = daylight, 2 = dark - not lighted, 3 = dark - lighted, 4
+            = dawn, 5 = dusk, 6 = dark - unknown lighting, 7 = other, 8/9 = not reported/unknown.'
+          LGT_CONDNAME: Text label for LGT_COND.
+          WEATHER: 'Prevailing atmospheric conditions: 1 = clear, 2 = rain, 3 = sleet/hail, 4 = snow, 5 = fog/smog/smoke,
+            10 = cloudy, 11 = blowing snow, 12 = freezing rain, … 98/99 = not reported/unknown.'
+          WEATHERNAME: Text label for WEATHER.
+          SCH_BUS: 'Whether a school bus (or vehicle functioning as one) is related to the crash: 0 = no, 1 = yes.'
+          SCH_BUSNAME: Text label for SCH_BUS.
+          RAIL: FRA rail grade crossing id (six digits and a letter) if the crash occurred in or near a crossing; 0000000
+            = not applicable, 9999999 = unknown.
+          RAILNAME: Text label for RAIL.
+          NOT_HOUR: Hour emergency medical service was notified, 0-23; 88 = not applicable or not notified, 99 = unknown.
+          NOT_HOURNAME: Text label for NOT_HOUR.
+          NOT_MIN: Minute EMS was notified, 0-59; 88 = not applicable or not notified, 98 = unknown if notified, 99 = unknown.
+          NOT_MINNAME: Text label for NOT_MIN.
+          ARR_HOUR: Hour EMS arrived at the crash scene, 0-23; 88 = not applicable or not notified, 99 = unknown.
+          ARR_HOURNAME: Text label for ARR_HOUR.
+          ARR_MIN: Minute EMS arrived at the scene, 0-59; 88 = not applicable or not notified, 97 = officially cancelled,
+            98 = unknown if arrived, 99 = unknown.
+          ARR_MINNAME: Text label for ARR_MIN.
+          HOSP_HR: Hour EMS arrived at the treatment facility with crash victims, 0-23; 88 = not applicable or not notified,
+            99 = unknown.
+          HOSP_HRNAME: Text label for HOSP_HR.
+          HOSP_MN: Minute EMS arrived at the treatment facility, 0-59; 88 = not applicable, 96 = terminated transport, 97
+            = officially cancelled, 98 = unknown if transported, 99 = unknown.
+          HOSP_MNNAME: Text label for HOSP_MN.
+          FATALS: Number of people fatally injured in the crash.
     tests:
     - stream: fatality_analysis_reporting_system_fars_final_release_accidents
       config:
@@ -40,6 +150,7 @@ metadata:
     - transportation
     - safety
     - crashes
+    field_guide: https://crashstats.nhtsa.dot.gov/Api/Public/ViewPublication/813794
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Fatality_Analysis_Reporting_System_FinalRelease_Accidents/FeatureServer

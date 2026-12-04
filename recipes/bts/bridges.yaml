@@ -31,6 +31,263 @@ metadata:
       national_bridge_inventory:
         title: National Bridge Inventory
         function: bts_bridges
+        columns:
+          OBJECTID: Row id assigned by ArcGIS.
+          STATE_CODE_001: State where the bridge is located, as a 2-digit FIPS state code (item 1; the Coding Guide's 3-digit
+            code is FIPS plus an FHWA region digit), e.g. 06 = California, 36 = New York, 72 = Puerto Rico.
+          STRUCTURE_NUMBER_008: Official structure number assigned by the reporting agency; unique within the state and the
+            same on the 'on' and all 'under' records of a structure (item 8, up to 15 characters).
+          RECORD_TYPE_005A: 'Inventory route record type (item 5A): 1 = route carried on the structure; 2 = single route under
+            the structure; A-Z = first, second, ... of multiple routes under the structure.'
+          ROUTE_PREFIX_005B: 'Route signing prefix of the inventory route (item 5B): 1 = Interstate, 2 = U.S. numbered highway,
+            3 = State highway, 4 = County highway, 5 = City street, 6 = Federal lands road, 7 = State lands road, 8 = Other
+            (incl. toll roads).'
+          SERVICE_LEVEL_005C: 'Designated level of service of the inventory route (item 5C): 0 = none of these, 1 = Mainline,
+            2 = Alternate, 3 = Bypass, 4 = Spur, 6 = Business, 7 = Ramp/wye/connector, 8 = Service or unclassified frontage
+            road.'
+          ROUTE_NUMBER_005D: Route number of the inventory route, 5 characters, right-justified with leading zeros; 00000
+            for roads without route numbers (item 5D).
+          DIRECTION_005E: 'Directional suffix of the inventory route number (item 5E): 0 = not applicable, 1 = North, 2 =
+            East, 3 = South, 4 = West.'
+          HIGHWAY_DISTRICT_002: Highway agency (State or Federal) district in which the bridge is located, 2-character code
+            (item 2).
+          COUNTY_CODE_003: FIPS county (parish) code of the bridge location, 3 digits (item 3).
+          PLACE_CODE_004: FIPS place code of the city, town, township, village or other census-designated place where the
+            bridge is located; all zeros if none (item 4).
+          FEATURES_DESC_006A: Name(s) of the features intersected by the structure, e.g. 'I 81, US 51, MILL ROAD' or 'MISSISSIPPI
+            RIVER'; for 'under' records, the route/features under the structure (item 6A, up to 24 characters).
+          CRITICAL_FACILITY_006B: Critical facility indicator (item 6B); no longer coded per FHWA errata, so it is blank.
+          FACILITY_CARRIED_007: Facility carried on the structure, e.g. 'US 66', 'MAIN STREET', 'C & O RAILROAD' (item 7,
+            up to 18 characters).
+          LOCATION_009: Narrative description of the bridge location keyed to a distinguishable feature, e.g. '6 km SW. OF
+            RICHMOND' (item 9, up to 25 characters).
+          MIN_VERT_CLR_010: Minimum vertical clearance over the inventory route (on or under the structure), in meters; 99.99
+            means no restriction or 30 m or more (item 10).
+          KILOPOINT_011: Linear referencing system kilometerpoint of the bridge on the inventory route, in kilometers, consistent
+            with HPMS; 0 when not provided (item 11).
+          BASE_HWY_NETWORK_012: 'Whether the inventory route is on the Base Highway Network (NHS, principal arterial and rural
+            minor arterial mainline): 0 = not on, 1 = on (item 12).'
+          LRS_INV_ROUTE_013A: State linear referencing system (LRS) inventory route number as reported to HPMS, 10 characters;
+            blank if item 12 is 0 (item 13A).
+          SUBROUTE_NO_013B: LRS subroute number identifying route portions with duplicate kilometerpoints, 2 digits; 00 if
+            none (item 13B).
+          LAT_016: Latitude of the bridge as DDMMSSss (degrees, minutes, seconds to hundredths, no separators), e.g. 35271855
+            = 35°27'18.55" (item 16).
+          LONG_017: Longitude of the bridge as DDDMMSSss (degrees, minutes, seconds to hundredths; west longitude, no sign),
+            e.g. 081055065 = 81°5'50.65" (item 17).
+          DETOUR_KILOS_019: 'Bypass/detour length in kilometers: total additional travel if the bridge were closed; 0 = ground-level
+            bypass available, 199 = 199 km or more (item 19).'
+          TOLL_020: 'Toll status (item 20): 1 = toll bridge, 2 = on toll road, 3 = on free road, 4 = on Interstate toll segment
+            under Secretarial Agreement, 5 = toll bridge segment under Secretarial Agreement.'
+          MAINTENANCE_021: 'Type of agency primarily responsible for maintaining the structure (item 21): 01 = State highway
+            agency, 02 = County, 03 = Town/township, 04 = City/municipal, 26 = Private, 27 = Railroad, 31 = State toll authority,
+            60-79 = Federal agencies, 80 = Other/unknown, ...'
+          OWNER_022: 'Type of agency that is the primary owner of the structure, same codes as item 21 (item 22): 01 = State
+            highway agency, 02 = County, 03 = Town/township, 04 = City/municipal, 26 = Private, 27 = Railroad, 31 = State
+            toll authority, 60-79 = Federal agencies, ...'
+          FUNCTIONAL_CLASS_026: 'Functional class of the inventory route (item 26). Rural: 01 = Interstate, 02 = Other princ.
+            arterial, 06 = Minor arterial, 07 = Major collector, 08 = Minor collector, 09 = Local; urban: 11 = Interstate,
+            12 = Other freeway/expressway, 14 = Other princ. arterial, 16 = Minor arterial, 17 = Collector, 19 = Local.'
+          YEAR_BUILT_027: Year construction of the structure was completed; a best estimate if unknown (item 27).
+          TRAFFIC_LANES_ON_028A: Number of highway traffic lanes carried on the structure (item 28A).
+          TRAFFIC_LANES_UND_028B: Number of highway traffic lanes under the structure; for 'on' records the total of all inventoried
+            routes under it (item 28B).
+          ADT_029: Average daily traffic volume (vehicles/day, trucks included) for the inventory route, most recent count
+            (item 29).
+          YEAR_ADT_030: Year the average daily traffic in item 29 represents (item 30).
+          DESIGN_LOAD_031: 'Live load the structure was designed for (item 31): 1 = H 10, 2 = H 15, 3 = HS 15, 4 = H 20, 5
+            = HS 20, 6 = HS 20+Mod, 7 = Pedestrian, 8 = Railroad, 9 = HS 25 or greater, A = HL 93, B = greater than HL 93,
+            C = Other, 0 = Unknown.'
+          APPR_WIDTH_MT_032: Normal usable width of the approach roadway (traffic lanes plus shoulders), in meters; the most
+            restrictive approach (item 32).
+          MEDIAN_CODE_033: 'Bridge median (item 33): 0 = no median, 1 = open median, 2 = closed median (no barrier), 3 = closed
+            median with non-mountable barriers.'
+          DEGREES_SKEW_034: Skew angle between the centerline of a pier and a line normal to the roadway centerline, in degrees;
+            99 = major variation in skews (item 34).
+          STRUCTURE_FLARED_035: 'Whether the structure width varies (flared): 0 = no flare, 1 = yes, flared (item 35).'
+          RAILINGS_036A: 'Bridge railings meet currently acceptable standards (item 36A): 0 = do not meet or required but
+            none provided, 1 = meet standards, N = not applicable/not required.'
+          TRANSITIONS_036B: 'Transitions from approach guardrail to bridge railing meet currently acceptable standards (item
+            36B): 0 = no, 1 = yes, N = not applicable.'
+          APPR_RAIL_036C: 'Approach guardrail meets currently acceptable standards (item 36C): 0 = no, 1 = yes, N = not applicable.'
+          APPR_RAIL_END_036D: 'Approach guardrail ends meet currently acceptable standards (item 36D): 0 = no, 1 = yes, N
+            = not applicable.'
+          HISTORY_037: 'Historical significance (item 37): 1 = on the National Register of Historic Places, 2 = eligible,
+            3 = possibly eligible or on a State/local register, 4 = not determinable, 5 = not eligible.'
+          NAVIGATION_038: 'Navigation control (item 38): N = no waterway, 0 = no navigation control (bridge permit not required),
+            1 = navigation control (bridge permit required).'
+          NAV_VERT_CLR_MT_039: Minimum navigation vertical clearance allowed by the navigation permit, in meters (lift bridges
+            in the raised position); 0 if no navigation control (item 39).
+          NAV_HORR_CLR_MT_040: Navigation horizontal clearance shown on the navigation permit, in meters; 0 if no navigation
+            control (item 40).
+          OPEN_CLOSED_POSTED_041: 'Operational status (item 41): A = open, no restriction; B = posting recommended but not
+            implemented; D = open only due to temporary shoring; E = temporary structure in place; G = new, not yet open;
+            K = closed to all traffic; P = posted for load; R = posted for other restriction.'
+          SERVICE_ON_042A: 'Type of service on the bridge (item 42A): 1 = Highway, 2 = Railroad, 3 = Pedestrian-bicycle, 4
+            = Highway-railroad, 5 = Highway-pedestrian, 6 = Overpass at interchange/second level, 7 = Third level, 8 = Fourth
+            level, 9 = Building or plaza, 0 = Other.'
+          SERVICE_UND_042B: 'Type of service under the bridge (item 42B): 1 = Highway, 2 = Railroad, 3 = Pedestrian-bicycle,
+            4 = Highway-railroad, 5 = Waterway, 6 = Highway-waterway, 7 = Railroad-waterway, 8 = Highway-waterway-railroad,
+            9 = Relief for waterway, 0 = Other.'
+          STRUCTURE_KIND_043A: 'Main span material/design (item 43A): 1 = Concrete, 2 = Concrete continuous, 3 = Steel, 4
+            = Steel continuous, 5 = Prestressed concrete, 6 = Prestressed concrete continuous, 7 = Wood/timber, 8 = Masonry,
+            9 = Aluminum/wrought or cast iron, 0 = Other.'
+          STRUCTURE_TYPE_043B: 'Main span type of design/construction (item 43B): 01 = Slab, 02 = Stringer/multi-beam or girder,
+            03 = Girder and floorbeam, 04 = Tee beam, 05/06 = Box beam, 09/10 = Truss, 11/12 = Arch, 13 = Suspension, 19 =
+            Culvert, ...'
+          APPR_KIND_044A: 'Approach spans material/design, same codes as item 43A (item 44A): 1 = Concrete, 3 = Steel, 5 =
+            Prestressed concrete, 7 = Wood/timber, ...; 0 when not applicable.'
+          APPR_TYPE_044B: Approach spans type of design/construction, same codes as item 43B plus 20 = mixed types (item 44B);
+            00 when not applicable.
+          MAIN_UNIT_SPANS_045: Number of spans in the main or major unit (item 45).
+          APPR_SPANS_046: Number of approach spans, or spans of material different from the main unit (item 46).
+          HORR_CLR_MT_047: Total horizontal clearance for the inventory route between restrictive features (curbs, rails,
+            walls, piers), in meters; 99.9 = 100 m or more (item 47).
+          MAX_SPAN_LEN_MT_048: Length of the maximum span, measured along the bridge centerline, in meters (item 48).
+          STRUCTURE_LEN_MT_049: Length of roadway supported on the structure (back to back of abutment backwalls), in meters;
+            culverts and tunnels along the roadway centerline (item 49).
+          LEFT_CURB_MT_050A: Width of the left curb or sidewalk, in meters; left relative to the direction of inventory (item
+            50A).
+          RIGHT_CURB_MT_050B: Width of the right curb or sidewalk, in meters; right relative to the direction of inventory
+            (item 50B).
+          ROADWAY_WIDTH_MT_051: 'Bridge roadway width curb-to-curb: most restrictive minimum distance between curbs or rails,
+            in meters; 0 for roadway on fill over a culvert (item 51).'
+          DECK_WIDTH_MT_052: Deck width out-to-out, in meters (lateral clearance between superstructure members for through
+            structures); 0 for roadway on fill over a culvert (item 52).
+          VERT_CLR_OVER_MT_053: Minimum vertical clearance over the bridge roadway (including shoulders) to any superstructure
+            restriction, in meters; 99.99 = no restriction or 30 m or more (item 53).
+          VERT_CLR_UND_REF_054A: 'Reference feature for the minimum vertical underclearance (item 54A): H = highway beneath
+            structure, R = railroad beneath structure, N = feature not a highway or railroad.'
+          VERT_CLR_UND_054B: Minimum vertical underclearance from the roadway or railroad track beneath to the underside of
+            the superstructure, in meters; 0 if the feature is not a highway or railroad (item 54B).
+          LAT_UND_REF_055A: 'Reference feature for the minimum lateral underclearance on the right (item 55A): H = highway
+            beneath structure, R = railroad beneath structure, N = feature not a highway or railroad.'
+          LAT_UND_MT_055B: Minimum lateral underclearance on the right, from the roadway edge or track centerline to the nearest
+            substructure unit, rigid barrier or steep slope, in meters (item 55B).
+          LEFT_LAT_UND_MT_056: Minimum lateral underclearance on the left (median side) for divided highways, one-way streets
+            and ramps, in meters; 0 = not applicable (item 56).
+          DECK_COND_058: 'Deck condition rating (item 58): 9 = excellent, 8 = very good, 7 = good, 6 = satisfactory, 5 = fair,
+            4 = poor, 3 = serious, 2 = critical, 1 = imminent failure, 0 = failed, N = not applicable (e.g. culverts).'
+          SUPERSTRUCTURE_COND_059: 'Superstructure condition rating (item 59): 9 = excellent, 8 = very good, 7 = good, 6 =
+            satisfactory, 5 = fair, 4 = poor, 3 = serious, 2 = critical, 1 = imminent failure, 0 = failed, N = not applicable
+            (culverts).'
+          SUBSTRUCTURE_COND_060: 'Substructure (piers, abutments, piles, footings) condition rating (item 60): 9 = excellent,
+            8 = very good, 7 = good, 6 = satisfactory, 5 = fair, 4 = poor, 3 = serious, 2 = critical, 1 = imminent failure,
+            0 = failed, N = not applicable (culverts).'
+          CHANNEL_COND_061: Channel and channel protection condition rating, 9 (no deficiencies) down to 0 (bridge closed
+            because of channel failure, replacement necessary); N = not over a waterway (item 61).
+          CULVERT_COND_062: Culvert condition rating, 9 (no deficiencies) down to 0 (bridge closed, replacement necessary);
+            N = structure is not a culvert (item 62).
+          OPR_RATING_METH_063: 'Load rating method for the operating rating (item 63): 0 = field evaluation/engineering judgment,
+            1 = Load Factor, 2 = Allowable Stress, 3 = LRFR, 4 = Load testing, 5 = no rating performed, 6-8 = LF/AS/LRFR as
+            rating factor, A-F = assigned ratings.'
+          OPERATING_RATING_064: 'Operating rating: absolute maximum permissible load for the rating vehicle, in metric tons
+            of total vehicle mass (MS loading); 99.9 = structure under fill not affected by live load (item 64).'
+          INV_RATING_METH_065: 'Load rating method for the inventory rating (item 65): 0 = field evaluation/engineering judgment,
+            1 = Load Factor, 2 = Allowable Stress, 3 = LRFR, 4 = Load testing, 5 = no rating performed, 6-8 = LF/AS/LRFR as
+            rating factor, A-F = assigned ratings.'
+          INVENTORY_RATING_066: 'Inventory rating: load level the structure can safely carry for an indefinite period, in
+            metric tons of total vehicle mass (MS loading); 99.9 = structure under fill not affected by live load (item 66).'
+          STRUCTURAL_EVAL_067: 'Structural evaluation appraisal rating computed by FHWA from items 59, 60, 62 and the inventory
+            rating vs. ADT (item 67): 9 = superior to desirable criteria ... 4 = meets minimum tolerable limits, 3 = intolerable,
+            correct, 2 = intolerable, replace, 0 = closed.'
+          DECK_GEOMETRY_EVAL_068: 'Deck geometry appraisal rating computed by FHWA from curb-to-curb width and vertical clearance
+            over the deck (item 68): 9 = superior to desirable criteria ... 4 = meets minimum tolerable limits, 3 = intolerable,
+            correct, 2 = intolerable, replace, 0 = closed.'
+          UNDCLRENCE_EVAL_069: 'Vertical and horizontal underclearance appraisal rating computed by FHWA (item 69): 9 = superior
+            to desirable criteria ... 4 = meets minimum tolerable limits, 3 = intolerable, correct, 2 = intolerable, replace,
+            0 = closed, N = not over a highway or railroad.'
+          POSTING_EVAL_070: 'Bridge posting requirement based on operating rating vs. State legal load (item 70): 5 = no posting
+            required (at or above legal loads), 4 = 0.1-9.9% below, 3 = 10-19.9% below, 2 = 20-29.9% below, 1 = 30-39.9% below,
+            0 = more than 39.9% below.'
+          WATERWAY_EVAL_071: 'Waterway adequacy appraisal of the opening for flow through the bridge (item 71): 9 = overtopping
+            chance remote, 8 = slight chance of overtopping approaches, ... 2 = frequent/severe overtopping, 0 = bridge closed,
+            N = not over a waterway.'
+          APPR_ROAD_EVAL_072: 'Approach roadway alignment appraisal relative to the existing highway (item 72): 8 = no speed
+            reduction required, 6 = very minor speed reduction, 3 or less = substantial speed reduction (intolerable), 0 =
+            bridge closed.'
+          WORK_PROPOSED_075A: 'Type of improvement work proposed (item 75A): 31 = replacement (load capacity/geometry), 32
+            = replacement (road relocation), 33 = widening without deck work, 34 = widening with deck work, 35 = rehabilitation,
+            36 = deck rehabilitation, 37 = deck replacement, 38 = other structural work.'
+          WORK_DONE_BY_075B: 'Who will do the proposed work (item 75B): 1 = by contract, 2 = by owner''s forces; blank if
+            no work proposed.'
+          IMP_LEN_MT_076: Length of the proposed structure improvement, in meters (item 76).
+          DATE_OF_INSPECT_090: Month and year of the last routine inspection as MMYY, e.g. 1192 = November 1992; the leading
+            zero of the month may be dropped (item 90).
+          INSPECT_FREQ_MONTHS_091: Designated number of months between routine inspections, e.g. 24 (item 91).
+          FRACTURE_092A: 'Fracture critical details special inspection (item 92A): Y followed by the inspection interval in
+            months (e.g. Y24), or N if not needed.'
+          UNDWATER_LOOK_SEE_092B: 'Underwater special inspection (item 92B): Y followed by the inspection interval in months
+            (e.g. Y60), or N if not needed.'
+          SPEC_INSPECT_092C: 'Other special inspection (item 92C): Y followed by the inspection interval in months (e.g. Y06),
+            or N if not needed.'
+          FRACTURE_LAST_DATE_093A: Month and year (MMYY) of the last fracture critical details inspection; blank if item 92A
+            is N (item 93A).
+          UNDWATER_LAST_DATE_093B: Month and year (MMYY) of the last underwater inspection; blank if item 92B is N (item 93B).
+          SPEC_LAST_DATE_093C: Month and year (MMYY) of the last other special inspection; blank if item 92C is N (item 93C).
+          BRIDGE_IMP_COST_094: Estimated cost of the proposed bridge improvement (bridge construction only), in thousands
+            of US dollars (item 94).
+          ROADWAY_IMP_COST_095: Estimated cost of the proposed roadway improvement (roadway construction only), in thousands
+            of US dollars (item 95).
+          TOTAL_IMP_COST_096: Estimated total project cost of the proposed improvement, including incidental costs, in thousands
+            of US dollars (item 96).
+          YEAR_OF_IMP_097: Base year of the improvement cost estimates in items 94-96 (item 97).
+          OTHER_STATE_CODE_098A: For border bridges, the neighboring State's 3-digit NBI state code, or CAN/MEX for Canada/Mexico;
+            blank if not a border bridge (item 98A).
+          OTHER_STATE_PCNT_098B: For border bridges, percent of improvement funding the neighboring State is responsible for;
+            99 = this State has no responsibility (item 98B).
+          OTHR_STATE_STRUC_NO_099: For border bridges, the neighboring State's 15-character NBI structure number (item 99).
+          STRAHNET_HIGHWAY_100: 'Strategic Highway Network designation of the inventory route (item 100): 0 = not STRAHNET,
+            1 = Interstate STRAHNET route, 2 = non-Interstate STRAHNET route, 3 = STRAHNET connector.'
+          PARALLEL_STRUCTURE_101: 'Parallel structure designation (item 101): R = right structure of parallel bridges (direction
+            of inventory), L = left structure (opposite direction), N = no parallel structure.'
+          TRAFFIC_DIRECTION_102: 'Direction of traffic on the inventory route (item 102): 0 = highway traffic not carried,
+            1 = one-way, 2 = two-way, 3 = one-lane bridge for two-way traffic.'
+          TEMP_STRUCTURE_103: 'Temporary structure designation (item 103): T = temporary structure(s) or conditions (shoring,
+            temporary repairs, runarounds) exist; blank otherwise.'
+          HIGHWAY_SYSTEM_104: 'Whether the inventory route is on the National Highway System (item 104): 0 = not on NHS, 1
+            = on NHS.'
+          FEDERAL_LANDS_105: 'Federal Lands Highways designation (item 105): 0 = not applicable, 1 = Indian Reservation Road,
+            2 = Forest Highway, 3 = Land Management Highway System, 4 = IRR and FH, 5 = IRR and LMHS, 6 = FH and LMHS, 9 =
+            IRR, FH and LMHS.'
+          YEAR_RECONSTRUCTED_106: Year the most recent reconstruction of the structure was completed; 0 if never reconstructed
+            (item 106).
+          DECK_STRUCTURE_TYPE_107: 'Predominant deck type (item 107): 1 = concrete cast-in-place, 2 = concrete precast panels,
+            3 = open grating, 4 = closed grating, 5 = steel plate, 6 = corrugated steel, 7 = aluminum, 8 = wood/timber, 9
+            = other, N = not applicable.'
+          SURFACE_TYPE_108A: 'Deck wearing surface type (item 108A): 1 = monolithic concrete, 2 = integral concrete, 3 = latex
+            concrete, 4 = low slump concrete, 5 = epoxy overlay, 6 = bituminous, 7 = wood/timber, 8 = gravel, 9 = other, 0
+            = none, N = no deck.'
+          MEMBRANE_TYPE_108B: 'Deck membrane type (item 108B): 1 = built-up, 2 = preformed fabric, 3 = epoxy, 8 = unknown,
+            9 = other, 0 = none, N = no deck.'
+          DECK_PROTECTION_108C: 'Deck protection (item 108C): 1 = epoxy coated reinforcing, 2 = galvanized reinforcing, 3
+            = other coated reinforcing, 4 = cathodic protection, 6 = polymer impregnated, 7 = internally sealed, 8 = unknown,
+            9 = other, 0 = none, N = no deck.'
+          PERCENT_ADT_TRUCK_109: Truck traffic as a percentage of the average daily traffic in item 29, excluding vans, pickups
+            and light delivery trucks (item 109).
+          NATIONAL_NETWORK_110: 'Whether the inventory route is part of the national network for trucks (23 CFR 658) (item
+            110): 0 = no, 1 = yes.'
+          PIER_PROTECTION_111: 'Pier or abutment protection for navigation (item 111): 1 = not required, 2 = in place and
+            functioning, 3 = in place but deteriorated, 4 = in place but design reevaluation suggested, 5 = none present but
+            reevaluation suggested; blank if no navigation control.'
+          BRIDGE_LEN_IND_112: 'Whether the structure meets the NBIS bridge length (opening of more than 20 ft / 6.1 m) (item
+            112): Y = yes, N = no.'
+          SCOUR_CRITICAL_113: 'Scour vulnerability (item 113): N = not over waterway, U = unknown foundation, T = tidal, not
+            evaluated, 9 = dry land, 8/5 = stable, 7 = countermeasures installed, 6 = not evaluated, 4 = action required,
+            3 = scour critical, 2-0 = scour critical, extensive scour/failure.'
+          FUTURE_ADT_114: Forecast average daily traffic for the inventory route, projected 17-22 years from the inspection
+            year (item 114).
+          YEAR_OF_FUTURE_ADT_115: Year the forecast average daily traffic in item 114 represents (item 115).
+          MIN_NAV_CLR_MT_116: Minimum navigation vertical clearance of a vertical lift bridge in the dropped/closed position,
+            in meters (item 116).
+          FED_AGENCY: Federal agency indicator (Y/N) for the record; an FHWA download-only field not part of the NBI submittal.
+          SUBMITTED_BY: 'Who submitted the record: State code or owner code; an FHWA download-only field not part of the NBI
+            submittal.'
+          BRIDGE_CONDITION: 'Bridge condition class per 23 CFR 490 Subpart D, from the lowest of items 58, 59, 60 (or 62 for
+            culverts): G = Good (7-9), F = Fair (5-6), P = Poor (4 or less).'
+          LOWEST_RATING: Lowest condition code among items 58 (deck), 59 (superstructure), 60 (substructure) and 62 (culvert).
+          DECK_AREA: 'Deck area per 23 CFR 490 Subpart D, in square meters: structure length (item 49) times deck width (item
+            52), or approach roadway width (item 32) for culverts under fill.'
     tests:
     - stream: national_bridge_inventory
       config:
@@ -42,6 +299,7 @@ metadata:
     - transportation
     - infrastructure
     - bridges
+    field_guide: https://www.fhwa.dot.gov/bridge/mtguide.pdf
 spec:
   type: Spec
   documentation_url: https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Bridge_Inventory/FeatureServer
