@@ -155,6 +155,43 @@ def recipe_page(recipe: Recipe, compiled: list[CompiledStream], source: str) -> 
     return "\n".join(lines)
 
 
+def _type(p: Param) -> str:
+    t = p.schema.get("type", "string")
+    t = next((x for x in (t if isinstance(t, list) else [t]) if x != "null"), "string")
+    return {"string": "VARCHAR", "integer": "BIGINT", "number": "DOUBLE", "boolean": "BOOLEAN"}.get(t, "VARCHAR")
+
+
+def _detail(recipe: Recipe, c: CompiledStream, test: dict | None, row: dict) -> dict:
+    """Everything the catalog page shows for one function, fetched when it is opened (public/catalog/<fn>.json)."""
+    meta = recipe.meta
+    gen = meta.get("generator") or {}
+    params = []
+    for p in c.params:
+        limits = ", ".join(f"{k} {p.schema[k]}" for k in ("minimum", "maximum") if k in p.schema)
+        if "enum" in p.schema:
+            limits = "one of " + ", ".join(map(str, p.schema["enum"]))
+        params.append({
+            "name": p.name, "type": _type(p), "required": p.required,
+            "default": None if p.required or p.default is None else str(p.default),
+            "description": p.description, "limits": limits, "secret": bool(p.schema.get("airbyte_secret")),
+            "examples": [str(e) for e in p.schema.get("examples") or []],
+        })
+    return {
+        **row,
+        "description": (recipe.manifest.get("description") or "").strip(),
+        "signature": _signature(c),
+        "call": f"FROM {c.macro}({', '.join(_args(c, (test or {}).get('config') or {}))})",
+        "example": _example(c, test),
+        "attribution": meta.get("attribution", ""),
+        "field_guide": meta.get("field_guide"),
+        "generated_from": gen.get("url"),
+        "auth_scope": (c.auth or {}).get("scope"),
+        "auth_secret": auth_secret_sql(c),
+        "params": params,
+        "columns": [{"name": col.name, "type": col.type, "description": col.description} for col in c.columns],
+    }
+
+
 def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
     """{relative path under docs/: content}: the pages and the sidebar they appear in."""
     pages: dict[str, str] = {}
@@ -165,6 +202,7 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
         compiled = compile_recipe(recipe)
         pages[f"sources/{recipe.id}.md"] = recipe_page(recipe, compiled, path.relative_to(root).as_posix())
         category = (recipe.meta.get("tags") or ["other"])[0]
+        tests = {t["stream"]: t for t in recipe.meta.get("tests") or [] if "expect_error" not in t}
         sidebar.append({"text": _title(recipe), "link": f"/sources/{recipe.id}", "category": category})
         for c in compiled:
             catalog.append({
@@ -179,10 +217,13 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
                 "auth": auth_summary(c),
                 "homepage": recipe.meta.get("homepage", ""),
                 "recipe": f"{REPO}/blob/main/{path.relative_to(root).as_posix()}",
+                "category": category,
                 "columns": [col.name for col in c.columns],
                 # VitePress heading anchors: lower case, `_` becomes `-`
                 "link": f"/sources/{recipe.id}#{c.macro.lower().replace('_', '-')}",
             })
+            pages[f"public/catalog/{c.macro}.json"] = json.dumps(
+                _detail(recipe, c, tests.get(c.stream), catalog[-1]), indent=1) + "\n"
     # the menu: one collapsible group per category (a recipe's first tag), its recipes inside
     groups: dict[str, list[dict]] = {}
     for item in sorted(sidebar, key=lambda s: s["text"].lower()):
