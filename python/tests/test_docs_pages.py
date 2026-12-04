@@ -24,3 +24,16 @@ def test_every_function_has_a_detail_file_the_catalog_page_can_show():
     bridges = json.loads(pages["public/catalog/bts_bridges.json"])
     assert bridges["field_guide"].startswith("https://")
     assert any(c["name"] == "YEAR_BUILT_027" and c["description"] for c in bridges["columns"])
+
+
+def test_the_catalog_runs_samples_on_the_duckdb_ci_builds_for():
+    """A WASM extension loads only into the DuckDB it was built for: the DuckDB-WASM release the catalog loads
+    (docs/.vitepress/theme/duckdb.ts) must bundle the duckdb_version MainDistributionPipeline.yml builds against."""
+    import re
+
+    pipeline = (ROOT / ".github/workflows/MainDistributionPipeline.yml").read_text()
+    built = set(re.findall(r"duckdb_version: (v[\d.]+)", pipeline))
+    loader = (ROOT / "docs/.vitepress/theme/duckdb.ts").read_text()
+    bundled = re.search(r"export const DUCKDB_WASM = '[^']+' // bundles DuckDB (v[\d.]+)", loader)
+    assert bundled, "duckdb.ts must say which DuckDB its DUCKDB_WASM release bundles"
+    assert built == {bundled.group(1)}, f"CI builds the extension for {built}; the catalog loads DuckDB {bundled.group(1)}"

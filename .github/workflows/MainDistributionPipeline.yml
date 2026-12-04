@@ -50,17 +50,20 @@ jobs:
           path: raw-artifacts
 
       # Each artifact dir is named  opendata-<duckdb version>-extension-<platform>
-      # and contains  build/release/extension/opendata/opendata.duckdb_extension
-      # Flatten & rename to  opendata-<platform>.duckdb_extension for the release.
+      # and contains  build/release/extension/opendata/opendata.duckdb_extension,
+      # or for the wasm_* platforms  opendata.duckdb_extension.wasm  (DuckDB-WASM; the docs catalog runs samples with it).
+      # Flatten & rename to  opendata-<platform>.duckdb_extension[.wasm]  for the release.
       - name: Collect and rename extension binaries
         run: |
           mkdir -p dist
           for artifact_dir in raw-artifacts/opendata-*-extension-*/; do
             platform=$(basename "$artifact_dir" | sed 's/.*-extension-//')
-            src=$(find "$artifact_dir" -name "opendata.duckdb_extension" | head -1)
-            if [ -n "$src" ]; then
-              cp "$src" "dist/opendata-${platform}.duckdb_extension"
-            fi
+            for name in opendata.duckdb_extension opendata.duckdb_extension.wasm; do
+              src=$(find "$artifact_dir" -name "$name" | head -1)
+              if [ -n "$src" ]; then
+                cp "$src" "dist/${name/opendata/opendata-${platform}}"
+              fi
+            done
           done
           echo "=== release files ==="
           ls -lh dist/
@@ -91,7 +94,10 @@ jobs:
             | macOS x86-64  | `opendata-osx_amd64.duckdb_extension`    |
             | macOS arm64   | `opendata-osx_arm64.duckdb_extension`    |
             | Windows x86-64| `opendata-windows_amd64.duckdb_extension`|
-          files: dist/*.duckdb_extension
+            | DuckDB-WASM   | `opendata-wasm_mvp`, `wasm_eh`, `wasm_threads` `.duckdb_extension.wasm` (rename to `opendata.duckdb_extension.wasm` to load) |
+          files: |
+            dist/*.duckdb_extension
+            dist/*.duckdb_extension.wasm
           make_latest: true
           prerelease: false
 
@@ -121,6 +127,9 @@ jobs:
             | macOS x86-64  | `opendata-osx_amd64.duckdb_extension`    |
             | macOS arm64   | `opendata-osx_arm64.duckdb_extension`    |
             | Windows x86-64| `opendata-windows_amd64.duckdb_extension`|
-          files: dist/*.duckdb_extension
+            | DuckDB-WASM   | `opendata-wasm_mvp`, `wasm_eh`, `wasm_threads` `.duckdb_extension.wasm` (rename to `opendata.duckdb_extension.wasm` to load) |
+          files: |
+            dist/*.duckdb_extension
+            dist/*.duckdb_extension.wasm
           make_latest: false
           prerelease: true

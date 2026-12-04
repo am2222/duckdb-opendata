@@ -2,9 +2,10 @@
 // The catalog: every function in a searchable list (catalog.json, written by `opendata docs`), and the selected
 // function's page beside it (public/catalog/<function>.json, fetched when it is opened). Each function's live
 // status comes from the nightly tests (status.json on the live-status branch, fetched so it is always current).
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import rows from '../catalog.json'
+import Sample from './Sample.vue'
 
 type Row = (typeof rows)[number]
 type Status = { status: 'live' | 'dead' | 'untested'; checked: string; last_passed: string | null; error?: string }
@@ -129,7 +130,15 @@ const statusText = (fn: string) => {
   return 'Not tested: the nightly run has no key for it'
 }
 
+// a link to another function on this page (or back/forward) changes only the hash
+function onHash() {
+  const fn = decodeURIComponent(location.hash.slice(1))
+  if (fn !== selected.value && rows.some((r) => r.function === fn)) open(fn, true)
+}
+onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
+
 onMounted(async () => {
+  window.addEventListener('hashchange', onHash)
   const fromHash = decodeURIComponent(location.hash.slice(1))
   await open(rows.some((r) => r.function === fromHash) ? fromHash : order.value[0])
   // scroll only the list, not the page, to the open function
@@ -224,6 +233,15 @@ watch(order, (fns) => {
           </div>
           <p><a :href="withBase('/guide/api-keys')">More ways to pass a key</a></p>
         </section>
+
+        <Sample
+          :key="detail.function"
+          :fn="detail.function"
+          :call="detail.call"
+          :needs-key="!!detail.auth"
+          :columns="detail.columns"
+          :params="detail.params"
+        />
 
         <section v-if="detail.params.length">
           <h2>Arguments</h2>

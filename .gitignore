@@ -15,6 +15,7 @@ docs/.vitepress/dist/
 docs/sources/
 docs/public/recipes/
 docs/public/catalog/
+docs/public/wasm/
 docs/.vitepress/sources.json
 docs/.vitepress/catalog.json
 .cache/
