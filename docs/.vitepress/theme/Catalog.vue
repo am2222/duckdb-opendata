@@ -1,161 +1,456 @@
 <script setup lang="ts">
-// The catalog of every function, from catalog.json (written by `opendata docs`), with each function's live status
-// from the nightly tests (status.json on the live-status branch, fetched in the browser so it is always current).
-import { computed, onMounted, ref } from 'vue'
+// The catalog: every function in a searchable list (catalog.json, written by `opendata docs`), and the selected
+// function's page beside it (public/catalog/<function>.json, fetched when it is opened). Each function's live
+// status comes from the nightly tests (status.json on the live-status branch, fetched so it is always current).
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import rows from '../catalog.json'
 
+type Row = (typeof rows)[number]
 type Status = { status: 'live' | 'dead' | 'untested'; checked: string; last_passed: string | null; error?: string }
+type Param = { name: string; type: string; required: boolean; default: string | null; description: string; limits: string; secret: boolean; examples: string[] }
+type Column = { name: string; type: string; description: string }
+type Detail = Row & {
+  description: string; signature: string; call: string; example: string; attribution: string
+  field_guide: string | null; generated_from: string | null; auth_scope: string | null; auth_secret: string | null
+  params: Param[]; columns: Column[]
+}
+
 const STATUS_URL = 'https://raw.githubusercontent.com/am2222/duckdb-opendata/live-status/status.json'
 
 const query = ref('')
-const kind = ref('')
-const selected = ref<string[]>([])
+const picked = ref<string[]>([])
+const selected = ref<string>('')
+const detail = ref<Detail | null>(null)
+const loadError = ref('')
+const columnFilter = ref('')
 const status = ref<Record<string, Status>>({})
 const statusLoaded = ref(false)
+const copied = ref('')
+const listEl = ref<HTMLElement | null>(null)
+const detailEl = ref<HTMLElement | null>(null)
+const cache = new Map<string, Detail>()
 
-const kinds = [...new Set(rows.map((r) => r.kind))].sort()
-// tags by how many functions carry them, then by name
+const words = computed(() => query.value.toLowerCase().split(/\s+/).filter(Boolean))
 const tagCounts = rows.flatMap((r) => r.tags).reduce<Record<string, number>>((m, t) => ((m[t] = (m[t] || 0) + 1), m), {})
 const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a] || a.localeCompare(b))
 
-onMounted(async () => {
-  try {
-    const res = await fetch(STATUS_URL, { cache: 'no-cache' })
-    if (res.ok) status.value = (await res.json()).functions || {}
-  } catch {
-    // offline or not published yet: the column says "not checked yet"
-  }
-  statusLoaded.value = true
+const shown = computed(() =>
+  rows.filter((r) => {
+    if (!picked.value.every((t) => r.tags.includes(t))) return false
+    const text = [r.function, r.title, r.source, r.license, ...r.tags, ...r.columns].join(' ').toLowerCase()
+    return words.value.every((w) => text.includes(w))
+  }),
+)
+const groups = computed(() => {
+  const out = new Map<string, Row[]>()
+  for (const r of [...shown.value].sort((a, b) => a.category.localeCompare(b.category) || a.function.localeCompare(b.function)))
+    out.set(r.category, [...(out.get(r.category) || []), r])
+  return [...out.entries()].map(([category, items]) => ({ category, items }))
 })
+const order = computed(() => groups.value.flatMap((g) => g.items.map((r) => r.function)))
+const label = (category: string) => category.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
+
+// columns that matched the search, so a search for `BEDS` shows which column it found
+const matchedColumns = (r: Row) => (words.value.length ? r.columns.filter((c) => words.value.some((w) => c.toLowerCase().includes(w))) : [])
+
+async function open(fn: string, focusDetail = false) {
+  selected.value = fn
+  if (typeof history !== 'undefined') history.replaceState(null, '', `#${fn}`)
+  loadError.value = ''
+  const row = rows.find((r) => r.function === fn)
+  columnFilter.value = row ? matchedColumns(row).join(' ') : ''
+  if (cache.has(fn)) detail.value = cache.get(fn)!
+  else {
+    detail.value = null
+    try {
+      const res = await fetch(withBase(`/catalog/${fn}.json`))
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const d = (await res.json()) as Detail
+      cache.set(fn, d)
+      if (selected.value === fn) detail.value = d
+    } catch (e) {
+      loadError.value = `Couldn't load ${fn} (${(e as Error).message}). Reload the page to try again.`
+    }
+  }
+  if (focusDetail) {
+    await nextTick()
+    detailEl.value?.focus({ preventScroll: true })
+    detailEl.value?.scrollIntoView({ block: 'start' })
+  }
+}
+
+function onListKey(e: KeyboardEvent) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  e.preventDefault()
+  const i = order.value.indexOf(selected.value)
+  const next = order.value[Math.max(0, Math.min(order.value.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]
+  if (next) {
+    open(next)
+    nextTick(() => listEl.value?.querySelector<HTMLElement>(`[data-fn="${next}"]`)?.focus())
+  }
+}
 
 const toggle = (t: string) => {
-  selected.value = selected.value.includes(t) ? selected.value.filter((x) => x !== t) : [...selected.value, t]
+  picked.value = picked.value.includes(t) ? picked.value.filter((x) => x !== t) : [...picked.value, t]
 }
 
-const shown = computed(() => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return rows.filter((r) => {
-    if (kind.value && r.kind !== kind.value) return false
-    if (!selected.value.every((t) => r.tags.includes(t))) return false
-    const text = [r.function, r.title, r.source, r.license, ...r.tags, ...r.columns].join(' ').toLowerCase()
-    return words.every((w) => text.includes(w))
-  })
-})
-const matchedColumns = (r: (typeof rows)[number]) => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return words.length ? r.columns.filter((c) => words.some((w) => c.toLowerCase().includes(w))) : []
+async function copy(text: string, what: string) {
+  await navigator.clipboard.writeText(text)
+  copied.value = what
+  setTimeout(() => (copied.value = ''), 1600)
 }
+
+const columns = computed(() => {
+  const d = detail.value
+  if (!d) return []
+  const ws = columnFilter.value.toLowerCase().split(/\s+/).filter(Boolean)
+  return ws.length ? d.columns.filter((c) => ws.some((w) => `${c.name} ${c.description}`.toLowerCase().includes(w))) : d.columns
+})
+const described = computed(() => detail.value?.columns.filter((c) => c.description).length ?? 0)
+const typeFamily = (t: string) =>
+  t === 'GEOMETRY' ? 'geo' : /INT|DOUBLE|DECIMAL|FLOAT/.test(t) ? 'num' : t === 'BOOLEAN' ? 'bool' : t === 'JSON' ? 'json' : /DATE|TIME/.test(t) ? 'time' : 'text'
 
 const ago = (iso: string | null | undefined) => {
   if (!iso) return 'never'
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
 }
-const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : 'never')
 const statusOf = (fn: string) => status.value[fn]
-const statusTitle = (s: Status | undefined) => {
-  if (!s) return statusLoaded.value ? 'Not in the nightly results yet' : 'Loading…'
-  const lines = [`Checked ${day(s.checked)}`, `Last passed ${day(s.last_passed)}`]
-  if (s.status === 'untested') lines.push('Skipped: the nightly run has no API key for it')
-  if (s.error) lines.push(s.error)
-  return lines.join('\n')
+const statusText = (fn: string) => {
+  const s = statusOf(fn)
+  if (!s) return statusLoaded.value ? 'Not checked yet' : 'Checking…'
+  if (s.status === 'live') return `Live: passed its test ${ago(s.checked)}`
+  if (s.status === 'dead') return `Failing: last passed ${ago(s.last_passed)}`
+  return 'Not tested: the nightly run has no key for it'
 }
+
+onMounted(async () => {
+  const fromHash = decodeURIComponent(location.hash.slice(1))
+  open(rows.some((r) => r.function === fromHash) ? fromHash : order.value[0])
+  try {
+    const res = await fetch(STATUS_URL, { cache: 'no-cache' })
+    if (res.ok) status.value = (await res.json()).functions || {}
+  } catch {
+    // offline or not published yet: each function says "Not checked yet"
+  }
+  statusLoaded.value = true
+})
+
+// keep the open function in the list when a search leaves it out: open the first match instead
+watch(order, (fns) => {
+  if (fns.length && !fns.includes(selected.value)) open(fns[0])
+})
 </script>
 
 <template>
   <div class="catalog">
-    <div class="filters">
-      <input v-model="query" type="search" placeholder="Search functions, sources, tags, column names…" />
-      <select v-model="kind">
-        <option value="">All kinds</option>
-        <option v-for="k in kinds" :key="k" :value="k">{{ k }}</option>
-      </select>
-      <span class="count">{{ shown.length }} of {{ rows.length }} functions</span>
-    </div>
-    <div class="tags">
-      <button
-        v-for="t in tags"
-        :key="t"
-        :class="['tag', { on: selected.includes(t) }]"
-        @click="toggle(t)"
-      >{{ t }} <span class="n">{{ tagCounts[t] }}</span></button>
-      <button v-if="selected.length" class="clear" @click="selected = []">clear</button>
-    </div>
-    <table>
-      <thead>
-        <tr><th>Status</th><th>Function</th><th>Source</th><th>License</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="r in shown" :key="r.function">
-          <td class="status" :title="statusTitle(statusOf(r.function))">
-            <span :class="['dot', statusOf(r.function)?.status || 'unknown']" />
-            <span class="label">{{ statusOf(r.function)?.status || (statusLoaded ? 'not checked' : '…') }}</span>
-            <div v-if="statusOf(r.function)" class="when">
-              {{ statusOf(r.function)!.status === 'dead' ? 'passed ' + ago(statusOf(r.function)!.last_passed)
-                 : 'checked ' + ago(statusOf(r.function)!.checked) }}
-            </div>
-          </td>
-          <td>
-            <a :href="withBase(r.link)"><code>{{ r.usage }}</code></a>
-            <div class="title">
-              {{ r.title }}
-              <span v-if="r.auth" class="key" :title="'Needs a credential: ' + r.auth">needs key</span>
-            </div>
-            <div class="row-tags">
-              <button v-for="t in r.tags" :key="t" :class="['tag', 'small', { on: selected.includes(t) }]" @click="toggle(t)">{{ t }}</button>
-            </div>
-            <div v-if="matchedColumns(r).length" class="columns">
-              columns: <code v-for="c in matchedColumns(r)" :key="c">{{ c }}</code>
-            </div>
-          </td>
-          <td>
-            {{ r.source }}
-            <div class="links">
-              <a :href="withBase(r.link)">docs</a>
-              <a :href="r.recipe" target="_blank" rel="noopener">recipe</a>
-              <a v-if="r.homepage" :href="r.homepage" target="_blank" rel="noopener">website</a>
-            </div>
-            <span class="kind">{{ r.kind }}</span>
-          </td>
-          <td>{{ r.license }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="note">
-      Status comes from the nightly live tests of the SQL macros. <b>live</b>: the last run passed; <b>dead</b>: it
-      failed (hover for the error); <b>untested</b>: skipped because the run has no API key for the source.
-    </p>
+    <aside class="list" aria-label="Functions">
+      <div class="search">
+        <input v-model="query" type="search" placeholder="Search names, sources, columns…" aria-label="Search functions" />
+        <p class="count">{{ shown.length }} of {{ rows.length }} functions</p>
+      </div>
+      <div class="tags" aria-label="Filter by tag">
+        <button v-for="t in tags" :key="t" type="button" :class="['tag', { on: picked.includes(t) }]" :aria-pressed="picked.includes(t)" @click="toggle(t)">
+          {{ t }}<span class="n">{{ tagCounts[t] }}</span>
+        </button>
+        <button v-if="picked.length" type="button" class="clear" @click="picked = []">Clear tags</button>
+      </div>
+      <nav ref="listEl" class="groups" @keydown="onListKey">
+        <p v-if="!shown.length" class="empty">No function matches. Try fewer words or clear the tags.</p>
+        <section v-for="g in groups" :key="g.category" class="group">
+          <h2>{{ label(g.category) }} <span>{{ g.items.length }}</span></h2>
+          <button
+            v-for="r in g.items"
+            :key="r.function"
+            type="button"
+            :data-fn="r.function"
+            :class="['item', { active: r.function === selected }]"
+            :aria-current="r.function === selected ? 'true' : undefined"
+            @click="open(r.function, true)"
+          >
+            <span :class="['dot', statusOf(r.function)?.status || 'unknown']" :title="statusText(r.function)" />
+            <span class="fn">{{ r.function }}</span>
+            <span class="title">{{ r.title }}</span>
+            <span v-if="matchedColumns(r).length" class="hit">column {{ matchedColumns(r).slice(0, 3).join(', ') }}</span>
+          </button>
+        </section>
+      </nav>
+    </aside>
+
+    <main ref="detailEl" class="detail" tabindex="-1" aria-live="polite">
+      <p v-if="loadError" class="error">{{ loadError }}</p>
+      <p v-else-if="!detail" class="loading">Loading {{ selected }}…</p>
+      <article v-else>
+        <header>
+          <h1>{{ detail.title }}</h1>
+          <p class="source">{{ detail.source }}</p>
+          <p class="status"><span :class="['dot', statusOf(detail.function)?.status || 'unknown']" />{{ statusText(detail.function) }}</p>
+        </header>
+
+        <div class="call">
+          <code>{{ detail.call }}</code>
+          <button type="button" @click="copy(detail.call + ';', 'call')">{{ copied === 'call' ? 'Copied' : 'Copy' }}</button>
+        </div>
+        <p class="call-note">A query that runs: its arguments are the ones the nightly test uses. <code>LOAD opendata;</code> first.</p>
+
+        <p v-if="detail.description" class="description">{{ detail.description }}</p>
+
+        <dl class="facts">
+          <div><dt>License</dt><dd>{{ detail.license }}</dd></div>
+          <div><dt>Credit</dt><dd>{{ detail.attribution }}</dd></div>
+          <div v-if="detail.field_guide"><dt>Field definitions</dt><dd><a :href="detail.field_guide" target="_blank" rel="noopener">Official data dictionary</a></dd></div>
+          <div><dt>Links</dt><dd class="links">
+            <a v-if="detail.homepage" :href="detail.homepage" target="_blank" rel="noopener">Website</a>
+            <a :href="detail.recipe" target="_blank" rel="noopener">Recipe</a>
+            <a :href="withBase(detail.link)">Reference page</a>
+          </dd></div>
+          <div v-if="detail.generated_from"><dt>Updates</dt><dd>Regenerated weekly from its ArcGIS service</dd></div>
+        </dl>
+
+        <section v-if="detail.auth" class="key">
+          <h2>Needs a key</h2>
+          <p>Sent as {{ detail.auth }}. Store it once for the session, then call the function without it:</p>
+          <div v-if="detail.auth_secret" class="call small">
+            <code>LOAD httpfs; {{ detail.auth_secret }};</code>
+            <button type="button" @click="copy(`LOAD httpfs;\n${detail.auth_secret};`, 'secret')">{{ copied === 'secret' ? 'Copied' : 'Copy' }}</button>
+          </div>
+          <p><a :href="withBase('/guide/api-keys')">More ways to pass a key</a></p>
+        </section>
+
+        <section v-if="detail.params.length">
+          <h2>Arguments</h2>
+          <table class="params">
+            <thead><tr><th>Name</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr v-for="p in detail.params" :key="p.name">
+                <td><code>{{ p.name }}</code><span v-if="p.required" class="req">required</span></td>
+                <td :class="['type', typeFamily(p.type)]">{{ p.type }}</td>
+                <td><code v-if="p.default !== null">{{ p.default }}</code></td>
+                <td>
+                  <span v-if="p.secret" class="secret">Secret. </span>{{ p.description }}
+                  <span v-if="p.limits" class="limits">{{ p.limits }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <div class="columns-head">
+            <h2>Columns <span>{{ detail.columns.length }}, {{ described }} described</span></h2>
+            <input v-model="columnFilter" type="search" placeholder="Filter columns" aria-label="Filter columns" />
+          </div>
+          <table class="columns">
+            <thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr v-for="c in columns" :key="c.name">
+                <td><code>{{ c.name }}</code></td>
+                <td :class="['type', typeFamily(c.type)]">{{ c.type }}</td>
+                <td :class="{ none: !c.description }">{{ c.description || 'No description yet' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="!columns.length" class="empty">No column matches “{{ columnFilter }}”.</p>
+        </section>
+
+        <section>
+          <h2>Example</h2>
+          <div class="call small">
+            <pre><code>{{ detail.example }}</code></pre>
+            <button type="button" @click="copy(detail.example, 'example')">{{ copied === 'example' ? 'Copied' : 'Copy' }}</button>
+          </div>
+        </section>
+      </article>
+    </main>
   </div>
 </template>
 
 <style scoped>
-.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 16px 0 8px; }
-.filters input { flex: 1 1 280px; padding: 6px 10px; border: 1px solid var(--vp-c-divider); border-radius: 6px; }
-.filters select { padding: 6px 8px; border: 1px solid var(--vp-c-divider); border-radius: 6px; }
-.count { color: var(--vp-c-text-2); font-size: 13px; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.tag { font-size: 12px; padding: 2px 10px; border-radius: 12px; border: 1px solid var(--vp-c-divider); background: var(--vp-c-bg-soft); cursor: pointer; }
-.tag:hover { border-color: var(--vp-c-brand-1); }
-.tag.on { background: var(--vp-c-brand-soft); border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
-.tag.small { font-size: 11px; padding: 0 8px; }
-.tag .n { color: var(--vp-c-text-3); margin-left: 2px; }
-.clear { font-size: 12px; color: var(--vp-c-text-2); text-decoration: underline; background: none; border: none; cursor: pointer; }
-.row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.title { color: var(--vp-c-text-2); font-size: 13px; margin-top: 2px; }
-.key { font-size: 11px; padding: 0 6px; margin-left: 4px; border-radius: 8px; background: var(--vp-c-warning-soft); color: var(--vp-c-warning-1); white-space: nowrap; }
-.columns { font-size: 12px; margin-top: 2px; }
-.columns code { margin-right: 4px; }
-.links { display: flex; gap: 8px; font-size: 12px; margin: 2px 0 4px; }
-.kind { white-space: nowrap; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--vp-c-default-soft); }
-.status { white-space: nowrap; font-size: 13px; cursor: help; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--vp-c-text-3); }
-.dot.live { background: #22a559; box-shadow: 0 0 0 3px rgba(34, 165, 89, 0.15); }
-.dot.dead { background: #d4373c; box-shadow: 0 0 0 3px rgba(212, 55, 60, 0.15); }
-.dot.untested { background: transparent; border: 1.5px solid var(--vp-c-text-3); }
-.when { font-size: 11px; color: var(--vp-c-text-3); margin-left: 15px; }
-.note { font-size: 12px; color: var(--vp-c-text-2); }
-table { display: table; width: 100%; }
-td { vertical-align: top; }
-td code { word-break: break-word; }
+.catalog {
+  --list-w: 340px;
+  --gap: 32px;
+  --mono: var(--vp-font-family-mono);
+  --num: #2f6fb3;
+  --text: #8a5a14;
+  --geo: #2c8a5a;
+  --other: #7a4fb0;
+  display: grid;
+  grid-template-columns: var(--list-w) minmax(0, 1fr);
+  gap: var(--gap);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+  color: var(--vp-c-text-1);
+}
+:root.dark .catalog { --num: #7fb2ec; --text: #e3b062; --geo: #6fcf9b; --other: #b89be3; }
+
+/* the list: its own scroll, beside the page */
+.list {
+  position: sticky;
+  top: calc(var(--vp-nav-height) + 16px);
+  align-self: start;
+  max-height: calc(100vh - var(--vp-nav-height) - 32px);
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--vp-c-divider);
+  padding-right: 20px;
+}
+.search input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 15px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg);
+}
+.search input:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; border-color: transparent; }
+.count { margin: 6px 2px 10px; font-size: 13px; color: var(--vp-c-text-2); }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.tag {
+  font-size: 12px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-2);
+}
+.tag:hover { color: var(--vp-c-text-1); border-color: var(--vp-c-text-3); }
+.tag.on { color: var(--vp-c-brand-1); border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
+.tag .n { margin-left: 4px; color: var(--vp-c-text-3); }
+.clear { font-size: 12px; color: var(--vp-c-brand-1); text-decoration: underline; }
+.groups { overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+.group h2 {
+  position: sticky;
+  top: 0;
+  background: var(--vp-c-bg);
+  margin: 14px 0 4px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+}
+.group h2 span { font-weight: 400; color: var(--vp-c-text-3); }
+.item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px 7px 6px;
+  border-left: 2px solid transparent;
+  border-radius: 0 6px 6px 0;
+}
+.item:hover { background: var(--vp-c-bg-soft); }
+.item:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
+.item.active { background: var(--vp-c-brand-soft); border-left-color: var(--vp-c-brand-1); }
+.item .dot { margin-top: 6px; }
+.fn { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.item.active .fn { color: var(--vp-c-brand-1); font-weight: 600; }
+.title, .hit { grid-column: 2; font-size: 12.5px; color: var(--vp-c-text-2); line-height: 1.35; }
+.hit { color: var(--geo); font-family: var(--mono); font-size: 11.5px; }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--vp-c-text-3); opacity: 0.5; }
+.dot.live { background: #22a559; opacity: 1; }
+.dot.dead { background: #d4373c; opacity: 1; }
+.dot.untested { background: transparent; border: 1.5px solid var(--vp-c-text-3); opacity: 1; }
+
+/* the open function */
+.detail { min-width: 0; outline: none; }
+.detail article { max-width: 920px; }
+header h1 { font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin: 4px 0 6px; }
+.source { margin: 0; color: var(--vp-c-text-2); font-size: 15px; max-width: 75ch; }
+.status { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--vp-c-text-2); }
+
+/* the call is the point of the page: big, copyable */
+.call {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 22px 0 6px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--vp-c-bg-alt);
+  border: 1px solid var(--vp-c-divider);
+}
+.call code, .call pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--vp-c-text-1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: none;
+}
+.call.small code, .call.small pre { font-size: 14px; }
+.call button {
+  flex: none;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+}
+.call button:hover { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
+.call-note { margin: 0; font-size: 13px; color: var(--vp-c-text-3); }
+.call-note code { font-size: 12px; }
+
+.description { margin: 22px 0 0; max-width: 72ch; line-height: 1.65; color: var(--vp-c-text-1); }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px 28px;
+  margin: 24px 0 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--vp-c-divider);
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+.facts dt { font-size: 12.5px; color: var(--vp-c-text-3); }
+.facts dd { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+a { color: var(--vp-c-brand-1); text-decoration: underline; text-underline-offset: 2px; }
+
+section { margin-top: 32px; }
+section h2 { font-size: 19px; font-weight: 600; margin: 0 0 10px; }
+section h2 span { font-size: 14px; font-weight: 400; color: var(--vp-c-text-2); margin-left: 6px; }
+.key { padding: 16px 18px; border-radius: 10px; background: var(--vp-c-warning-soft); }
+.key p { margin: 6px 0; font-size: 14px; }
+
+table { display: table; width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 12.5px; font-weight: 500; color: var(--vp-c-text-3); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--vp-c-divider); }
+td { vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--vp-c-divider); line-height: 1.5; }
+td code { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.columns td:first-child { width: 30%; }
+.columns td:nth-child(2) { width: 90px; }
+td.none { color: var(--vp-c-text-3); font-style: italic; }
+.type { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.type.num { color: var(--num); }
+.type.text { color: var(--text); }
+.type.geo { color: var(--geo); font-weight: 600; }
+.type.bool, .type.json, .type.time { color: var(--other); }
+.req { margin-left: 6px; font-size: 11.5px; color: var(--vp-c-brand-1); }
+.secret { font-weight: 600; }
+.limits { display: block; font-size: 12.5px; color: var(--vp-c-text-2); }
+.columns-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.columns-head input { padding: 5px 10px; font-size: 13px; border: 1px solid var(--vp-c-divider); border-radius: 6px; background: var(--vp-c-bg); }
+.columns-head input:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; }
+.empty, .loading, .error { color: var(--vp-c-text-2); font-size: 14px; }
+.error { color: var(--vp-c-danger-1); }
+
+button { cursor: pointer; font: inherit; background: none; border: 0; color: inherit; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .catalog { grid-template-columns: 1fr; padding: 16px 16px 48px; }
+  .list { position: static; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--vp-c-divider); padding: 0 0 12px; }
+  .call code { font-size: 16px; }
+  .columns td:first-child { width: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .item, .tag, .call button { transition: background-color 0.12s, color 0.12s, border-color 0.12s; }
+}
 </style>
