@@ -170,3 +170,12 @@ def test_live_bbox_geometry(con, fn, arg):
     as_text = con.execute(f"SELECT count(*) FROM {fn}({arg}'{text}')").fetchone()[0]
     as_geometry = con.execute(f"SELECT count(*) FROM {fn}({arg}ST_SetCRS('{POLYGON}'::GEOMETRY, 'OGC:CRS84'))").fetchone()[0]
     assert as_text > 0 and as_geometry == as_text
+
+
+def test_older_runtimes_take_bbox_as_text_only():
+    # opendata_bbox(geometry) is runtime 3: an older extension's recipe file must not call it, so its bbox
+    # functions keep working with text; the runtime-3 file says it needs runtime 3
+    for runtime in (1, 2):
+        bundle = build_bundle(RECIPES, backend="extension", runtime=runtime)
+        assert " opendata_bbox(" not in bundle and "Update it to pass a GEOMETRY" in bundle
+    assert build_bundle(RECIPES, backend="extension", runtime=3).startswith("-- opendata-runtime: 3\n")
