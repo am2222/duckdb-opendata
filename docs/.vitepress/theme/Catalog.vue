@@ -34,6 +34,10 @@ const cache = new Map<string, Detail>()
 const words = computed(() => query.value.toLowerCase().split(/\s+/).filter(Boolean))
 const tagCounts = rows.flatMap((r) => r.tags).reduce<Record<string, number>>((m, t) => ((m[t] = (m[t] || 0) + 1), m), {})
 const tags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a] || a.localeCompare(b))
+const allTags = ref(false)
+const TOP_TAGS = 8
+// the most common tags, plus any picked one so it can be unpicked
+const shownTags = computed(() => (allTags.value ? tags : tags.filter((t, i) => i < TOP_TAGS || picked.value.includes(t))))
 
 const shown = computed(() =>
   rows.filter((r) => {
@@ -127,7 +131,10 @@ const statusText = (fn: string) => {
 
 onMounted(async () => {
   const fromHash = decodeURIComponent(location.hash.slice(1))
-  open(rows.some((r) => r.function === fromHash) ? fromHash : order.value[0])
+  await open(rows.some((r) => r.function === fromHash) ? fromHash : order.value[0])
+  // scroll only the list, not the page, to the open function
+  const item = listEl.value?.querySelector<HTMLElement>(`[data-fn="${selected.value}"]`)
+  if (item && listEl.value) listEl.value.scrollTop = item.offsetTop - listEl.value.clientHeight / 2
   try {
     const res = await fetch(STATUS_URL, { cache: 'no-cache' })
     if (res.ok) status.value = (await res.json()).functions || {}
@@ -151,9 +158,10 @@ watch(order, (fns) => {
         <p class="count">{{ shown.length }} of {{ rows.length }} functions</p>
       </div>
       <div class="tags" aria-label="Filter by tag">
-        <button v-for="t in tags" :key="t" type="button" :class="['tag', { on: picked.includes(t) }]" :aria-pressed="picked.includes(t)" @click="toggle(t)">
+        <button v-for="t in shownTags" :key="t" type="button" :class="['tag', { on: picked.includes(t) }]" :aria-pressed="picked.includes(t)" @click="toggle(t)">
           {{ t }}<span class="n">{{ tagCounts[t] }}</span>
         </button>
+        <button v-if="tags.length > TOP_TAGS" type="button" class="clear" @click="allTags = !allTags">{{ allTags ? 'Fewer tags' : `All ${tags.length} tags` }}</button>
         <button v-if="picked.length" type="button" class="clear" @click="picked = []">Clear tags</button>
       </div>
       <nav ref="listEl" class="groups" @keydown="onListKey">
@@ -198,7 +206,6 @@ watch(order, (fns) => {
 
         <dl class="facts">
           <div><dt>License</dt><dd>{{ detail.license }}</dd></div>
-          <div><dt>Credit</dt><dd>{{ detail.attribution }}</dd></div>
           <div v-if="detail.field_guide"><dt>Field definitions</dt><dd><a :href="detail.field_guide" target="_blank" rel="noopener">Official data dictionary</a></dd></div>
           <div><dt>Links</dt><dd class="links">
             <a v-if="detail.homepage" :href="detail.homepage" target="_blank" rel="noopener">Website</a>
@@ -318,13 +325,14 @@ watch(order, (fns) => {
 .tag.on { color: var(--vp-c-brand-1); border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .tag .n { margin-left: 4px; color: var(--vp-c-text-3); }
 .clear { font-size: 12px; color: var(--vp-c-brand-1); text-decoration: underline; }
-.groups { overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+.groups { position: relative; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
 .group h2 {
   position: sticky;
   top: 0;
   background: var(--vp-c-bg);
-  margin: 14px 0 4px;
-  padding: 4px 0;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 0 6px;
   font-size: 13px;
   font-weight: 600;
   color: var(--vp-c-text-2);
@@ -355,7 +363,7 @@ watch(order, (fns) => {
 .dot.untested { background: transparent; border: 1.5px solid var(--vp-c-text-3); opacity: 1; }
 
 /* the open function */
-.detail { min-width: 0; outline: none; }
+.detail { min-width: 0; outline: none; scroll-margin-top: calc(var(--vp-nav-height) + 56px); }
 .detail article { max-width: 920px; }
 header h1 { font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin: 4px 0 6px; }
 .source { margin: 0; color: var(--vp-c-text-2); font-size: 15px; max-width: 75ch; }
@@ -449,6 +457,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--vp-c-brand-1); 
   .list { position: static; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--vp-c-divider); padding: 0 0 12px; }
   .call code { font-size: 16px; }
   .columns td:first-child { width: auto; }
+  table { table-layout: fixed; }
+  td, th { overflow-wrap: anywhere; }
+  .params th:nth-child(3), .params td:nth-child(3) { display: none; }
+  .columns td:nth-child(2), .columns th:nth-child(2) { width: 72px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .item, .tag, .call button { transition: background-color 0.12s, color 0.12s, border-color 0.12s; }
