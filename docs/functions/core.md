@@ -2,6 +2,47 @@
 
 These come with every build, whatever the recipes are.
 
+## opendata_search
+
+### Signature
+
+```sql
+TABLE opendata_search(query VARCHAR, k BIGINT := 10)
+```
+
+### Description
+
+The functions that match a question, best first: `macro`, `title`, `score`, `matched` (the words that
+matched), `usage`, `example` (a query that runs: the arguments of the function's nightly live test), `tags`,
+`needs_key`, `auth_secret` and `docs` (its reference page).
+
+It ranks with BM25 over each function's name, title and tags (which count most), its source's description,
+and its column names and column descriptions. Plurals match singulars (`bridges`, `bridge`), and a word
+matches longer words it starts (`flood` finds `flooding`). It matches words, not meanings: `train` doesn't
+find `bts_amtrak_stations`, so try the words a source would use (`rail`, `amtrak`). It runs in SQL with no
+extension and no network.
+
+### Example
+
+```sql
+SELECT macro, score, matched, needs_key FROM opendata_search('affordable housing', k := 3);
+```
+```
+┌────────────────────┬────────┬───────────────────────┬───────────┐
+│       macro        │ score  │        matched        │ needs_key │
+├────────────────────┼────────┼───────────────────────┼───────────┤
+│ hud_lihtc          │  9.863 │ [affordable, housing] │ false     │
+│ hud_public_housing │  5.471 │ [housing]             │ false     │
+└────────────────────┴────────┴───────────────────────┴───────────┘
+```
+
+Then run the `example` of the one you want:
+
+```sql
+SELECT example FROM opendata_search('affordable housing', k := 1);
+-- FROM hud_lihtc('-95.6,29.6,-95.2,29.9') LIMIT 10;
+```
+
 ## opendata_catalog
 
 ### Signature

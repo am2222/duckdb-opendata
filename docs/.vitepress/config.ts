@@ -23,6 +23,7 @@ export default defineConfig({
           { text: 'Getting Started', link: '/guide/getting-started' },
           { text: 'API Keys', link: '/guide/api-keys' },
           { text: 'Updating Recipes', link: '/guide/updating-recipes' },
+          { text: 'AI Agents', link: '/guide/agents' },
           { text: 'Writing Recipes', link: '/guide/writing-recipes' },
           { text: 'ArcGIS Services', link: '/guide/arcgis' },
           { text: 'How It Works', link: '/guide/how-it-works' },

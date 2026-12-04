@@ -49,6 +49,12 @@ SELECT count(*) > 0 FROM opendata_describe('usfws_wetlands') WHERE name = 'geome
 ----
 true
 
+# opendata_search ranks functions by what they hold, and says how to call the best one
+query IIT
+SELECT macro, needs_key, example FROM opendata_search('bridges', k := 1);
+----
+bts_bridges	false	FROM bts_bridges('-95.6,29.6,-95.2,29.9') LIMIT 10;
+
 # arguments are checked before any request is made
 statement error
 SELECT * FROM usfws_wetlands('-90.19,32.29,-90.18,32.30', page_size := 600);

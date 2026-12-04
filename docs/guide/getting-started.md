@@ -28,7 +28,8 @@ CALL opendata_update();
 ## Find a source
 
 ```sql
-FROM opendata_catalog();
+FROM opendata_search('flood zones');   -- the functions for a question, best first, with a query that runs
+FROM opendata_catalog();               -- every function
 ```
 
 Each row is one function, with how to call it, its license and its attribution. The

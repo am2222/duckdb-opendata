@@ -52,6 +52,7 @@ SELECT load_macro_from_url('https://raw.githubusercontent.com/am2222/duckdb-open
 Then:
 
 ```sql
+FROM opendata_search('flood zones');         -- the functions for a question, with a query that runs
 FROM opendata_catalog();                     -- every function, its arguments, license and attribution
 FROM opendata_describe('hifld_hospitals');   -- arguments (limits, examples) and columns of one function
 
