@@ -1,4 +1,5 @@
-"""The docs site's generated catalog: a list for the catalog page, and one detail file per function."""
+"""The docs site's generated pages: the catalog (a list, and one detail file per function) and the reference pages,
+whose text from recipes is escaped so VitePress (Markdown plus Vue templates) shows it as written."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import json
 import duckdb
 
 from opendata.cli import ROOT, recipe_paths
-from opendata.docs import build_pages
+from opendata.docs import _cell, build_pages
 
 
 def test_every_function_has_a_detail_file_the_catalog_page_can_show():
@@ -37,3 +38,8 @@ def test_the_catalog_runs_samples_on_the_duckdb_ci_builds_for():
     bundled = re.search(r"export const DUCKDB_WASM = '[^']+' // bundles DuckDB (v[\d.]+)", loader)
     assert bundled, "duckdb.ts must say which DuckDB its DUCKDB_WASM release bundles"
     assert built == {bundled.group(1)}, f"CI builds the extension for {built}; the catalog loads DuckDB {bundled.group(1)}"
+
+
+def test_cells_escape_html_and_vue():
+    assert _cell("<volume>FR<first page> | x") == "&lt;volume&gt;FR&lt;first page&gt; \\| x"
+    assert "{{" not in _cell("a {{ config['x'] }} b")
