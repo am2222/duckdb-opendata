@@ -759,7 +759,8 @@ def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime
 def macros_header(recipe_paths: list[Path]) -> str:
     """The extension backend's macros as a C++ header: one string per CREATE MACRO statement.
 
-    Each statement is split into raw-string pieces of at most 8 KB (MSVC caps a single literal at 16 KB).
+    Each statement is split into raw-string pieces of at most 8 KB (MSVC caps a single literal at 16 KB). The array is
+    fenced off from clang-format: `make format-check` would reflow it once a statement is split into pieces.
     """
     sql = build_bundle(recipe_paths, backend="extension")
     statements = ["CREATE " + part.strip() for part in re.split(r"(?m)^CREATE ", sql) if part.strip() and not part.strip().startswith("--")]
@@ -772,6 +773,7 @@ def macros_header(recipe_paths: list[Path]) -> str:
         "",
         "namespace duckdb {",
         "",
+        "// clang-format off",
         "static const char *const OPENDATA_MACROS[] = {",
     ]
     for st in statements:
@@ -780,5 +782,5 @@ def macros_header(recipe_paths: list[Path]) -> str:
             raise CompileError("macro SQL contains the raw string delimiter")
         pieces = [st[i : i + 8000] for i in range(0, len(st), 8000)]
         lines.append("    " + "\n    ".join(f'R"{delim}({piece}){delim}"' for piece in pieces) + ",")
-    lines += ["    nullptr};", "", "} // namespace duckdb", ""]
+    lines += ["    nullptr};", "// clang-format on", "", "} // namespace duckdb", ""]
     return "\n".join(lines)
