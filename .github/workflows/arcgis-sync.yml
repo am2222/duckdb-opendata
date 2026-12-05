@@ -35,11 +35,15 @@ jobs:
 
       - name: Latest extension build
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release download latest --repo "${{ github.repository }}" -p opendata-linux_amd64.duckdb_extension -D ext
+        # as opendata.duckdb_extension: DuckDB takes the entry point's name from the file's
+        run: |
+          mkdir -p ext
+          gh release download latest --repo "${{ github.repository }}" -p opendata-linux_amd64.duckdb_extension \
+            -O ext/opendata.duckdb_extension
 
       - name: Live-test the changed recipes
         env:  # the latest build of main, running the synced recipes (opendata_load)
-          OPENDATA_EXTENSION: ext/opendata-linux_amd64.duckdb_extension
+          OPENDATA_EXTENSION: ext/opendata.duckdb_extension
           OPENDATA_LOAD_RECIPES: "1"
         run: |
           ids=$(git diff --name-only -- recipes | xargs -r uv run python -c '
