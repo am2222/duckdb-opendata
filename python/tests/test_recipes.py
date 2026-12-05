@@ -173,3 +173,36 @@ def test_older_runtimes_take_bbox_as_text_only():
         bundle = build_bundle(RECIPES, runtime=runtime)
         assert " opendata_bbox(" not in bundle and "Update it to pass a GEOMETRY" in bundle
     assert build_bundle(RECIPES, runtime=3).startswith("-- opendata-runtime: 3\n")
+
+
+# opendata_arcgis reads any layer without a recipe: it must return what the recipe for the same layer returns
+# (the same box, the same features), and every page of a layer larger than one page
+WETLANDS = "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0"
+AIRPORTS = "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0"
+
+
+@pytest.mark.live
+@pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
+def test_live_arcgis_matches_the_recipe(con):
+    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_arcgis'").fetchone()[0]:
+        pytest.skip("this extension build predates opendata_arcgis")
+    con.execute("LOAD spatial")
+    box = "-90.35,32.20,-90.05,32.45"
+    recipe = con.execute(f"SELECT count(*) FROM usfws_wetlands('{box}')").fetchone()[0]
+    generic = con.execute(f"SELECT count(*) FROM opendata_arcgis('{WETLANDS}', bbox := '{box}')").fetchone()[0]
+    assert recipe > 0 and generic == recipe
+
+
+@pytest.mark.live
+@pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
+def test_live_arcgis_reads_every_page(con):
+    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_arcgis'").fetchone()[0]:
+        pytest.skip("this extension build predates opendata_arcgis")
+    con.execute("LOAD spatial")
+    import json
+    import urllib.request
+
+    url = AIRPORTS + "/query?where=1%3D1&returnCountOnly=true&f=json"
+    expected = json.load(urllib.request.urlopen(url, timeout=60))["count"]
+    got, distinct = con.execute(f"SELECT count(*), count(DISTINCT OBJECTID) FROM opendata_arcgis('{AIRPORTS}')").fetchone()
+    assert expected > 2000 and got == distinct == expected  # more than one page, each feature once

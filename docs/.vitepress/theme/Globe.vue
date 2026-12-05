@@ -13,7 +13,7 @@ const services = ref(0)
 const failed = ref(false)
 const hover = ref<{ x: number; y: number; n: number } | null>(null)
 
-// the busiest places (2,000 services or more, about 70 cities) in DuckDB yellow
+// the busiest places (3,000 services or more, about 60 cities) in DuckDB yellow
 // OpenFreeMap's vector tiles drawn as land, water and borders only: the dots are the subject
 const THEME = {
   light: { land: '#f6f7f4', water: '#d5dee6', border: '#b9c2c9', dot: '#1d1d1b', hot: '#fff100' },
@@ -33,6 +33,7 @@ function style(theme: keyof typeof THEME): any {
     version: 8,
     projection: { type: 'globe' },
     sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+    // MapLibre's atmosphere is lit from one side (or hazes the whole face): the dark theme's glow is CSS instead
     sky: { 'atmosphere-blend': 0 },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': c.land } },
@@ -56,10 +57,10 @@ function addDots(theme: keyof typeof THEME) {
       // area grows with the count; zooming in spreads the cells apart, so the dots grow too
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['interpolate', ['linear'], ['sqrt', n], 1, 0.7, 30, 2.8, 120, 6],
         5, ['interpolate', ['linear'], ['sqrt', n], 1, 2, 30, 8, 120, 16]],
-      'circle-color': ['step', n, c.dot, 2000, c.hot],
+      'circle-color': ['step', n, c.dot, 3000, c.hot],
       'circle-opacity': ['interpolate', ['linear'], ['sqrt', n], 1, theme === 'dark' ? 0.45 : 0.35, 10, 0.85],
       'circle-stroke-color': c.dot,
-      'circle-stroke-width': ['step', n, 0, 2000, 1],
+      'circle-stroke-width': ['step', n, 0, 3000, 1],
       'circle-pitch-alignment': 'map',
     },
   })
@@ -106,6 +107,8 @@ async function draw() {
   map.on('resize', () => {
     if (Math.abs(map.getZoom() - fitted) < 0.01) map.setZoom((fitted = fit()))
   })
+  // zoomed in, the globe fills its box and the glow would outline a square: it goes out
+  map.on('zoom', () => el.value?.classList.toggle('zoomed', map.getZoom() > fitted + 0.5))
   map.on('style.load', () => {
     addDots(theme)
     map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
@@ -120,8 +123,9 @@ async function draw() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start()
 }
 
-// the whole globe in its box: its diameter doubles with each zoom level, and fills 460 px at 1.5
-const fit = () => 1.5 + Math.log2((el.value?.clientWidth || 460) / 460)
+// the whole globe in its box, with room for the dark theme's glow: its diameter doubles with each zoom level, and
+// fills 460 px at 1.5
+const fit = () => 1.4 + Math.log2((el.value?.clientWidth || 460) / 460)
 
 // a slow turn westward, a degree every half second; it stops for good once someone takes hold of the globe
 function start() {
@@ -190,6 +194,15 @@ onBeforeUnmount(() => {
   max-width: 78vw;
   aspect-ratio: 1;
 }
+/* the dark theme's atmosphere: a glow that follows the globe's outline (the canvas is transparent around it), at
+   any zoom. On the canvas, so the controls don't glow; the map lets it spill out of its box */
+.dark .map { overflow: visible; }
+.dark .map :deep(.maplibregl-canvas) {
+  filter: drop-shadow(0 0 2px rgb(170 205 255 / 0.7)) drop-shadow(0 0 12px rgb(110 160 255 / 0.45))
+    drop-shadow(0 0 36px rgb(70 120 255 / 0.3));
+  transition: filter 0.3s;
+}
+.dark .map.zoomed :deep(.maplibregl-canvas) { filter: none; }
 .map:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; border-radius: 50%; }
 figcaption {
   max-width: 34ch;
