@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import re
+
 import pytest
 import yaml
 
@@ -254,3 +257,144 @@ def test_sync_skips_recipes_that_are_not_generated(monkeypatch, tmp_path):
 
     (tmp_path / "datapackage.yaml").write_text("name: files\nresources: []\n")
     assert cli.main(["arcgis", "sync", str(tmp_path / "datapackage.yaml")]) == 0
+
+
+# ------------------------------------------------------------------ search
+
+
+def _item(title, url, extent, owner="town", views=10, **extra):
+    return {"title": title, "url": url, "owner": owner, "type": "Feature Service", "numViews": views,
+            "extent": extent, "id": title.lower().replace(" ", ""), **extra}
+
+
+SEARCH_RESULTS = [
+    _item("World class exercise", "https://services.arcgis.com/a/arcgis/rest/services/Hydrants/FeatureServer",
+          [[-180, -90], [180, 90]]),
+    _item("Town hydrants", "https://services.arcgis.com/b/arcgis/rest/services/Hydrants/FeatureServer/0",
+          [[-78.95, 35.65], [-78.73, 35.9]], accessInformation="Town GIS", licenseInfo="<a href='x'>Public &amp; free</a>"),
+    _item("Tiles", "https://tiles.arcgis.com/tiles/c/arcgis/rest/services/Parcels/MapServer", [[-79, 35], [-78, 36]]),
+    _item("No service", "", [[-79, 35], [-78, 36]]),
+    _item("Town hydrants again", "https://services.arcgis.com/b/arcgis/rest/services/Hydrants/FeatureServer",
+          [[-78.95, 35.65], [-78.73, 35.9]]),
+    _item("State hydrants", "https://state.gov/arcgis/rest/services/Water/MapServer", [[-84.3, 33.8], [-75.4, 36.6]]),
+]
+
+
+@pytest.fixture
+def searched(monkeypatch):
+    calls = []
+
+    def get_json(url, params=None, attempts=4):
+        calls.append(params)
+        assert url == arcgis.SEARCH_URL
+        return {"total": 1307, "results": SEARCH_RESULTS, "nextStart": -1}
+
+    monkeypatch.setattr(arcgis, "_get_json", get_json)
+    return calls
+
+
+def test_search_keeps_queryable_services_once(searched):
+    total, hits = arcgis.search("hydrants")
+    assert total == 1307
+    assert [h.title for h in hits] == ["World class exercise", "Town hydrants", "State hydrants"]  # best match first
+    q = searched[0]["q"]
+    assert q.startswith("(hydrants) AND (") and 'type:"Feature Service"' in q and 'type:"Map Service"' in q
+    town = hits[1]
+    assert town.credits == "Town GIS" and town.license == "Public & free" and town.extent == [-78.95, 35.65, -78.73, 35.9]
+
+
+def test_search_in_a_bbox_lists_local_services_first(searched):
+    _, hits = arcgis.search("hydrants", bbox=[-79, 35.7, -78.5, 36], owner="townofcary", kind="feature", limit=2)
+    assert [h.title for h in hits] == ["Town hydrants", "State hydrants"]
+    assert hits[0].extent == [-78.95, 35.7, -78.73, 35.9]  # tested where the search asked
+    p = searched[0]
+    assert p["bbox"] == "-79,35.7,-78.5,36" and 'owner:"townofcary"' in p["q"] and "Map Service" not in p["q"]
+
+
+def test_add_command_for_a_hit(searched):
+    _, hits = arcgis.search("hydrants", bbox=[-79, 35.7, -78.5, 36], limit=1)
+    assert arcgis.add_command(hits[0]) == (
+        "uv run opendata arcgis add https://services.arcgis.com/b/arcgis/rest/services/Hydrants/FeatureServer/0"
+        " --id town_hydrants --test-bbox=-78.95,35.7,-78.73,35.9")
+
+
+@pytest.mark.parametrize(
+    "info, status",
+    [
+        ({"capabilities": "Map,Query,Data", "layers": [{"id": 0}]}, "ok"),
+        ({"capabilities": "Map", "layers": [{"id": 0}]}, "no Query capability (a picture of a map)"),
+        ({"capabilities": "Query", "layers": []}, "no layers"),
+    ],
+)
+def test_check(monkeypatch, info, status):
+    monkeypatch.setattr(arcgis, "_get_json", lambda url, params=None, attempts=4: info)
+    assert arcgis.check(arcgis.Hit("t", "o", "Feature Service", "https://x/arcgis/rest/services/S/FeatureServer/0",
+                                   None, 0, "", "", "", "i")) == status
+
+
+def test_known_services_names_the_recipe_of_a_service():
+    from opendata.cli import RECIPES, recipe_paths
+
+    known = arcgis.known_services(recipe_paths())
+    assert known["https://services2.arcgis.com/fiapa4ga0iqkduv3/arcgis/rest/services/nid_v1/featureserver"] == RECIPES / "usace" / "dams.yaml"
+
+
+# ------------------------------------------------------------------ harvest
+
+
+def _fake_catalog(n_items, t0, t1):
+    """n_items service items spread over [t0, t1), and a search that caps results like ArcGIS Online."""
+    step = (t1 - t0) / n_items
+    items = [_item(f"S{i}", f"https://h/arcgis/rest/services/S{i}/FeatureServer", None) | {"created": int(t0 + i * step)}
+             for i in range(n_items)]
+    calls = []
+
+    def get_json(url, params=None, attempts=4):
+        calls.append(params)
+        lo, hi = map(int, re.search(r"created:\[(\d+) TO (\d+)\]", params["q"]).groups())
+        match = [it for it in items if lo <= it["created"] <= hi]
+        start = params["start"]
+        if start + params["num"] - 1 > arcgis._CAP:
+            raise arcgis.ArcGISError("Result window is too large")
+        page = match[start - 1:start - 1 + params["num"]]
+        nxt = start + len(page) if start - 1 + len(page) < len(match) else -1
+        return {"total": min(len(match), arcgis._CAP), "results": page, "nextStart": nxt}
+
+    return items, calls, get_json
+
+
+def test_harvest_splits_a_window_over_the_cap(monkeypatch):
+    monkeypatch.setattr(arcgis, "_CAP", 250)  # small, so the test needs no 10,000 items
+    items, calls, get_json = _fake_catalog(600, 0, 600_000)
+    monkeypatch.setattr(arcgis, "_get_json", get_json)
+    rows = arcgis.harvest_window(0, 600_000, None, pause=0)
+    assert sorted(r["id"] for r in rows) == sorted(it["id"] for it in items)  # every item, once
+    assert all(p["sortField"] == "created" for p in calls)
+
+
+def test_harvest_writes_a_file_per_month_and_resumes(monkeypatch, tmp_path):
+    t0 = arcgis._months("2024-01", "2024-01")[0][1]
+    _, calls, get_json = _fake_catalog(30, t0, t0 + 86_400_000 * 60)  # 30 items over January and February
+    monkeypatch.setattr(arcgis, "_get_json", get_json)
+    assert arcgis.harvest(tmp_path, "2024-01", "2024-02", None, pause=0, log=lambda m: None) == 30
+    jan = (tmp_path / "2024-01.jsonl").read_text().splitlines()
+    assert len(jan) == 16 and json.loads(jan[0])["service_url"].endswith("/FeatureServer")
+    calls.clear()
+    arcgis.harvest(tmp_path, "2024-01", "2024-02", None, pause=0, log=lambda m: None)
+    assert len(calls) == 1  # January is done; only the last month is read again
+
+
+def test_hub_pages_are_sorted_and_read_to_the_end(monkeypatch):
+    seen = []
+
+    def page(params, attempts=4):
+        seen.append(params)
+        start = params["startindex"]
+        ids = [f"id{i}" for i in range(start, min(start + 100, 231))]
+        return {"numberMatched": 230, "features": [{"properties": {"id": x}} for x in ids]}
+
+    monkeypatch.setattr(arcgis, "_hub_page", page)
+    ids = arcgis.hub_window(0, 1000, [-80, 35, -78, 36], kind="feature", pause=0)
+    assert len(ids) == len(set(ids)) == 230
+    assert [p["startindex"] for p in seen] == [1, 101, 201]
+    assert all(p["sortBy"] == "properties.created" and p["openData"] == "true" and p["bbox"] == "-80,35,-78,36" for p in seen)

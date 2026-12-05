@@ -80,6 +80,33 @@ def main(argv: list[str] | None = None) -> int:
                      help="the layers' features come and go (current warnings, active fires): tests check the query "
                           "runs, not a row count")
     add.add_argument("--tags", help="comma-separated tags; the first is the recipe's category, e.g. environment,wildlife")
+    se = gsub.add_parser("search", help="find public Feature and Map Services on ArcGIS Online (cities, counties, "
+                         "states and agencies list theirs there) and print the `arcgis add` line for each",
+                         description="Searches ArcGIS Online's public items. A service on an agency's own server that "
+                                     "is not listed there won't be found: browse its /arcgis/rest/services instead.")
+    se.add_argument("query", help='words to match, ArcGIS search syntax: parcels, "fire hydrants", zoning AND tags:city')
+    se.add_argument("--bbox", help="w,s,e,n: only services whose extent overlaps it; write --bbox=-79,35.7,-78.5,36")
+    se.add_argument("--owner", help="only this ArcGIS Online account, e.g. nconemap")
+    se.add_argument("--type", choices=["all", "feature", "map"], default="all", help="service type (default: all)")
+    se.add_argument("--limit", type=int, default=20, help="services to list (default: 20)")
+    se.add_argument("--popular", action="store_true", help="most viewed first, instead of best match")
+    se.add_argument("--check", action="store_true", help="fetch each service: keep only those that answer and can be "
+                    "queried (one request per result)")
+    se.add_argument("--json", action="store_true", help="print JSON lines instead of text")
+    hv = gsub.add_parser("harvest", help="list every public Feature and Map Service on ArcGIS Online: one JSON "
+                         "lines file per month created, then one Parquet file",
+                         description="The search returns at most 10,000 results per query, so each month is split "
+                                     "by creation time until every part fits. A month already written is skipped: "
+                                     "run it again to resume or to refresh the current month.")
+    hv.add_argument("out", help="directory for the <YYYY-MM>.jsonl files")
+    hv.add_argument("--from", dest="first", default="2012-01", help="first month, YYYY-MM (default: 2012-01)")
+    hv.add_argument("--to", dest="last", help="last month, YYYY-MM (default: this month)")
+    hv.add_argument("--bbox", help="w,s,e,n: only services whose extent overlaps it; write --bbox=-125,24,-66,50")
+    hv.add_argument("--type", choices=["all", "feature", "map"], default="all", help="service type (default: all)")
+    hv.add_argument("--pause", type=float, default=0.5, help="seconds between requests (default: 0.5)")
+    hv.add_argument("--parquet", help="then merge every month into this Parquet file, one row per item")
+    hv.add_argument("--no-hub", action="store_true", help="skip the ArcGIS Hub pass that sets open_data (items "
+                    "organizations publish on their open data sites)")
     sy = gsub.add_parser("sync", help="re-read the services of generated recipes and rewrite them")
     sy.add_argument("paths", nargs="*", help="recipes to sync (default: every generated recipe)")
     args = ap.parse_args(argv)
@@ -127,13 +154,17 @@ def main(argv: list[str] | None = None) -> int:
 def _bbox(text: str) -> list[float]:
     parts = [float(x) for x in text.split(",")]
     if len(parts) != 4:
-        raise SystemExit("--test-bbox needs w,s,e,n")
+        raise SystemExit("a bbox needs w,s,e,n, e.g. --bbox=-79.0,35.7,-78.5,36.0 (with = when it starts with -)")
     return parts
 
 
 def arcgis_main(args: argparse.Namespace) -> int:
     from opendata import arcgis
 
+    if args.arcgis_cmd == "search":
+        return arcgis_search(args)
+    if args.arcgis_cmd == "harvest":
+        return arcgis_harvest(args)
     if args.arcgis_cmd == "add":
         service = arcgis.service_url(args.url)
         only = [int(x) for x in args.layers.split(",")] if args.layers else None
@@ -169,6 +200,81 @@ def arcgis_main(args: argparse.Namespace) -> int:
             continue
         print(f"{path}: {arcgis.write(path, recipe)}")
     return 1 if failed else 0
+
+
+def arcgis_harvest(args: argparse.Namespace) -> int:
+    import datetime as dt
+
+    import duckdb
+
+    from opendata import arcgis
+
+    out = Path(args.out)
+    last = args.last or dt.date.today().strftime("%Y-%m")
+    bbox = _bbox(args.bbox) if args.bbox else None
+    n = arcgis.harvest(out, args.first, last, bbox, args.type, args.pause)
+    print(f"{n} services written to {out}", file=sys.stderr)
+    if not args.no_hub:
+        n = arcgis.harvest_hub(out, args.first, last, bbox, args.type, args.pause)
+        print(f"{n} open data services listed in {out / 'hub'}", file=sys.stderr)
+    if args.parquet:
+        files = str(out / "*.jsonl").replace("'", "''")
+        hub_files = sorted((out / "hub").glob("*.txt")) if (out / "hub").is_dir() else []
+        hub_ids = "[" + ", ".join("'" + str(p).replace("'", "''") + "'" for p in hub_files) + "]"
+        open_data = (f"id IN (SELECT column0 FROM read_csv({hub_ids}, header = false, columns = {{'column0': 'VARCHAR'}}))"
+                     if hub_files else "NULL::BOOLEAN")
+        target = args.parquet.replace("'", "''")
+        con = duckdb.connect()
+        con.execute(f"""
+            COPY (
+                SELECT * REPLACE (make_timestamp(created * 1000) AS created, make_timestamp(modified * 1000) AS modified),
+                       {open_data} AS open_data
+                FROM read_json('{files}', format = 'newline_delimited', union_by_name = true, columns = {{
+                    id: 'VARCHAR', title: 'VARCHAR', owner: 'VARCHAR', orgId: 'VARCHAR', type: 'VARCHAR',
+                    url: 'VARCHAR', created: 'BIGINT', modified: 'BIGINT', numViews: 'BIGINT', tags: 'VARCHAR[]',
+                    service_url: 'VARCHAR', tiles: 'BOOLEAN', extent: 'DOUBLE[]', credits: 'VARCHAR',
+                    license: 'VARCHAR', snippet: 'VARCHAR'}})
+                QUALIFY row_number() OVER (PARTITION BY id ORDER BY modified DESC) = 1
+                ORDER BY created
+            ) TO '{target}' (FORMAT parquet, COMPRESSION zstd)""")
+        rows, services, opened = con.execute(
+            f"SELECT count(*), count(DISTINCT lower(service_url)), count(*) FILTER (open_data) FROM '{target}'").fetchone()
+        print(f"{args.parquet}: {rows} items, {services} distinct services, {opened} open data", file=sys.stderr)
+    return 0
+
+
+def arcgis_search(args: argparse.Namespace) -> int:
+    import json
+    from dataclasses import asdict
+
+    from opendata import arcgis
+
+    total, hits = arcgis.search(args.query, _bbox(args.bbox) if args.bbox else None, args.owner, args.type,
+                                args.limit, "numViews" if args.popular else None)
+    known = arcgis.known_services(recipe_paths())
+    shown = 0
+    for hit in hits:
+        if args.check:
+            hit.status = arcgis.check(hit)
+            if hit.status != "ok":
+                print(f"skipped {hit.url}: {hit.status}", file=sys.stderr)
+                continue
+        recipe = known.get(arcgis.service_url(hit.url).lower())
+        shown += 1
+        if args.json:
+            print(json.dumps({**asdict(hit), "recipe": str(recipe.relative_to(ROOT)) if recipe else None,
+                              "add": arcgis.add_command(hit)}))
+            continue
+        print(f"{hit.title}\n  {hit.type}, {hit.owner}, {hit.views:,} views")
+        for label, text in (("credits", hit.credits), ("license", hit.license), ("about", hit.snippet)):
+            if text:
+                print(f"  {label}: {text}")
+        print(f"  {hit.url}")
+        print(f"  already a recipe: {recipe.relative_to(ROOT)}" if recipe else f"  {arcgis.add_command(hit)}")
+        print()
+    if not args.json:
+        print(f"{shown} of {total:,} matching items", file=sys.stderr)
+    return 0
 
 
 if __name__ == "__main__":
