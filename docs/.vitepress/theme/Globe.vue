@@ -33,6 +33,7 @@ function style(theme: keyof typeof THEME): any {
     version: 8,
     projection: { type: 'globe' },
     sources: { omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+    // MapLibre's atmosphere is lit from one side (or hazes the whole face): the dark theme's glow is CSS instead
     sky: { 'atmosphere-blend': 0 },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': c.land } },
@@ -106,6 +107,8 @@ async function draw() {
   map.on('resize', () => {
     if (Math.abs(map.getZoom() - fitted) < 0.01) map.setZoom((fitted = fit()))
   })
+  // zoomed in, the globe fills its box and the glow would outline a square: it goes out
+  map.on('zoom', () => el.value?.classList.toggle('zoomed', map.getZoom() > fitted + 0.5))
   map.on('style.load', () => {
     addDots(theme)
     map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
@@ -120,8 +123,9 @@ async function draw() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start()
 }
 
-// the whole globe in its box: its diameter doubles with each zoom level, and fills 460 px at 1.5
-const fit = () => 1.5 + Math.log2((el.value?.clientWidth || 460) / 460)
+// the whole globe in its box, with room for the dark theme's glow: its diameter doubles with each zoom level, and
+// fills 460 px at 1.5
+const fit = () => 1.4 + Math.log2((el.value?.clientWidth || 460) / 460)
 
 // a slow turn westward, a degree every half second; it stops for good once someone takes hold of the globe
 function start() {
@@ -190,6 +194,15 @@ onBeforeUnmount(() => {
   max-width: 78vw;
   aspect-ratio: 1;
 }
+/* the dark theme's atmosphere: a glow that follows the globe's outline (the canvas is transparent around it), at
+   any zoom. On the canvas, so the controls don't glow; the map lets it spill out of its box */
+.dark .map { overflow: visible; }
+.dark .map :deep(.maplibregl-canvas) {
+  filter: drop-shadow(0 0 2px rgb(170 205 255 / 0.7)) drop-shadow(0 0 12px rgb(110 160 255 / 0.45))
+    drop-shadow(0 0 36px rgb(70 120 255 / 0.3));
+  transition: filter 0.3s;
+}
+.dark .map.zoomed :deep(.maplibregl-canvas) { filter: none; }
 .map:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; border-radius: 50%; }
 figcaption {
   max-width: 34ch;
