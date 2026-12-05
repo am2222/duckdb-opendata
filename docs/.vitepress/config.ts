@@ -8,7 +8,14 @@ export default defineConfig({
   base: '/duckdb-opendata/',
   // design notes, not site pages
   srcExclude: ['design/**'],
-  head: [['link', { rel: 'icon', href: '/duckdb-opendata/favicon.svg' }]],
+  head: [
+    ['link', { rel: 'icon', href: '/duckdb-opendata/favicon.svg' }],
+    // the card a link to the site shows in chats and social posts (also the repository's social preview)
+    ['meta', { property: 'og:image', content: 'https://am2222.github.io/duckdb-opendata/social-preview.png' }],
+    ['meta', { property: 'og:image:width', content: '1280' }],
+    ['meta', { property: 'og:image:height', content: '640' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+  ],
   themeConfig: {
     logo: '/favicon.svg',
     nav: [
