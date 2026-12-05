@@ -180,6 +180,42 @@ SELECT r.status, r.body
 FROM (SELECT opendata_http('POST', 'https://httpbin.org/post', MAP {'Content-Type': 'application/json'}, '{"q": 1}') r);
 ```
 
+## opendata_arcgis
+
+Extension only. A layer with geometry needs `spatial`, which is autoloaded when autoloading is on.
+
+### Signature
+
+```sql
+TABLE opendata_arcgis(url VARCHAR, bbox := 'west,south,east,north', "where" := '...')
+```
+
+### Description
+
+Any ArcGIS FeatureServer or MapServer layer as a table, without a recipe. `url` is a layer
+(`.../FeatureServer/0`); a service URL works when the service has a single layer, and otherwise the error
+lists its layers. `bbox` (EPSG:4326) and `where` (ArcGIS SQL) are sent to the server. Write `"where"` in
+double quotes: `where` is an SQL keyword.
+
+The columns are the layer's fields, typed from the layer's own field list: ArcGIS dates come back as
+`TIMESTAMP`, and the geometry as `geometry` in EPSG:4326. It reads every matching feature: it asks the
+server for the ids that match, then reads them in pages no larger than the server's page size, so a layer
+larger than one page is never cut short (`ST_Read` on an ArcGIS URL stops at the first page). An error from
+the server, such as a bad `where`, is an error here too.
+
+A recipe adds what this can't: a stable name, column descriptions, a license and a nightly test.
+
+### Example
+
+```sql
+SELECT count(*) AS parcels
+FROM opendata_arcgis('https://maps.wake.gov/arcgis/rest/services/Property/Parcels/MapServer/0',
+                     bbox := '-78.66,35.77,-78.62,35.80');
+
+FROM opendata_arcgis('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0',
+                     "where" := 'STATE_CODE = ''TX'' AND SITE_TYPE_CODE = ''H''');
+```
+
 ## opendata_update
 
 Extension only.
