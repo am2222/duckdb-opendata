@@ -127,7 +127,8 @@ jobs:
 
           Opened automatically by the release workflow in ${{ github.repository }}."
           if [ -n "$number" ]; then
-            gh pr edit "$number" --repo "$UPSTREAM" --title "$title" --body "$body"
+            # REST, not `gh pr edit`: that also reads teams and projects over GraphQL, which needs read:org
+            gh api -X PATCH "repos/$UPSTREAM/pulls/$number" -f title="$title" -f body="$body" --silent
             echo "PR #$number updated to $TAG on $branch."
           else
             gh pr create --repo "$UPSTREAM" --head "${FORK%%/*}:$branch" --base main --title "$title" --body "$body"
