@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.2](https://github.com/am2222/duckdb-opendata/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+
+### Features
+
+* **arcgis:** add harvest command to list every ArcGIS Online service ([bf761f0](https://github.com/am2222/duckdb-opendata/commit/bf761f0f6a5f545c76b24a2c0023d1f714435126))
+* **arcgis:** add opendata_arcgis to read any layer without a recipe ([#19](https://github.com/am2222/duckdb-opendata/issues/19)) ([c9f21d9](https://github.com/am2222/duckdb-opendata/commit/c9f21d97b9c6ca67e97aa5a7c6fe1a2362199561))
+* **arcgis:** add search command to find ArcGIS Online services ([bf761f0](https://github.com/am2222/duckdb-opendata/commit/bf761f0f6a5f545c76b24a2c0023d1f714435126))
+* **docs:** add a css glow around the dark theme globe ([#21](https://github.com/am2222/duckdb-opendata/issues/21)) ([2061158](https://github.com/am2222/duckdb-opendata/commit/20611586989fc5805443ca02b51b66e63974d4f5))
+* **docs:** add a globe of public arcgis services to the home page ([#15](https://github.com/am2222/duckdb-opendata/issues/15)) ([f2f92f1](https://github.com/am2222/duckdb-opendata/commit/f2f92f1da23e17b653a793b3564aa9aaa0648a05))
+
 ## [0.1.1](https://github.com/am2222/duckdb-opendata/compare/v0.1.0...v0.1.1) (2026-12-04)
 
 
