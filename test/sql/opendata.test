@@ -148,3 +148,8 @@ statement error
 FROM opendata_arcgis('https://example.com/arcgis/rest/services/X/FeatureServer/0', bbox := '-95,30,-96,29');
 ----
 bbox must be 'west,south,east,north'
+
+statement error
+FROM opendata_arcgis('https://example.com/arcgis/rest/services/X/FeatureServer/0', max_features := -1);
+----
+max_features must be 0 or more
