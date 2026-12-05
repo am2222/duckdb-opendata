@@ -206,3 +206,20 @@ def test_live_arcgis_reads_every_page(con):
     expected = json.load(urllib.request.urlopen(url, timeout=60))["count"]
     got, distinct = con.execute(f"SELECT count(*), count(DISTINCT OBJECTID) FROM opendata_arcgis('{AIRPORTS}')").fetchone()
     assert expected > 2000 and got == distinct == expected  # more than one page, each feature once
+
+
+@pytest.mark.live
+@pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
+def test_live_arcgis_max_features(con):
+    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_arcgis'").fetchone()[0]:
+        pytest.skip("opendata_arcgis is in the extension only")
+    con.execute("LOAD spatial")
+    # more than one page (2,000) of a larger layer: exactly that many, each once, and the first ones by id
+    got, distinct, last = con.execute(
+        f"SELECT count(*), count(DISTINCT OBJECTID), max(OBJECTID) FROM opendata_arcgis('{AIRPORTS}', max_features := 2500)"
+    ).fetchone()
+    assert got == distinct == 2500
+    assert last == con.execute(
+        f"SELECT max(OBJECTID) FROM (SELECT OBJECTID FROM opendata_arcgis('{AIRPORTS}') ORDER BY OBJECTID LIMIT 2500)"
+    ).fetchone()[0]
+    assert con.execute(f"SELECT count(*) FROM opendata_arcgis('{AIRPORTS}', max_features := 0)").fetchone()[0] == 0

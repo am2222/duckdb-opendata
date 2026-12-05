@@ -187,7 +187,7 @@ Extension only. A layer with geometry needs `spatial`, which is autoloaded when 
 ### Signature
 
 ```sql
-TABLE opendata_arcgis(url VARCHAR, bbox := 'west,south,east,north', "where" := '...')
+TABLE opendata_arcgis(url VARCHAR, bbox := 'west,south,east,north', "where" := '...', max_features := n)
 ```
 
 ### Description
@@ -198,10 +198,22 @@ lists its layers. `bbox` (EPSG:4326) and `where` (ArcGIS SQL) are sent to the se
 double quotes: `where` is an SQL keyword.
 
 The columns are the layer's fields, typed from the layer's own field list: ArcGIS dates come back as
-`TIMESTAMP`, and the geometry as `geometry` in EPSG:4326. It reads every matching feature: it asks the
-server for the ids that match, then reads them in pages no larger than the server's page size, so a layer
-larger than one page is never cut short (`ST_Read` on an ArcGIS URL stops at the first page). An error from
-the server, such as a bad `where`, is an error here too.
+`TIMESTAMP`, and the geometry as `geometry` in EPSG:4326. It reads every matching feature, in pages no larger
+than the server's page size, so a layer larger than one page is never cut short (`ST_Read` on an ArcGIS URL stops
+at the first page). An error from the server, such as a bad `where`, is an error here too.
+
+Pages are fetched as the query reads them: the first one alone, then more side by side. A `LIMIT` that the first
+page meets costs one request, and a full read of a large layer holds only the pages in flight in memory:
+
+```sql
+FROM opendata_arcgis('https://maps.wake.gov/arcgis/rest/services/Property/Parcels/MapServer/0') LIMIT 10;
+```
+
+`max_features` asks the server for only the first features by id, so the last page is cut to size too:
+
+```sql
+FROM opendata_arcgis('https://maps.wake.gov/arcgis/rest/services/Property/Parcels/MapServer/0', max_features := 10);
+```
 
 A recipe adds what this can't: a stable name, column descriptions, a license and a nightly test.
 

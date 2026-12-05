@@ -29,6 +29,8 @@
 #include "duckdb/common/json_document.hpp"
 
 #include <algorithm>
+#include <deque>
+#include <future>
 
 namespace duckdb {
 
@@ -411,11 +413,13 @@ static void BboxFunction(DataChunk &args, ExpressionState &, Vector &result) {
 
 // ---------------------------------------------------------------- opendata_arcgis
 //
-// opendata_arcgis(url, bbox := 'w,s,e,n', where := '...'): any ArcGIS FeatureServer or MapServer layer as a table,
-// without a recipe. At bind time it reads the layer's fields and the ids of the features that match, splits the
-// ids into ranges of at most one page (the layer's maxRecordCount), and replaces itself with one read_json over
-// the pages' GeoJSON. No page can ask for more than the server returns, so no feature is silently left out
-// (ST_Read stops at the first page: DuckDB's GDAL cannot follow ArcGIS paging).
+// opendata_arcgis(url, bbox := 'w,s,e,n', where := '...', max_features := n): any ArcGIS FeatureServer or
+// MapServer layer as a table, without a recipe. At bind time it reads the layer's fields and replaces itself with SQL
+// over _opendata_arcgis_pages, which fetches the layer's GeoJSON pages as they are read: a LIMIT met by the first page
+// costs one request. Pages are id ranges: cut by value when the ids are dense (most layers: 1..n), or from the list
+// of matching ids (a bbox or a where leaves gaps); offsets when that list would be too long. No page asks for more
+// than the server returns (its maxRecordCount), so no feature is silently left out (ST_Read stops at the first page:
+// DuckDB's GDAL cannot follow ArcGIS paging).
 
 static string UrlEncode(const string &text) {
 	static const char *hex = "0123456789ABCDEF";
@@ -440,6 +444,17 @@ static string SqlIdentifier(const string &text) {
 	return "\"" + StringUtil::Replace(text, "\"", "\"\"") + "\"";
 }
 
+static string JsonString(const string &text) {
+	string out = "\"";
+	for (char c : text) {
+		if (c == '"' || c == '\\') {
+			out += '\\';
+		}
+		out += c;
+	}
+	return out + "\"";
+}
+
 static string MemberString(const JSONValue &object, const string &key) {
 	auto value = object.GetMember(key);
 	return value.IsString() ? value.GetString() : string();
@@ -449,6 +464,25 @@ struct ArcgisJson {
 	unique_ptr<JSONDocument> doc;
 	JSONValue root;
 };
+
+// an ArcGIS error document (HTTP 200 with {"error": ...}) is an error
+static void ArcgisCheckError(const JSONValue &root, const string &url) {
+	auto arcgis_error = root.GetMember("error");
+	if (!arcgis_error.IsObject()) {
+		return;
+	}
+	// the reason is in `message`, or in `details` when the message is empty (a bad where clause, a missing layer)
+	auto text = MemberString(arcgis_error, "message");
+	arcgis_error.GetMember("details").IterateArray([&](JSONValue detail) {
+		if (detail.IsString() && !detail.GetString().empty()) {
+			text += (text.empty() ? "" : " ") + detail.GetString();
+		}
+	});
+	auto code = arcgis_error.GetMember("code");
+	throw IOException("opendata_arcgis: %s answered error %s: %s", url,
+	                  code.IsNumber() ? std::to_string(static_cast<int64_t>(code.GetNumber())) : "",
+	                  text.empty() ? arcgis_error.ToString() : text);
+}
 
 // GET a URL that answers JSON; an HTTP error or an ArcGIS error document is an error
 static ArcgisJson ArcgisGet(ClientContext &context, const string &url) {
@@ -464,20 +498,7 @@ static ArcgisJson ArcgisGet(ClientContext &context, const string &url) {
 		throw IOException("opendata_arcgis: %s did not answer JSON (is it an ArcGIS REST URL?)", url);
 	}
 	result.root = result.doc->GetRoot();
-	auto arcgis_error = result.root.GetMember("error");
-	if (arcgis_error.IsObject()) {
-		// the reason is in `message`, or in `details` when the message is empty (a bad where clause, a missing layer)
-		auto text = MemberString(arcgis_error, "message");
-		arcgis_error.GetMember("details").IterateArray([&](JSONValue detail) {
-			if (detail.IsString() && !detail.GetString().empty()) {
-				text += (text.empty() ? "" : " ") + detail.GetString();
-			}
-		});
-		auto code = arcgis_error.GetMember("code");
-		throw IOException("opendata_arcgis: %s answered error %s: %s", url,
-		                  code.IsNumber() ? std::to_string(static_cast<int64_t>(code.GetNumber())) : "",
-		                  text.empty() ? arcgis_error.ToString() : text);
-	}
+	ArcgisCheckError(result.root, url);
 	return result;
 }
 
@@ -563,12 +584,203 @@ static std::pair<string, string> ArcgisColumn(const string &esri_type, const str
 	return {"", ""}; // geometry, blob, raster, xml
 }
 
+// a number in a statistics answer: servers spell the output field names in their own case
+static bool StatisticsNumber(const JSONValue &attributes, const string &name, double &out) {
+	bool found = false;
+	attributes.IterateObject([&](const string &key, JSONValue value) {
+		if (!found && StringUtil::CIEquals(key, name) && value.IsNumber()) {
+			out = value.GetNumber();
+			found = true;
+		}
+	});
+	return found;
+}
+
+// the smallest and largest id of the matching features, and how many match; false when the layer can't say
+static bool ArcgisIdStatistics(ClientContext &context, const JSONValue &layer, const string &query, const string &oid,
+                               int64_t &low, int64_t &high, int64_t &count) {
+	auto advanced = layer.GetMember("advancedQueryCapabilities").GetMember("supportsStatistics");
+	auto basic = layer.GetMember("supportsStatistics");
+	if (!(advanced.IsValid() && !advanced.IsNull() && advanced.GetBoolean()) &&
+	    !(basic.IsValid() && !basic.IsNull() && basic.GetBoolean())) {
+		return false;
+	}
+	string statistics = "[";
+	for (auto kind : {"min", "max", "count"}) {
+		statistics += string(statistics.size() > 1 ? "," : "") + "{\"statisticType\":\"" + kind +
+		              "\",\"onStatisticField\":\"" + oid + "\",\"outStatisticFieldName\":\"opendata_" + kind + "\"}";
+	}
+	statistics += "]";
+	double min = 0, max = 0, n = -1;
+	try {
+		auto answer = ArcgisGet(context, query + "&outStatistics=" + UrlEncode(statistics) + "&f=json");
+		answer.root.GetMember("features").IterateArray([&](JSONValue feature) {
+			auto attributes = feature.GetMember("attributes");
+			StatisticsNumber(attributes, "opendata_count", n);
+			if (n > 0 && !(StatisticsNumber(attributes, "opendata_min", min) &&
+			               StatisticsNumber(attributes, "opendata_max", max))) {
+				n = -1;
+			}
+		});
+	} catch (IOException &) {
+		return false; // a server that refuses statistics on its id field
+	}
+	if (n == 0) {
+		count = 0; // no feature matches
+		return true;
+	}
+	low = static_cast<int64_t>(min);
+	high = static_cast<int64_t>(max);
+	count = static_cast<int64_t>(n);
+	return count > 0 && high >= low;
+}
+
 static string NamedString(TableFunctionBindInput &input, const char *name) {
 	auto entry = input.named_parameters.find(Identifier(name));
 	if (entry == input.named_parameters.end() || entry->second.IsNull()) {
 		return string();
 	}
 	return entry->second.ToString();
+}
+
+// _opendata_arcgis_pages(layer_url, where, params, oid, page, max_features, edges): a layer's GeoJSON pages in id
+// order, one row each, fetched as they are read. The first call fetches one page; each further call reads further
+// ahead (2, 4, ... up to 16 pages at once), so a LIMIT met by the first page costs one request and a full read still
+// fetches pages side by side. With edges, page i holds the ids from edges[i] to edges[i + 1] - 1 (servers answer an
+// id range about twice as fast as a deep offset); with NULL, pages go by offset, up to max_features.
+struct ArcgisPagesData : public TableFunctionData {
+	string layer_url;
+	string where;
+	string params; // the query parameters besides where and paging
+	string oid;
+	int64_t page = 0;
+	int64_t max_features = -1;
+	bool ranges = false;
+	vector<int64_t> edges;
+};
+
+struct ArcgisPage {
+	string body;
+	int64_t requested = 0;
+	int64_t features = 0;
+	bool more = false; // the server said more features match (exceededTransferLimit)
+};
+
+struct ArcgisPagesState : public GlobalTableFunctionState {
+	std::deque<std::future<ArcgisPage>> pending; // in id order; a future's destructor waits for its request
+	int64_t next_offset = 0;                     // the next page's offset, or its index in edges
+	idx_t depth = 1;
+	idx_t returned = 0;
+	bool end = false;
+
+	idx_t MaxThreads() const override {
+		return 1; // pages are fetched side by side by the read-ahead, and returned in order
+	}
+};
+
+static ArcgisPage ArcgisFetchPage(ClientContext &context, const string &url, int64_t requested) {
+	auto response = HttpRequest(context, "GET", url, HeaderList());
+	if (response.status != 200) {
+		throw IOException("opendata_arcgis: HTTP %s %s from %s",
+		                  response.status < 0 ? "error" : std::to_string(response.status), response.reason, url);
+	}
+	JSONParseError error;
+	auto doc = JSONDocument::TryParse(response.body.data(), response.body.size(), error);
+	if (!doc) {
+		throw IOException("opendata_arcgis: %s did not answer JSON", url);
+	}
+	auto root = doc->GetRoot();
+	ArcgisCheckError(root, url);
+	ArcgisPage page;
+	page.requested = requested;
+	root.GetMember("features").IterateArray([&](JSONValue) { page.features++; });
+	auto flag = root.GetMember("exceededTransferLimit");
+	if (!flag.IsValid() || flag.IsNull()) {
+		flag = root.GetMember("properties").GetMember("exceededTransferLimit");
+	}
+	page.more = flag.IsValid() && !flag.IsNull() && flag.GetBoolean();
+	page.body = std::move(response.body);
+	return page;
+}
+
+static unique_ptr<FunctionData> ArcgisPagesBind(ClientContext &context, TableFunctionBindInput &input,
+                                                vector<LogicalType> &types, vector<Identifier> &names) {
+	auto data = make_uniq<ArcgisPagesData>();
+	ExtensionHelper::TryAutoLoadExtension(context, "httpfs");
+	data->layer_url = input.inputs[0].ToString();
+	data->where = input.inputs[1].ToString();
+	data->params = input.inputs[2].ToString();
+	data->oid = input.inputs[3].ToString();
+	data->page = input.inputs[4].GetValue<int64_t>();
+	data->max_features = input.inputs[5].GetValue<int64_t>();
+	data->ranges = !input.inputs[6].IsNull();
+	if (data->ranges) {
+		for (auto &edge : ListValue::GetChildren(input.inputs[6])) {
+			data->edges.push_back(edge.GetValue<int64_t>());
+		}
+	}
+	types.push_back(LogicalType::VARCHAR);
+	names.push_back(Identifier("body"));
+	return std::move(data);
+}
+
+static unique_ptr<GlobalTableFunctionState> ArcgisPagesInit(ClientContext &, TableFunctionInitInput &) {
+	return make_uniq<ArcgisPagesState>();
+}
+
+static void ArcgisPagesFunction(ClientContext &context, TableFunctionInput &input, DataChunk &output) {
+	auto &data = input.bind_data->Cast<ArcgisPagesData>();
+	auto &state = input.global_state->Cast<ArcgisPagesState>();
+	if (state.returned > 0) {
+		state.depth = MinValue<idx_t>(state.depth * 2, 16); // asked for more: read further ahead
+	}
+	auto query = data.layer_url + "/query?where=";
+	if (data.ranges) {
+		while (state.pending.size() < state.depth && state.next_offset + 1 < static_cast<int64_t>(data.edges.size())) {
+			auto first = data.edges[state.next_offset];
+			auto last = data.edges[state.next_offset + 1] - 1;
+			auto url = query +
+			           UrlEncode("(" + data.where + ") AND " + data.oid + " >= " + std::to_string(first) + " AND " +
+			                     data.oid + " <= " + std::to_string(last)) +
+			           data.params;
+			state.pending.push_back(
+			    std::async(std::launch::async, [&context, url]() { return ArcgisFetchPage(context, url, -1); }));
+			state.next_offset++;
+		}
+	} else {
+		auto limit = data.max_features < 0 ? NumericLimits<int64_t>::Maximum() : data.max_features;
+		while (!state.end && state.pending.size() < state.depth && state.next_offset < limit) {
+			auto count = MinValue<int64_t>(data.page, limit - state.next_offset);
+			auto url = query + UrlEncode(data.where) + data.params + "&orderByFields=" + UrlEncode(data.oid) +
+			           "&resultOffset=" + std::to_string(state.next_offset) +
+			           "&resultRecordCount=" + std::to_string(count);
+			state.pending.push_back(std::async(
+			    std::launch::async, [&context, url, count]() { return ArcgisFetchPage(context, url, count); }));
+			state.next_offset += count;
+		}
+	}
+	if (state.pending.empty()) {
+		return;
+	}
+	auto page = state.pending.front().get();
+	state.pending.pop_front();
+	if (!data.ranges && (page.features == 0 || (!page.more && page.features < page.requested))) {
+		state.end = true; // the last page: the ones fetched after it are past the end
+		state.pending.clear();
+	}
+	state.returned++;
+	output.data[0].Append(Value(std::move(page.body)));
+	output.CheckCardinality(1);
+}
+
+static unique_ptr<TableRef> ArcgisSubquery(const string &sql) {
+	auto parser = Parser::GetBuiltinParser();
+	parser.ParseQuery(sql);
+	if (parser.statements.size() != 1 || parser.statements[0]->type != StatementType::SELECT_STATEMENT) {
+		throw InternalException("opendata_arcgis: the query it built is not one SELECT");
+	}
+	auto select = unique_ptr_cast<SQLStatement, SelectStatement>(std::move(parser.statements[0]));
+	return make_uniq<SubqueryRef>(std::move(select), Identifier("opendata_arcgis"));
 }
 
 static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunctionBindInput &input) {
@@ -580,6 +792,15 @@ static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunct
 	auto where = NamedString(input, "where");
 	if (where.empty()) {
 		where = "1=1";
+	}
+	// max_features: read at most this many, requesting only the pages they take
+	int64_t limit = -1;
+	auto limit_entry = input.named_parameters.find(Identifier("max_features"));
+	if (limit_entry != input.named_parameters.end() && !limit_entry->second.IsNull()) {
+		limit = limit_entry->second.GetValue<int64_t>();
+		if (limit < 0) {
+			throw InvalidInputException("opendata_arcgis: max_features must be 0 or more; got %d", limit);
+		}
 	}
 
 	// the bbox, as the query parameters that ask for features in it
@@ -612,8 +833,7 @@ static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunct
 		                            "probably a picture of a map, with no features",
 		                            layer_url, capabilities);
 	}
-	// features per page: what the server allows, and fewer for heavy geometry, so a page stays well under
-	// read_json's maximum_object_size (the JSON reader holds a buffer that size per file and thread)
+	// features per page: what the server allows, and fewer for heavy geometry, so a page's body stays a few MB
 	auto geometry_type = MemberString(layer.root, "geometryType");
 	idx_t page = geometry_type == "esriGeometryPolygon" ? 500 : geometry_type == "esriGeometryPolyline" ? 1000 : 2000;
 	auto max_records = layer.root.GetMember("maxRecordCount");
@@ -621,7 +841,7 @@ static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunct
 		page = MinValue<idx_t>(page, static_cast<idx_t>(max_records.GetNumber()));
 	}
 	auto oid = MemberString(layer.root, "objectIdField");
-	vector<string> columns, values;
+	vector<string> values, structure; // structure: json_transform's {"name": "TYPE"} for each field
 	layer.root.GetMember("fields").IterateArray([&](JSONValue field) {
 		auto name = MemberString(field, "name");
 		auto type = MemberString(field, "type");
@@ -630,7 +850,7 @@ static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunct
 		}
 		auto column = ArcgisColumn(type, "f.properties." + SqlIdentifier(name));
 		if (!name.empty() && !column.first.empty()) {
-			columns.push_back(SqlIdentifier(name) + " " + column.first);
+			structure.push_back(JsonString(name) + ": " + JsonString(column.first));
 			values.push_back(column.second + " AS " + SqlIdentifier(name));
 		}
 	});
@@ -648,48 +868,63 @@ static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunct
 		}
 	}
 
-	// the ids of the matching features, then one page per range of at most `page` of them
+	// pages: offsets for max_features (the first ones by id, no statistics needed); otherwise id ranges, cut by value
+	// when the ids are dense, or from the list of matching ids, which a bbox or a where leaves with gaps; offsets
+	// again when that list would be long (over 100,000 ids)
 	auto query = layer_url + "/query?where=" + UrlEncode(where) + spatial;
-	auto id_doc = ArcgisGet(context, query + "&returnIdsOnly=true&f=json");
-	vector<int64_t> ids;
-	id_doc.root.GetMember("objectIds").IterateArray([&](JSONValue id) {
-		if (id.IsNumber()) {
-			ids.push_back(static_cast<int64_t>(id.GetNumber()));
+	auto paging = layer.root.GetMember("advancedQueryCapabilities").GetMember("supportsPagination");
+	bool offsets = paging.IsValid() && !paging.IsNull() && paging.GetBoolean();
+	bool ranges = true;
+	vector<int64_t> edges; // page i: the ids from edges[i] to edges[i + 1] - 1
+	int64_t low = 0, high = 0, count = -1;
+	if (limit >= 0 && offsets) {
+		ranges = false;
+	} else if (limit != 0 && ArcgisIdStatistics(context, layer.root, query, oid, low, high, count) && count == 0) {
+		// no feature matches: no page
+	} else if (limit < 0 && count > 0 && static_cast<double>(high - low + 1) <= 1.25 * static_cast<double>(count)) {
+		for (int64_t first = low; first <= high; first += static_cast<int64_t>(page)) {
+			edges.push_back(first);
 		}
-	});
-	std::sort(ids.begin(), ids.end());
-	auto page_url = [&](const string &page_where) {
-		return layer_url + "/query?where=" + UrlEncode(page_where) + spatial + "&outFields=%2A&outSR=4326&f=geojson";
-	};
-	vector<string> urls;
-	if (ids.empty()) {
-		urls.push_back(page_url(where)); // no feature: one empty page, so the columns are still there
+		edges.push_back(high + 1);
+	} else if (limit != 0 && (!offsets || (count >= 0 && count <= 100000))) {
+		auto id_doc = ArcgisGet(context, query + "&returnIdsOnly=true&f=json");
+		vector<int64_t> ids;
+		id_doc.root.GetMember("objectIds").IterateArray([&](JSONValue id) {
+			if (id.IsNumber()) {
+				ids.push_back(static_cast<int64_t>(id.GetNumber()));
+			}
+		});
+		std::sort(ids.begin(), ids.end());
+		if (limit >= 0 && ids.size() > static_cast<idx_t>(limit)) {
+			ids.resize(static_cast<idx_t>(limit)); // a server that can't page by offset: the first ids only
+		}
+		for (idx_t i = 0; i < ids.size(); i += page) {
+			edges.push_back(ids[i]);
+		}
+		if (!ids.empty()) {
+			edges.push_back(ids.back() + 1);
+		}
+	} else if (limit != 0) {
+		ranges = false;
 	}
-	for (idx_t i = 0; i < ids.size(); i += page) {
-		auto last = ids[MinValue<idx_t>(i + page, ids.size()) - 1];
-		urls.push_back(page_url("(" + where + ") AND " + oid + " >= " + std::to_string(ids[i]) + " AND " + oid +
-		                        " <= " + std::to_string(last)));
+	string edge_list;
+	for (auto edge : edges) {
+		edge_list += (edge_list.empty() ? "" : ", ") + std::to_string(edge);
 	}
 
+	// json_transform, not a cast, reads the pages: it ignores the keys it is not asked for (a feature's type and id),
+	// as read_json does. With no page, the columns are still there
 	if (has_geometry) {
 		values.push_back("CASE WHEN json_type(f.geometry) = 'OBJECT' THEN ST_GeomFromGeoJSON(f.geometry) END AS "
 		                 "geometry");
 	}
-	string url_list;
-	for (auto &url : urls) {
-		url_list += (url_list.empty() ? "" : ", ") + SqlString(url);
-	}
-	auto sql = "SELECT " + StringUtil::Join(values, ", ") + " FROM (SELECT unnest(features) AS f FROM read_json([" +
-	           url_list + "], columns = {features: " +
-	           SqlString("STRUCT(properties STRUCT(" + StringUtil::Join(columns, ", ") + "), geometry JSON)[]") +
-	           "}, maximum_object_size = 134217728))";
-	auto parser = Parser::GetBuiltinParser();
-	parser.ParseQuery(sql);
-	if (parser.statements.size() != 1 || parser.statements[0]->type != StatementType::SELECT_STATEMENT) {
-		throw InternalException("opendata_arcgis: the query it built is not one SELECT");
-	}
-	auto select = unique_ptr_cast<SQLStatement, SelectStatement>(std::move(parser.statements[0]));
-	return make_uniq<SubqueryRef>(std::move(select), Identifier("opendata_arcgis"));
+	auto shape =
+	    "{\"features\": [{\"properties\": {" + StringUtil::Join(structure, ", ") + "}, \"geometry\": \"JSON\"}]}";
+	return ArcgisSubquery("SELECT " + StringUtil::Join(values, ", ") + " FROM (SELECT unnest(json_transform(body, " +
+	                      SqlString(shape) + ").features) AS f FROM _opendata_arcgis_pages(" + SqlString(layer_url) +
+	                      ", " + SqlString(where) + ", " + SqlString(spatial + "&outFields=%2A&outSR=4326&f=geojson") +
+	                      ", " + SqlString(oid) + ", " + std::to_string(page) + ", " + std::to_string(limit) + ", " +
+	                      (ranges ? "[" + edge_list + "]::BIGINT[]" : string("NULL")) + "))");
 }
 
 static unique_ptr<FunctionData> ArcgisBind(ClientContext &, TableFunctionBindInput &, vector<LogicalType> &,
@@ -732,9 +967,16 @@ static void LoadInternal(ExtensionLoader &loader) {
 	TableFunction arcgis("opendata_arcgis", {LogicalType::VARCHAR}, ArcgisFunction, ArcgisBind);
 	arcgis.bind_replace = ArcgisBindReplace;
 	arcgis.GetSignature().WithTypedKwargs("options", [](TypedKwargs &options) {
-		options.Add("bbox", LogicalType::VARCHAR).Add("where", LogicalType::VARCHAR);
+		options.Add("bbox", LogicalType::VARCHAR)
+		    .Add("where", LogicalType::VARCHAR)
+		    .Add("max_features", LogicalType::BIGINT);
 	});
 	loader.RegisterFunction(arcgis);
+	TableFunction pages("_opendata_arcgis_pages",
+	                    {LogicalType::VARCHAR, LogicalType::VARCHAR, LogicalType::VARCHAR, LogicalType::VARCHAR,
+	                     LogicalType::BIGINT, LogicalType::BIGINT, LogicalType::LIST(LogicalType::BIGINT)},
+	                    ArcgisPagesFunction, ArcgisPagesBind, ArcgisPagesInit);
+	loader.RegisterFunction(pages);
 
 	auto &config = DBConfig::GetConfig(loader.GetDatabaseInstance());
 	config.AddExtensionOption(
