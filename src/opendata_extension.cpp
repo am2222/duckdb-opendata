@@ -421,8 +421,7 @@ static string UrlEncode(const string &text) {
 	static const char *hex = "0123456789ABCDEF";
 	string out;
 	for (unsigned char c : text) {
-		if (StringUtil::CharacterIsAlphaNumeric(static_cast<char>(c)) || c == '-' || c == '_' || c == '.' ||
-		    c == '~') {
+		if (StringUtil::CharacterIsAlphaNumeric(static_cast<char>(c)) || c == '-' || c == '_' || c == '.' || c == '~') {
 			out += static_cast<char>(c);
 		} else {
 			out += '%';
