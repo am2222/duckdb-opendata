@@ -31,7 +31,7 @@ def _reset():
 
 
 def _bundle(runtime: int = RUNTIME) -> str:
-    return build_bundle(recipe_paths(), backend="extension", runtime=runtime)
+    return build_bundle(recipe_paths(), runtime=runtime)
 
 
 def test_runtime_matches_the_compiler(ext):

@@ -22,6 +22,6 @@ features:
     details: A bbox, a date range or an ArcGIS where clause is sent to the source. DuckDB's WHERE, joins and spatial functions work on what comes back.
   - title: Loud failures
     details: An HTTP error or an API's error body raises an error, never an empty table. Argument limits are checked before the first request.
-  - title: Extension or plain SQL
-    details: The opendata extension embeds every recipe and uses DuckDB's HTTP stack. Without it, the same functions load as SQL macros.
+  - title: One extension
+    details: The opendata extension embeds every recipe and makes its requests through DuckDB's HTTP stack, so httpfs settings, proxies and secrets apply.
 ---

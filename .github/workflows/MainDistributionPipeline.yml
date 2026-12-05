@@ -26,6 +26,25 @@ jobs:
       ci_tools_version: v2.0-cyanoptera
       extension_name: opendata
 
+  # the Python tests on this commit's own Linux build: the extension is the only way the recipes run
+  python-tests:
+    name: Python tests
+    needs: duckdb-stable-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: opendata-*-extension-linux_amd64
+          path: ext
+      - name: offline tests
+        run: |
+          export OPENDATA_EXTENSION=$(find ext -name opendata.duckdb_extension | head -1)
+          test -n "$OPENDATA_EXTENSION" || { echo "no linux_amd64 build in the artifacts"; exit 1; }
+          uv run pytest
+
   code-quality-check:
     name: Code Quality Check
     uses: duckdb/extension-ci-tools/.github/workflows/_extension_code_quality.yml@v2.0-cyanoptera

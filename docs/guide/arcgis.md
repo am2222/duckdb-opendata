@@ -128,7 +128,7 @@ removes a function: check that before merging.
 - **HTTP 200 with an error.** A bad `where` answers `200 {"error": {"code": 400, ...}}`. Recipes turn
   it into an error.
 - **Quotas.** ArcGIS Online allows 60 large-geometry requests a minute, then answers
-  `200 {"error": {"code": 429}}`. The extension retries that like an HTTP 429; the SQL bundle fails.
+  `200 {"error": {"code": 429}}`. The extension retries that like an HTTP 429.
 - **`where=1=1`.** Some agency firewalls read it as SQL injection. Generated recipes never send a
   `where` you did not pass.
 - **Long URLs.** ArcGIS Online answers `404 Not Found` to a query URL of about 2 KB. A layer with many

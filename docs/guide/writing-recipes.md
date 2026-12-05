@@ -202,7 +202,7 @@ source on every pull request that changes the recipe, and every night:
 
 ```sh
 uv run opendata validate
-uv run opendata build            # dist/opendata.sql and the extension header
+uv run opendata build            # the extension header
 uv run pytest
 uv run pytest -m live -k <id>
 ```

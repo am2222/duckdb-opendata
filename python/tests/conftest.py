@@ -92,25 +92,37 @@ def fake_api():
     server.shutdown()
 
 
-EXTENSION = Path(__file__).resolve().parents[2] / "build/release/extension/opendata/opendata.duckdb_extension"
+# The extension the tests run on: a local build, or the binary OPENDATA_EXTENSION names (CI downloads one)
+EXTENSION = Path(os.environ.get("OPENDATA_EXTENSION") or Path(__file__).resolve().parents[2] / "build/release/extension/opendata/opendata.duckdb_extension")
 
 
-@pytest.fixture(params=["http_client", "extension"])
-def con(request):
-    """The same recipes run on both backends: SQL macros over http_client, and the C++ extension."""
-    if request.param == "extension":
-        if not EXTENSION.exists():
-            pytest.skip("C++ extension not built (GEN=ninja make release)")
-        c = duckdb.connect(config={"allow_unsigned_extensions": True})
-        c.execute(f"LOAD '{EXTENSION}'")
-    else:
-        c = duckdb.connect()
-        c.execute(
-            "SET allow_extension_repositories = 'allowed';"
-            "CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';"
-            "INSTALL http_client FROM query_farm; LOAD http_client FROM query_farm;"
-        )
-    # both retry transient errors in DuckDB's HTTP layer; keep the waits short for the fake API
+@pytest.fixture(scope="session")
+def working_tree_recipes(fake_api) -> str | None:
+    """With OPENDATA_LOAD_RECIPES set, the URL of this checkout's recipes as an opendata_load file, so a binary built
+    from another commit runs them: CI tests a pull request's recipes with the latest build of main."""
+    if not os.environ.get("OPENDATA_LOAD_RECIPES"):
+        return None
+    from opendata.cli import recipe_paths
+    from opendata.compiler import RUNTIME, build_bundle
+
+    FakeAPI.files["working-tree.sql"] = build_bundle(recipe_paths(), runtime=RUNTIME)
+    return f"{fake_api}/files/working-tree.sql"
+
+
+@pytest.fixture
+def con(working_tree_recipes):
+    """A connection with the C++ extension loaded."""
+    if not EXTENSION.exists():
+        pytest.skip(f"C++ extension not built (GEN=ninja make release) and OPENDATA_EXTENSION not set: {EXTENSION}")
+    c = duckdb.connect(config={"allow_unsigned_extensions": True})
+    c.execute(f"LOAD '{EXTENSION}'")
+    if working_tree_recipes:
+        logs = (FakeAPI.requests, FakeAPI.headers, FakeAPI.header_lines)
+        seen = [len(log) for log in logs]
+        c.execute(f"CALL opendata_load('{working_tree_recipes}')").fetchall()
+        for log, n in zip(logs, seen):  # tests count the requests they make: not this one
+            del log[n:]
+    # retry transient errors in DuckDB's HTTP layer; keep the waits short for the fake API
     c.execute("SET http_retries = 2; SET http_retry_wait_ms = 5; SET http_retry_backoff = 1")
     yield c
     c.close()

@@ -37,23 +37,25 @@ Both formats are existing standards: a recipe is also a working Airbyte source o
 
 ## Use it
 
-**With the extension** (DuckDB 2.0). It embeds every recipe and makes requests through DuckDB's own
-HTTP stack (httpfs settings, proxy and secrets apply):
+The `opendata` extension (DuckDB 2.0) embeds every recipe and makes requests through DuckDB's own HTTP
+stack (httpfs settings, proxy and secrets apply):
 
 ```sql
-INSTALL opendata FROM community;   -- once it is published; until then, build it (below)
+INSTALL opendata FROM community;   -- once it is published
 LOAD opendata;
 ```
 
-**Without the extension**, load the same functions as SQL macros:
+Until it is published, download your platform's file from the
+[latest release](https://github.com/am2222/duckdb-opendata/releases/latest) and load it in DuckDB 2.0.1 with
+unsigned extensions allowed:
 
-```sql
-SET allow_extension_repositories = 'allowed';
-CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';   -- once per machine
-INSTALL webmacro FROM query_farm; LOAD webmacro FROM query_farm;
-SELECT load_macro_from_url('https://raw.githubusercontent.com/am2222/duckdb-opendata/main/dist/opendata.sql');
--- or from a checkout: .read dist/opendata.sql
+```sh
+duckdb -unsigned -c "LOAD 'opendata-osx_arm64.duckdb_extension'; FROM opendata_catalog()"
 ```
+
+From Python: `duckdb.connect(config={"allow_unsigned_extensions": True})`, then the same `LOAD`.
+
+You can also build it yourself ([below](#build-the-extension)).
 
 Then:
 
@@ -90,8 +92,8 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
   before the first request.
 - Failures are loud: an HTTP error after DuckDB's retries (`http_retries`), or an API's error body
   (ArcGIS answers HTTP 200 with `{"error": ...}`), raises an error. It never comes back as an empty table.
-  The extension also retries an error body that asks to come back later (`{"error": {"code": 429}}`,
-  ArcGIS Online's quota), with DuckDB's back-off; the SQL bundle can only fail on it.
+  An error body that asks to come back later (`{"error": {"code": 429}}`, ArcGIS Online's quota) is
+  retried, with DuckDB's back-off.
 - An API that needs a key reads it from a DuckDB secret, so it never appears in a query, or from an
   `api_key := ...` argument ([API Keys](https://am2222.github.io/duckdb-opendata/guide/api-keys)):
   `CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {'X-API-Key': '...'}, SCOPE 'https://api.road511.com/')`.
@@ -101,7 +103,7 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
 New and fixed recipes reach an installed extension without a new release: `CALL opendata_update();`
 downloads the latest ([Updating Recipes](https://am2222.github.io/duckdb-opendata/guide/updating-recipes)).
 
-From Python it is the same SQL: `con.execute(open("dist/opendata.sql").read())`, or `LOAD opendata`.
+From Python it is the same SQL after `LOAD opendata`.
 
 ## Sources
 
@@ -138,9 +140,9 @@ CDK 7.49.0 and Data Package 2.0), then compiles each stream or resource into a `
 - A file recipe becomes a `read_parquet`/`read_csv` over https URLs. Its bbox argument filters on the
   GeoParquet bbox column, so Parquet skips row groups outside it.
 
-The output is written twice: as [dist/opendata.sql](dist/opendata.sql), whose requests go through
-Query.Farm's `http_client` extension, and as a C++ header the extension embeds, whose requests go
-through `opendata_http_get` (DuckDB's HTTP stack). Both run the same tests.
+The macros are written to a C++ header the extension embeds; their requests go through
+`opendata_http_get` (DuckDB's HTTP stack). `opendata docs` also publishes them per runtime, for
+`opendata_update()`.
 
 The compiler supports a subset of Airbyte's components ([spec/SUBSET.md](spec/SUBSET.md)) and refuses
 the rest with an error, so a recipe never compiles into SQL that does less than it says.

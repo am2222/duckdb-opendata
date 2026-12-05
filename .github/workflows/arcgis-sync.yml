@@ -30,16 +30,23 @@ jobs:
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
-      - name: Rebuild bundle and extension header
+      - name: Rebuild the extension header
         run: uv run opendata build
 
+      - name: Latest extension build
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download latest --repo "${{ github.repository }}" -p opendata-linux_amd64.duckdb_extension -D ext
+
       - name: Live-test the changed recipes
+        env:  # the latest build of main, running the synced recipes (opendata_load)
+          OPENDATA_EXTENSION: ext/opendata-linux_amd64.duckdb_extension
+          OPENDATA_LOAD_RECIPES: "1"
         run: |
           ids=$(git diff --name-only -- recipes | xargs -r uv run python -c '
           import sys, yaml
           print(" or ".join(yaml.safe_load(open(p))["metadata"]["opendata"]["id"] for p in sys.argv[1:]))')
           if [ -n "$ids" ]; then
-            uv run pytest -m live python/tests/test_recipes.py -k "http_client and ($ids)"
+            uv run pytest -m live python/tests/test_recipes.py -k "$ids"
           fi
 
       - uses: peter-evans/create-pull-request@v7

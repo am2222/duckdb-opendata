@@ -1,5 +1,5 @@
--- What an end user types. Run: duckdb < examples/demo.sql
-.read dist/opendata.sql
+-- What an end user types. Build the extension, then run: duckdb -unsigned < examples/demo.sql
+LOAD 'build/release/extension/opendata/opendata.duckdb_extension';
 
 -- What's available, and what does one function take?
 SELECT macro, title, usage FROM opendata_catalog();

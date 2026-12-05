@@ -5,19 +5,19 @@
 With the extension (DuckDB 2.0):
 
 ```sql
-INSTALL opendata FROM community;   -- once it is published; until then, build it (see How It Works)
+INSTALL opendata FROM community;   -- once it is published
 LOAD opendata;
 ```
 
-Without the extension, load the same functions as SQL macros. Their requests go through Query.Farm's
-`http_client` extension:
+Until it is published, download your platform's file from the
+[latest release](https://github.com/am2222/duckdb-opendata/releases/latest) and load it in DuckDB 2.0.1 with
+unsigned extensions allowed:
 
-```sql
-SET allow_extension_repositories = 'allowed';
-CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';   -- once per machine
-INSTALL webmacro FROM query_farm; LOAD webmacro FROM query_farm;
-SELECT load_macro_from_url('https://raw.githubusercontent.com/am2222/duckdb-opendata/main/dist/opendata.sql');
+```sh
+duckdb -unsigned -c "LOAD 'opendata-osx_arm64.duckdb_extension'; FROM opendata_catalog()"
 ```
+
+From Python: `duckdb.connect(config={"allow_unsigned_extensions": True})`, then the same `LOAD`.
 
 Recipes are added and fixed more often than the extension is released. Get the latest with:
 

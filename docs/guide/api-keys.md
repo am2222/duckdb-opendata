@@ -80,13 +80,6 @@ CREATE SECRET my_login (TYPE http,
   DROP SECRET road511;               -- DROP PERSISTENT SECRET for a persistent one
   ```
 
-::: warning With the SQL macros, prefer arguments
-Without the extension (`dist/opendata.sql` over `http_client`), DuckDB 2.0.1 sends a secret's headers
-twice, e.g. `Authorization: Basic x,Basic x`. An API that reads the first value works (Road511 does), but
-one that checks the whole header rejects it: username/password logins fail. With the SQL macros, pass
-credentials as arguments. The extension sends a secret's headers once.
-:::
-
 A secret can't help when an API takes its key as a query parameter (`auth: query parameter key`): pass the
 argument then.
 
