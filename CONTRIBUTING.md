@@ -38,7 +38,7 @@ same format. Components outside [spec/SUBSET.md](spec/SUBSET.md) are refused by 
 
 ```sh
 uv run opendata validate     # the format's JSON Schema + what the compiler supports
-uv run opendata build        # regenerates dist/opendata.sql and src/include/opendata_macros.hpp (commit both)
+uv run opendata build        # regenerates src/include/opendata_macros.hpp (commit it)
 uv run pytest                # offline: compiler, generators, bundle
 uv run pytest -m live -k <id>   # your recipe against the real source
 ```

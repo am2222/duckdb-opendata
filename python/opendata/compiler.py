@@ -9,7 +9,7 @@ Every stream becomes one table macro, `<recipe id>_<stream name>`:
 - each `config[...]` the stream reads becomes a macro parameter: required ones
   are positional, optional ones named with the spec's default (or NULL, which
   drops the request parameter from the URL);
-- pages are fetched in a recursive CTE with the `http_client` extension, because
+- pages are fetched in a recursive CTE with the extension's `opendata_http_get`, because
   `read_json` only takes constant URLs and so cannot follow pagination;
 - columns come from the stream's inline JSON schema.
 """
@@ -412,7 +412,7 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
         _check_type(tr, ("DpathFlattenFields",), f"{where} transformations")
         flatten.append([str(p) for p in tr["field_path"]])
 
-    # --- error handler -> body predicates that FAIL. Retries are not compiled: http_client retries
+    # --- error handler -> body predicates that FAIL. Retries are not compiled: opendata_http_get retries
     # transient errors itself, with DuckDB's http_retries / http_retry_wait_ms / http_retry_backoff
     handler = req.get("error_handler") or {}
     fail_keys: list[tuple[str, str]] = []
@@ -610,30 +610,15 @@ def _one_parse(columns: list[Column]) -> tuple[str, str]:
 # ---------------------------------------------------------------- runtime helpers + bundle
 
 
-# How each backend fetches a URL and reads the response. `_opendata_fetch` must be called once per
-# request (in a CTE column); the accessors only read the value it returned.
-BACKENDS = {
-    # DuckDB 2.0+: http_client is distributed by Query.Farm, not the community repository
-    "http_client": {
-        # query_farm is not built in: register it (its signing keys are fetched and pinned) unless it is already
-        "load": "SET allow_extension_repositories = 'allowed';\n"
-                "CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';\n"
-                "INSTALL http_client FROM query_farm;\nLOAD http_client FROM query_farm;\n",
-        "fetch": "http_get(url)",  # JSON {status, reason, body}
-        "fetch_headers": "http_get(url, headers := headers)",
-        "status": "(r->>'$.status')::INT",
-        "reason": "coalesce(r->>'$.reason', '')",
-        "text": "r->>'$.body'",
-    },
-    # the opendata extension: DuckDB's own HTTP client (httpfs settings, secrets, proxy, allowed_directories)
-    "extension": {
-        "load": "",
-        "fetch": "opendata_http_get(url)",  # STRUCT(status INTEGER, reason VARCHAR, body VARCHAR)
-        "fetch_headers": "opendata_http_get(url, headers)",
-        "status": "r.status",
-        "reason": "coalesce(r.reason, '')",
-        "text": "r.body",
-    },
+# How the extension fetches a URL and reads the response: DuckDB's own HTTP client (httpfs settings, secrets, proxy,
+# allowed_directories). `_opendata_fetch` must be called once per request (in a CTE column); the accessors only read
+# the STRUCT(status INTEGER, reason VARCHAR, body VARCHAR) it returned.
+HTTP = {
+    "fetch": "opendata_http_get(url)",
+    "fetch_headers": "opendata_http_get(url, headers)",
+    "status": "r.status",
+    "reason": "coalesce(r.reason, '')",
+    "text": "r.body",
 }
 
 
@@ -643,13 +628,9 @@ _BBOX_TYPES = "('GEOMETRY', 'GEOMETRY(''OGC:CRS84'')', 'GEOMETRY(''EPSG:4326'')'
 _BBOX_CRS_ERROR = "error('opendata: a bbox geometry must be in EPSG:4326 (got ' || typeof(b) || '): ST_Transform it first')"
 
 
-def bbox_sql(backend: str, runtime: int = RUNTIME) -> str:
+def bbox_sql(runtime: int = RUNTIME) -> str:
     """_opendata_bbox(b): a bbox argument as the 'west,south,east,north' text a source is sent."""
-    if backend == "http_client":  # spatial is loaded whenever a function returns or reads geometry
-        g = "b::GEOMETRY"
-        extent = (f"CASE WHEN ST_IsEmpty({g}) THEN error('opendata: the bbox geometry is empty')\n"
-                  f"            ELSE concat_ws(',', ST_XMin({g}), ST_YMin({g}), ST_XMax({g}), ST_YMax({g})) END")
-    elif runtime >= 3:
+    if runtime >= 3:
         extent = "opendata_bbox(b::GEOMETRY)"
     else:
         extent = "error('opendata: this extension takes bbox as text: west,south,east,north. Update it to pass a GEOMETRY')"
@@ -660,9 +641,9 @@ def bbox_sql(backend: str, runtime: int = RUNTIME) -> str:
             f"       ELSE {extent} END;")
 
 
-def runtime_sql(backend: str = "http_client", runtime: int = RUNTIME) -> str:
+def runtime_sql(runtime: int = RUNTIME) -> str:
     """Helper macros every recipe macro uses, for an extension of `runtime`."""
-    b = BACKENDS[backend]
+    b = HTTP
     out = [
         "-- runtime helpers",
         "CREATE OR REPLACE MACRO _opendata_url(base, query) AS\n"
@@ -675,7 +656,7 @@ def runtime_sql(backend: str = "http_client", runtime: int = RUNTIME) -> str:
         f"CREATE OR REPLACE MACRO _opendata_text(r) AS {b['text']};",
         f"CREATE OR REPLACE MACRO _opendata_reason(r) AS {b['reason']};",
         "CREATE OR REPLACE MACRO _opendata_ok(r) AS _opendata_status(r) BETWEEN 200 AND 299;",
-        bbox_sql(backend, runtime),
+        bbox_sql(runtime),
         "CREATE OR REPLACE MACRO _opendata_body(r, url) AS\n"
         "  CASE WHEN _opendata_ok(r) THEN _opendata_text(r)::JSON\n"
         "       ELSE error('opendata: HTTP ' || _opendata_status(r) || ' ' || _opendata_reason(r)\n"
@@ -931,9 +912,10 @@ def _describe_sql(compiled: list[CompiledStream]) -> str:
     )
 
 
-def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime: int | None = None) -> str:
-    """Every recipe's macros, plus the runtime helpers, catalog and describe. With `runtime`, only the streams
-    an extension of that runtime can run, behind the `-- opendata-runtime: <n>` line opendata_load checks."""
+def build_bundle(recipe_paths: list[Path], runtime: int | None = None) -> str:
+    """Every recipe's macros, plus the runtime helpers, catalog and describe, as the extension runs them. With
+    `runtime`, only the streams an extension of that runtime can run, behind the `-- opendata-runtime: <n>` line
+    opendata_load checks."""
     recipes = [load_recipe(p) for p in sorted(recipe_paths)]
     ids = [r.id for r in recipes]
     dupes = {i for i in ids if ids.count(i) > 1}
@@ -949,34 +931,26 @@ def build_bundle(recipe_paths: list[Path], backend: str = "http_client", runtime
     if runtime is not None:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
-    macros = (runtime_sql(backend, RUNTIME if runtime is None else runtime) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
+    macros = (runtime_sql(RUNTIME if runtime is None else runtime) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
               + "\n" + _search_sql(recipes, compiled))
-    if backend == "extension":  # embedded in the extension, which loads spatial itself when a function needs it
-        if runtime is not None:  # a file for opendata_load
-            needs = max([1] + [c.runtime for c in compiled])
-            if runtime >= 3 and "_opendata_bbox(" in body:  # its helper calls opendata_bbox
-                needs = max(needs, 3)
-            return (f"-- opendata-runtime: {needs}\n"
-                    "-- opendata recipes for the extension: CALL opendata_update(), or CALL opendata_load('<this url>').\n"
-                    "-- Generated by `opendata docs` from recipes/. Do not edit.\n" + macros)
+    if runtime is None:  # embedded in the extension, which loads spatial itself when a function needs it
         return macros
-    spatial = "INSTALL spatial;\nLOAD spatial;\n" if any(c.needs_spatial for c in compiled) else ""
-    header = (
-        "-- opendata: generated by `opendata build`. Do not edit; edit recipes/ instead.\n"
-        "-- Load: .read it locally, or SELECT load_macro_from_url('<url of this file>') (webmacro, from query_farm).\n"
-        "-- With the opendata extension installed, none of this is needed: INSTALL opendata FROM community.\n"
-        + BACKENDS[backend]["load"] + spatial + "\n"
-    )
-    return header + macros
+    # a file for opendata_load
+    needs = max([1] + [c.runtime for c in compiled])
+    if runtime >= 3 and "_opendata_bbox(" in body:  # its helper calls opendata_bbox
+        needs = max(needs, 3)
+    return (f"-- opendata-runtime: {needs}\n"
+            "-- opendata recipes for the extension: CALL opendata_update(), or CALL opendata_load('<this url>').\n"
+            "-- Generated by `opendata docs` from recipes/. Do not edit.\n" + macros)
 
 
 def macros_header(recipe_paths: list[Path]) -> str:
-    """The extension backend's macros as a C++ header: one string per CREATE MACRO statement.
+    """The extension's macros as a C++ header: one string per CREATE MACRO statement.
 
     Each statement is split into raw-string pieces of at most 8 KB (MSVC caps a single literal at 16 KB). The array is
     fenced off from clang-format: `make format-check` would reflow it once a statement is split into pieces.
     """
-    sql = build_bundle(recipe_paths, backend="extension")
+    sql = build_bundle(recipe_paths)
     statements = ["CREATE " + part.strip() for part in re.split(r"(?m)^CREATE ", sql) if part.strip() and not part.strip().startswith("--")]
     # re.split drops leading comments into the previous part; keep only the statements
     statements = [st for st in statements if st.startswith("CREATE OR REPLACE MACRO")]

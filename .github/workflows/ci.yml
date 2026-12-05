@@ -13,8 +13,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
       - run: uv run opendata validate
-      - run: uv run opendata build --check   # dist/opendata.sql and the extension's header are current
+      - run: uv run opendata build --check   # the extension's header is current
       - run: uv run opendata docs            # the docs site's pages generate (the docs workflow publishes them)
+      # the tests that need no extension binary; MainDistributionPipeline runs them all on this commit's build
       - run: uv run pytest
 
   live:
@@ -34,10 +35,16 @@ jobs:
       - name: previous live status
         if: github.event_name != 'pull_request'
         run: git fetch -q origin live-status && git show origin/live-status:status.json > status.json || echo "first run"
-      # through the SQL bundle (http_client); the C++ extension's run is in MainDistributionPipeline
+      # the latest build of main, running this checkout's recipes (opendata_load): a pull request that changes a
+      # recipe is tested without waiting for the extension to build
+      - name: latest extension build
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download latest --repo "${{ github.repository }}" -p opendata-linux_amd64.duckdb_extension -D ext
       - name: live tests (changed recipes on PRs, all recipes nightly)
         env:   # a recipe's credentials (metadata.opendata.credentials); its live tests skip when one is unset
           ROAD511_API_KEY: ${{ secrets.ROAD511_API_KEY }}
+          OPENDATA_EXTENSION: ext/opendata-linux_amd64.duckdb_extension
+          OPENDATA_LOAD_RECIPES: "1"
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ids=$(git diff --name-only --diff-filter=d origin/${{ github.base_ref }}... -- recipes/ \
@@ -47,9 +54,9 @@ jobs:
           from opendata.compiler import load_recipe
           print(" or ".join(sorted({load_recipe(Path(p)).id for p in sys.argv[1:]})))')
             [ -z "$ids" ] && { echo "no recipe changed"; exit 0; }
-            uv run pytest -m live -k "http_client and ($ids)"
+            uv run pytest -m live -k "$ids"
           else
-            uv run pytest -m live -k http_client
+            uv run pytest -m live
           fi
       - name: publish live status
         # also when tests failed: a dead source is what the status is for

@@ -13,7 +13,6 @@ from opendata.compiler import (
     build_bundle,
     compile_recipe,
     load_recipe,
-    runtime_sql,
 )
 from tests.conftest import FakeAPI
 
@@ -73,8 +72,6 @@ def _load(con, tmp_path: Path, base: str, path: str = "/items", **edits) -> None
     f = tmp_path / "fake.yaml"
     f.write_text(text)
     compiled = compile_recipe(load_recipe(f))
-    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_http_get'").fetchone()[0]:
-        con.execute(runtime_sql())  # the extension embeds the runtime macros
     for c in compiled:
         con.execute(c.sql)
 
@@ -108,28 +105,24 @@ def test_null_optional_config_drops_the_parameter(con, tmp_path, fake_api):
 
 def test_retries_transient_errors(con, tmp_path, fake_api):
     _load(con, tmp_path, fake_api)
-    FakeAPI.fail_first = 2  # http_retries 2 -> 3 attempts, done by http_client
+    FakeAPI.fail_first = 2  # http_retries 2 -> 3 attempts, done by DuckDB's HTTP layer
     assert con.execute("SELECT count(*) FROM fake_items('x', page_size := 100)").fetchone()[0] == 25
 
 
-def test_fails_when_http_client_gives_up(con, tmp_path, fake_api):
+def test_fails_when_retries_run_out(con, tmp_path, fake_api):
     _load(con, tmp_path, fake_api)
-    con.execute("SET http_retries = 0")  # http_client retries 503s beyond http_retries (throttling quota)
+    con.execute("SET http_retries = 0")
     FakeAPI.fail_first = 1
     with pytest.raises(duckdb.Error, match="HTTP 503"):
         con.execute("FROM fake_items('x', page_size := 100)").fetchall()
 
 
-def test_throttling_error_document(con, tmp_path, fake_api, request):
-    # ArcGIS Online answers HTTP 200 with {"error": {"code": 429}} when its quota runs out
+def test_throttling_error_document(con, tmp_path, fake_api):
+    # ArcGIS Online answers HTTP 200 with {"error": {"code": 429}} when its quota runs out: retried like a 429
     _load(con, tmp_path, fake_api)
     FakeAPI.throttle_first = 2
-    if "extension" in request.node.callspec.id:  # the extension retries it like a 429
-        assert con.execute("SELECT count(*) FROM fake_items('x', page_size := 100)").fetchone()[0] == 25
-        assert len(FakeAPI.requests) == 3
-    else:  # http_client sees only the 200: the error body fails the query, never an empty result
-        with pytest.raises(duckdb.Error, match="API error.*Too many requests"):
-            con.execute("FROM fake_items('x', page_size := 100)").fetchall()
+    assert con.execute("SELECT count(*) FROM fake_items('x', page_size := 100)").fetchone()[0] == 25
+    assert len(FakeAPI.requests) == 3
 
 
 def test_error_body_fails_loudly(con, tmp_path, fake_api):
@@ -192,8 +185,6 @@ def _auth_manifest(base: str, authenticator: dict, secret: dict | None = None, h
 def _load_manifest(con, tmp_path: Path, m: dict) -> None:
     f = tmp_path / "fake.yaml"
     f.write_text(yaml.safe_dump(m))
-    if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_http_get'").fetchone()[0]:
-        con.execute(runtime_sql())
     for c in compile_recipe(load_recipe(f)):
         con.execute(c.sql)
 
@@ -227,7 +218,7 @@ def test_request_headers(con, tmp_path, fake_api):
 
 
 def test_credential_from_a_duckdb_secret(con, tmp_path, fake_api):
-    # both backends make requests through DuckDB's HTTP layer, which applies http secrets once httpfs is loaded
+    # requests go through DuckDB's HTTP layer, which applies http secrets once httpfs is loaded
     try:
         con.execute("LOAD httpfs")  # the http secret type is httpfs's
     except duckdb.Error:
@@ -291,11 +282,9 @@ def test_basic_auth_from_a_duckdb_secret(con, tmp_path, fake_api):
     assert con.execute("SELECT count(*) FROM fake_items('x')").fetchone()[0] == 25
 
 
-def test_a_secret_header_is_sent_once(con, tmp_path, fake_api, request):
+def test_a_secret_header_is_sent_once(con, tmp_path, fake_api):
     # DuckDB 2.0.1 sends a secret's headers twice on the request path extensions use ("Basic x,Basic x" breaks
-    # Basic auth); the extension sends them once. http_client cannot work around it.
-    if "http_client" in request.node.callspec.id:
-        request.applymarker(pytest.mark.xfail(reason="DuckDB 2.0.1 sends a secret's headers twice through http_client", strict=True))
+    # Basic auth); the extension sends them once
     try:
         con.execute("LOAD httpfs")
     except duckdb.Error:

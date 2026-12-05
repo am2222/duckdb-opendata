@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from opendata.cli import validate
-from opendata.compiler import CompileError, compile_recipe, bbox_sql, load_recipe
+from opendata.compiler import CompileError, compile_recipe, load_recipe
 
 URL = "https://example.test/places.parquet"
 
@@ -48,11 +48,9 @@ def write(tmp_path: Path, pkg: dict) -> Path:
 
 
 @pytest.fixture
-def db(tmp_path):
+def db(con, tmp_path):
     """The compiled macros, reading a local Parquet file with a GeoParquet-style bbox column."""
-    con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial")
-    con.execute(bbox_sql("http_client"))
     parquet = tmp_path / "places.parquet"
     con.execute(f"""
         COPY (

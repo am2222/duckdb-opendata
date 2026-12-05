@@ -1,4 +1,4 @@
-"""`opendata` command line: validate recipes and build the SQL bundle."""
+"""`opendata` command line: validate recipes and build the extension's macros."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from opendata.compiler import (
     AIRBYTE_SCHEMA,
     CompileError,
     _resolve_refs,
-    build_bundle,
     compile_recipe,
     load_recipe,
     macros_header,
@@ -22,7 +21,6 @@ from opendata.compiler import (
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = ROOT / "recipes"
-BUNDLE = ROOT / "dist" / "opendata.sql"
 HEADER = ROOT / "src" / "include" / "opendata_macros.hpp"
 DOCS = ROOT / "docs"
 
@@ -63,8 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="opendata", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("validate", help="check recipes against the Airbyte schema and the compiler subset")
-    b = sub.add_parser("build", help=f"write {BUNDLE.relative_to(ROOT)} and the extension header")
-    b.add_argument("--check", action="store_true", help="fail if the committed bundle is out of date")
+    b = sub.add_parser("build", help=f"write the extension's macros, {HEADER.relative_to(ROOT)}")
+    b.add_argument("--check", action="store_true", help="fail if the committed header is out of date")
     sub.add_parser("docs", help="write the docs site's reference pages and catalog (not committed)")
     g = sub.add_parser("arcgis", help="generate recipes from ArcGIS REST services")
     gsub = g.add_subparsers(dest="arcgis_cmd", required=True)
@@ -126,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
         # a page of a recipe that no longer exists
         orphans = sorted(set((DOCS / "sources").glob("*.md")) - set(outputs))
     else:
-        outputs = {BUNDLE: build_bundle(recipe_paths()), HEADER: macros_header(recipe_paths())}
+        outputs = {HEADER: macros_header(recipe_paths())}
         orphans = []
     if getattr(args, "check", False):
         stale = [p for p, text in outputs.items() if not p.exists() or p.read_text() != text]

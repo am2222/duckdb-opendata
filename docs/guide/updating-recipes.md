@@ -21,7 +21,6 @@ updated set.
 - **It lasts for the database instance.** A new DuckDB process starts with the embedded recipes again: run
   `CALL opendata_update();` in each session that wants the latest, or put it in `~/.duckdbrc`.
 - **`LOAD opendata` never downloads anything** on its own, so it works offline and loads fast.
-- **The SQL macros** (`dist/opendata.sql`) are always the latest: `load_macro_from_url` reads them from `main`.
 
 ## Which recipes an extension can run
 

@@ -4,8 +4,7 @@
 recipes/*.yaml, recipes/*/datapackage.yaml
    │  opendata validate: Airbyte CDK 7.49.0 / Data Package 2.0 JSON Schema, then the supported subset
    ▼
-opendata build ──► dist/opendata.sql                  SQL macros; requests via http_client
-               ──► src/include/opendata_macros.hpp    the same macros, embedded in the extension
+opendata build ──► src/include/opendata_macros.hpp    the macros, embedded in the extension
 opendata docs  ──► docs/sources/*.md                  these reference pages (the docs workflow runs it)
                ──► docs/public/recipes/recipes-r<n>.sql   what opendata_update() downloads, per runtime
 ```
@@ -34,17 +33,12 @@ Each resource becomes `SELECT <typed columns> FROM read_parquet([<urls>]) WHERE 
 coordinates are constants once the macro is expanded, so DuckDB pushes the test into the Parquet reader,
 which skips row groups whose statistics fall outside the box.
 
-## Two backends
+## Requests
 
-| | SQL bundle | Extension |
-|---|---|---|
-| Install | `load_macro_from_url(...)` | `INSTALL opendata` |
-| Requests | Query.Farm's `http_client` | `opendata_http_get`: DuckDB's HTTP stack (httpfs) |
-| Settings, proxy, HTTP secrets | `http_client`'s own | DuckDB's |
-| Retries | `http_retries` | `http_retries`, plus 200-with-error bodies that ask to come back later |
-
-Both run the same conformance tests against a fake API (paging, NULL arguments, retries, error bodies,
-404s), and every recipe's live tests.
+Requests go through `opendata_http_get`, DuckDB's own HTTP stack (httpfs): its settings, proxy and HTTP
+secrets apply. It retries with `http_retries`, and also retries a 200 whose error body asks to come back
+later. The conformance tests run against a fake API (paging, NULL arguments, retries, error bodies, 404s),
+and every recipe has live tests.
 
 ## Build the extension
 
@@ -65,4 +59,3 @@ installed for them, and the extension does not load into a released DuckDB.
   function that streams pages is planned
   ([design](https://github.com/am2222/duckdb-opendata/blob/main/docs/design/phase2-cpp-extension.md)).
 - No authentication (API keys, OAuth) and no POST requests yet.
-- The SQL bundle does not run in DuckDB-Wasm (`http_client` is native only).

@@ -5,14 +5,19 @@ from __future__ import annotations
 import duckdb
 import pytest
 
-from opendata.cli import BUNDLE
-from opendata.compiler import search_stem, search_terms
+from opendata.cli import recipe_paths
+from opendata.compiler import build_bundle, search_stem, search_terms
+from tests.conftest import EXTENSION
 
 
 @pytest.fixture(scope="module")
 def con():
-    c = duckdb.connect()
-    c.execute(BUNDLE.read_text())
+    """This checkout's recipes on the extension: the search ranks what the recipes say now."""
+    if not EXTENSION.exists():
+        pytest.skip(f"C++ extension not built (GEN=ninja make release) and OPENDATA_EXTENSION not set: {EXTENSION}")
+    c = duckdb.connect(config={"allow_unsigned_extensions": True})
+    c.execute(f"LOAD '{EXTENSION}'")
+    c.execute(build_bundle(recipe_paths()))
     return c
 
 
