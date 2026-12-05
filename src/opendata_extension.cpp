@@ -24,6 +24,11 @@
 #include "duckdb/parser/parsed_data/create_macro_info.hpp"
 #include "duckdb/parser/parser.hpp"
 #include "duckdb/parser/statement/create_statement.hpp"
+#include "duckdb/parser/statement/select_statement.hpp"
+#include "duckdb/parser/tableref/subqueryref.hpp"
+#include "duckdb/common/json_document.hpp"
+
+#include <algorithm>
 
 namespace duckdb {
 
@@ -404,6 +409,299 @@ static void BboxFunction(DataChunk &args, ExpressionState &, Vector &result) {
 	});
 }
 
+// ---------------------------------------------------------------- opendata_arcgis
+//
+// opendata_arcgis(url, bbox := 'w,s,e,n', where := '...'): any ArcGIS FeatureServer or MapServer layer as a table,
+// without a recipe. At bind time it reads the layer's fields and the ids of the features that match, splits the
+// ids into ranges of at most one page (the layer's maxRecordCount), and replaces itself with one read_json over
+// the pages' GeoJSON. No page can ask for more than the server returns, so no feature is silently left out
+// (ST_Read stops at the first page: DuckDB's GDAL cannot follow ArcGIS paging).
+
+static string UrlEncode(const string &text) {
+	static const char *hex = "0123456789ABCDEF";
+	string out;
+	for (unsigned char c : text) {
+		if (StringUtil::CharacterIsAlphaNumeric(static_cast<char>(c)) || c == '-' || c == '_' || c == '.' ||
+		    c == '~') {
+			out += static_cast<char>(c);
+		} else {
+			out += '%';
+			out += hex[c >> 4];
+			out += hex[c & 15];
+		}
+	}
+	return out;
+}
+
+static string SqlString(const string &text) {
+	return "'" + StringUtil::Replace(text, "'", "''") + "'";
+}
+
+static string SqlIdentifier(const string &text) {
+	return "\"" + StringUtil::Replace(text, "\"", "\"\"") + "\"";
+}
+
+static string MemberString(const JSONValue &object, const string &key) {
+	auto value = object.GetMember(key);
+	return value.IsString() ? value.GetString() : string();
+}
+
+struct ArcgisJson {
+	unique_ptr<JSONDocument> doc;
+	JSONValue root;
+};
+
+// GET a URL that answers JSON; an HTTP error or an ArcGIS error document is an error
+static ArcgisJson ArcgisGet(ClientContext &context, const string &url) {
+	auto response = HttpRequest(context, "GET", url, HeaderList());
+	if (response.status != 200) {
+		throw IOException("opendata_arcgis: HTTP %s %s from %s",
+		                  response.status < 0 ? "error" : std::to_string(response.status), response.reason, url);
+	}
+	ArcgisJson result;
+	JSONParseError error;
+	result.doc = JSONDocument::TryParse(response.body.data(), response.body.size(), error);
+	if (!result.doc) {
+		throw IOException("opendata_arcgis: %s did not answer JSON (is it an ArcGIS REST URL?)", url);
+	}
+	result.root = result.doc->GetRoot();
+	auto arcgis_error = result.root.GetMember("error");
+	if (arcgis_error.IsObject()) {
+		// the reason is in `message`, or in `details` when the message is empty (a bad where clause, a missing layer)
+		auto text = MemberString(arcgis_error, "message");
+		arcgis_error.GetMember("details").IterateArray([&](JSONValue detail) {
+			if (detail.IsString() && !detail.GetString().empty()) {
+				text += (text.empty() ? "" : " ") + detail.GetString();
+			}
+		});
+		auto code = arcgis_error.GetMember("code");
+		throw IOException("opendata_arcgis: %s answered error %s: %s", url,
+		                  code.IsNumber() ? std::to_string(static_cast<int64_t>(code.GetNumber())) : "",
+		                  text.empty() ? arcgis_error.ToString() : text);
+	}
+	return result;
+}
+
+// A layer URL (.../FeatureServer/0); a service URL is accepted when the service has a single layer or table
+static string ArcgisLayerUrl(ClientContext &context, string url) {
+	auto query_start = url.find('?');
+	if (query_start != string::npos) {
+		url = url.substr(0, query_start);
+	}
+	while (StringUtil::EndsWith(url, "/")) {
+		url.pop_back();
+	}
+	if (StringUtil::EndsWith(StringUtil::Lower(url), "/query")) {
+		url = url.substr(0, url.size() - 6);
+	}
+	auto last = url.substr(url.rfind('/') + 1);
+	if (!last.empty() && std::all_of(last.begin(), last.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+		return url;
+	}
+	auto lower = StringUtil::Lower(url);
+	if (!StringUtil::EndsWith(lower, "/featureserver") && !StringUtil::EndsWith(lower, "/mapserver")) {
+		throw InvalidInputException("opendata_arcgis: %s is not an ArcGIS layer: give a URL that ends in "
+		                            "/FeatureServer/<layer> or /MapServer/<layer>",
+		                            url);
+	}
+	auto service = ArcgisGet(context, url + "?f=json");
+	vector<std::pair<string, string>> layers; // id, name
+	for (auto key : {"layers", "tables"}) {
+		service.root.GetMember(key).IterateArray([&](JSONValue layer) {
+			auto id = layer.GetMember("id");
+			if (id.IsNumber() && !layer.GetMember("subLayerIds").IsArray()) { // a group layer has no features
+				layers.emplace_back(std::to_string(static_cast<int64_t>(id.GetNumber())), MemberString(layer, "name"));
+			}
+		});
+	}
+	std::sort(layers.begin(), layers.end(), [](const std::pair<string, string> &a, const std::pair<string, string> &b) {
+		return std::stoll(a.first) < std::stoll(b.first);
+	});
+	if (layers.size() == 1) {
+		return url + "/" + layers[0].first;
+	}
+	string list;
+	for (auto &layer : layers) {
+		list += "\n  " + url + "/" + layer.first + "  (" + layer.second + ")";
+	}
+	throw InvalidInputException("opendata_arcgis: %s has %d layers: pass one of them%s", url, layers.size(),
+	                            layers.empty() ? string("") : list);
+}
+
+// esriFieldType -> the column's type in the JSON read and the expression that makes its value; empty: not a column
+static std::pair<string, string> ArcgisColumn(const string &esri_type, const string &value) {
+	if (esri_type == "esriFieldTypeOID" || esri_type == "esriFieldTypeBigInteger") {
+		return {"BIGINT", value};
+	}
+	if (esri_type == "esriFieldTypeInteger") {
+		return {"INTEGER", value};
+	}
+	if (esri_type == "esriFieldTypeSmallInteger") {
+		return {"SMALLINT", value};
+	}
+	if (esri_type == "esriFieldTypeDouble") {
+		return {"DOUBLE", value};
+	}
+	if (esri_type == "esriFieldTypeSingle") {
+		return {"FLOAT", value};
+	}
+	if (esri_type == "esriFieldTypeString" || esri_type == "esriFieldTypeGUID" ||
+	    esri_type == "esriFieldTypeGlobalID") {
+		return {"VARCHAR", value};
+	}
+	if (esri_type == "esriFieldTypeDate") { // GeoJSON gives milliseconds since the epoch
+		return {"BIGINT", "epoch_ms(" + value + ")"};
+	}
+	if (esri_type == "esriFieldTypeDateOnly") {
+		return {"VARCHAR", "CAST(" + value + " AS DATE)"};
+	}
+	if (esri_type == "esriFieldTypeTimeOnly") {
+		return {"VARCHAR", "CAST(" + value + " AS TIME)"};
+	}
+	if (esri_type == "esriFieldTypeTimestampOffset") {
+		return {"VARCHAR", "CAST(" + value + " AS TIMESTAMPTZ)"};
+	}
+	return {"", ""}; // geometry, blob, raster, xml
+}
+
+static string NamedString(TableFunctionBindInput &input, const char *name) {
+	auto entry = input.named_parameters.find(Identifier(name));
+	if (entry == input.named_parameters.end() || entry->second.IsNull()) {
+		return string();
+	}
+	return entry->second.ToString();
+}
+
+static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunctionBindInput &input) {
+	if (input.inputs[0].IsNull()) {
+		throw InvalidInputException("opendata_arcgis: the URL is NULL");
+	}
+	ExtensionHelper::TryAutoLoadExtension(context, "httpfs");
+	auto layer_url = ArcgisLayerUrl(context, input.inputs[0].ToString());
+	auto where = NamedString(input, "where");
+	if (where.empty()) {
+		where = "1=1";
+	}
+
+	// the bbox, as the query parameters that ask for features in it
+	string spatial;
+	auto bbox = NamedString(input, "bbox");
+	if (!bbox.empty()) {
+		auto parts = StringUtil::Split(bbox, ',');
+		vector<double> c;
+		for (auto &part : parts) {
+			try {
+				c.push_back(std::stod(StringUtil::Replace(part, " ", "")));
+			} catch (std::exception &) {
+				c.clear();
+				break;
+			}
+		}
+		if (c.size() != 4 || c[0] >= c[2] || c[1] >= c[3] || c[0] < -180 || c[2] > 180 || c[1] < -90 || c[3] > 90) {
+			throw InvalidInputException("opendata_arcgis: bbox must be 'west,south,east,north' in degrees "
+			                            "(EPSG:4326), west < east and south < north; got '%s'",
+			                            bbox);
+		}
+		spatial = "&geometry=" + UrlEncode(bbox) +
+		          "&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects";
+	}
+
+	auto layer = ArcgisGet(context, layer_url + "?f=json");
+	auto capabilities = MemberString(layer.root, "capabilities");
+	if (!capabilities.empty() && capabilities.find("Query") == string::npos) {
+		throw InvalidInputException("opendata_arcgis: %s cannot be queried (its capabilities are %s): it is "
+		                            "probably a picture of a map, with no features",
+		                            layer_url, capabilities);
+	}
+	// features per page: what the server allows, and fewer for heavy geometry, so a page stays well under
+	// read_json's maximum_object_size (the JSON reader holds a buffer that size per file and thread)
+	auto geometry_type = MemberString(layer.root, "geometryType");
+	idx_t page = geometry_type == "esriGeometryPolygon" ? 500 : geometry_type == "esriGeometryPolyline" ? 1000 : 2000;
+	auto max_records = layer.root.GetMember("maxRecordCount");
+	if (max_records.IsNumber() && max_records.GetNumber() > 0) {
+		page = MinValue<idx_t>(page, static_cast<idx_t>(max_records.GetNumber()));
+	}
+	auto oid = MemberString(layer.root, "objectIdField");
+	vector<string> columns, values;
+	layer.root.GetMember("fields").IterateArray([&](JSONValue field) {
+		auto name = MemberString(field, "name");
+		auto type = MemberString(field, "type");
+		if (type == "esriFieldTypeOID" && oid.empty()) {
+			oid = name;
+		}
+		auto column = ArcgisColumn(type, "f.properties." + SqlIdentifier(name));
+		if (!name.empty() && !column.first.empty()) {
+			columns.push_back(SqlIdentifier(name) + " " + column.first);
+			values.push_back(column.second + " AS " + SqlIdentifier(name));
+		}
+	});
+	if (oid.empty()) {
+		throw InvalidInputException("opendata_arcgis: %s has no object id field, so it cannot be read page by page",
+		                            layer_url);
+	}
+	bool has_geometry = !geometry_type.empty();
+	if (has_geometry) {
+		ExtensionHelper::TryAutoLoadExtension(context, "spatial");
+		if (!context.db->ExtensionIsLoaded("spatial")) {
+			throw InvalidInputException("opendata_arcgis: %s has geometry, which needs the spatial extension: "
+			                            "INSTALL spatial; LOAD spatial;",
+			                            layer_url);
+		}
+	}
+
+	// the ids of the matching features, then one page per range of at most `page` of them
+	auto query = layer_url + "/query?where=" + UrlEncode(where) + spatial;
+	auto id_doc = ArcgisGet(context, query + "&returnIdsOnly=true&f=json");
+	vector<int64_t> ids;
+	id_doc.root.GetMember("objectIds").IterateArray([&](JSONValue id) {
+		if (id.IsNumber()) {
+			ids.push_back(static_cast<int64_t>(id.GetNumber()));
+		}
+	});
+	std::sort(ids.begin(), ids.end());
+	auto page_url = [&](const string &page_where) {
+		return layer_url + "/query?where=" + UrlEncode(page_where) + spatial + "&outFields=%2A&outSR=4326&f=geojson";
+	};
+	vector<string> urls;
+	if (ids.empty()) {
+		urls.push_back(page_url(where)); // no feature: one empty page, so the columns are still there
+	}
+	for (idx_t i = 0; i < ids.size(); i += page) {
+		auto last = ids[MinValue<idx_t>(i + page, ids.size()) - 1];
+		urls.push_back(page_url("(" + where + ") AND " + oid + " >= " + std::to_string(ids[i]) + " AND " + oid +
+		                        " <= " + std::to_string(last)));
+	}
+
+	if (has_geometry) {
+		values.push_back("CASE WHEN json_type(f.geometry) = 'OBJECT' THEN ST_GeomFromGeoJSON(f.geometry) END AS "
+		                 "geometry");
+	}
+	string url_list;
+	for (auto &url : urls) {
+		url_list += (url_list.empty() ? "" : ", ") + SqlString(url);
+	}
+	auto sql = "SELECT " + StringUtil::Join(values, ", ") + " FROM (SELECT unnest(features) AS f FROM read_json([" +
+	           url_list + "], columns = {features: " +
+	           SqlString("STRUCT(properties STRUCT(" + StringUtil::Join(columns, ", ") + "), geometry JSON)[]") +
+	           "}, maximum_object_size = 134217728))";
+	auto parser = Parser::GetBuiltinParser();
+	parser.ParseQuery(sql);
+	if (parser.statements.size() != 1 || parser.statements[0]->type != StatementType::SELECT_STATEMENT) {
+		throw InternalException("opendata_arcgis: the query it built is not one SELECT");
+	}
+	auto select = unique_ptr_cast<SQLStatement, SelectStatement>(std::move(parser.statements[0]));
+	return make_uniq<SubqueryRef>(std::move(select), Identifier("opendata_arcgis"));
+}
+
+static unique_ptr<FunctionData> ArcgisBind(ClientContext &, TableFunctionBindInput &, vector<LogicalType> &,
+                                           vector<Identifier> &) {
+	throw InternalException("opendata_arcgis is replaced at bind time");
+}
+
+static void ArcgisFunction(ClientContext &, TableFunctionInput &, DataChunk &) {
+	throw InternalException("opendata_arcgis is replaced at bind time");
+}
+
 static void LoadInternal(ExtensionLoader &loader) {
 	ScalarFunctionSet http_get("opendata_http_get");
 	ScalarFunction plain({LogicalType::VARCHAR}, HttpResultType(), OpendataHttpGetFunction);
@@ -432,6 +730,12 @@ static void LoadInternal(ExtensionLoader &loader) {
 	loader.RegisterFunction(load);
 	TableFunction update("opendata_update", {}, LoadFunction, UpdateBind, LoadInit);
 	loader.RegisterFunction(update);
+	TableFunction arcgis("opendata_arcgis", {LogicalType::VARCHAR}, ArcgisFunction, ArcgisBind);
+	arcgis.bind_replace = ArcgisBindReplace;
+	arcgis.GetSignature().WithTypedKwargs("options", [](TypedKwargs &options) {
+		options.Add("bbox", LogicalType::VARCHAR).Add("where", LogicalType::VARCHAR);
+	});
+	loader.RegisterFunction(arcgis);
 
 	auto &config = DBConfig::GetConfig(loader.GetDatabaseInstance());
 	config.AddExtensionOption(

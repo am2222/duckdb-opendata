@@ -132,3 +132,19 @@ statement error
 SELECT _opendata_bbox(ST_SetCRS('POINT(1 2)'::GEOMETRY, 'EPSG:3857'));
 ----
 must be in EPSG:4326
+
+# opendata_arcgis checks its arguments before any request
+statement error
+FROM opendata_arcgis(NULL);
+----
+the URL is NULL
+
+statement error
+FROM opendata_arcgis('https://example.com/data.geojson');
+----
+is not an ArcGIS layer
+
+statement error
+FROM opendata_arcgis('https://example.com/arcgis/rest/services/X/FeatureServer/0', bbox := '-95,30,-96,29');
+----
+bbox must be 'west,south,east,north'

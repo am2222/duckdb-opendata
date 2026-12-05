@@ -3,6 +3,16 @@
 Most public GIS data in the US is served by ArcGIS MapServers and FeatureServers. Their recipes are
 generated, not written.
 
+To read a layer once, you don't need a recipe: with the extension,
+[`opendata_arcgis`](/functions/core#opendata-arcgis) reads any layer by its URL.
+
+```sql
+FROM opendata_arcgis('https://maps.wake.gov/arcgis/rest/services/Property/Parcels/MapServer/0',
+                     bbox := '-78.66,35.77,-78.62,35.80');
+```
+
+Add a recipe when a layer is worth a name everyone can use, column descriptions and a nightly test.
+
 ## Find a service
 
 Cities, counties, states and federal agencies list most of their services on ArcGIS Online.
