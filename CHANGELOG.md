@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/am2222/duckdb-opendata/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+
+### Features
+
+* **docs:** add a globe of public arcgis services to the home page ([#15](https://github.com/am2222/duckdb-opendata/issues/15)) ([f2f92f1](https://github.com/am2222/duckdb-opendata/commit/f2f92f1da23e17b653a793b3564aa9aaa0648a05))
+
 ## [0.1.1](https://github.com/am2222/duckdb-opendata/compare/v0.1.0...v0.1.1) (2026-12-04)
 
 
