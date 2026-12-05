@@ -13,7 +13,7 @@ const services = ref(0)
 const failed = ref(false)
 const hover = ref<{ x: number; y: number; n: number } | null>(null)
 
-// the busiest places (2,000 services or more, about 70 cities) in DuckDB yellow
+// the busiest places (3,000 services or more, about 60 cities) in DuckDB yellow
 // OpenFreeMap's vector tiles drawn as land, water and borders only: the dots are the subject
 const THEME = {
   light: { land: '#f6f7f4', water: '#d5dee6', border: '#b9c2c9', dot: '#1d1d1b', hot: '#fff100' },
@@ -56,10 +56,10 @@ function addDots(theme: keyof typeof THEME) {
       // area grows with the count; zooming in spreads the cells apart, so the dots grow too
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['interpolate', ['linear'], ['sqrt', n], 1, 0.7, 30, 2.8, 120, 6],
         5, ['interpolate', ['linear'], ['sqrt', n], 1, 2, 30, 8, 120, 16]],
-      'circle-color': ['step', n, c.dot, 2000, c.hot],
+      'circle-color': ['step', n, c.dot, 3000, c.hot],
       'circle-opacity': ['interpolate', ['linear'], ['sqrt', n], 1, theme === 'dark' ? 0.45 : 0.35, 10, 0.85],
       'circle-stroke-color': c.dot,
-      'circle-stroke-width': ['step', n, 0, 2000, 1],
+      'circle-stroke-width': ['step', n, 0, 3000, 1],
       'circle-pitch-alignment': 'map',
     },
   })
