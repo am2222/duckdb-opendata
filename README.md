@@ -1,5 +1,11 @@
 # duckdb-opendata
 
+[![Nightly live tests](https://img.shields.io/github/actions/workflow/status/am2222/duckdb-opendata/ci.yml?branch=main&style=flat&label=nightly%20live%20tests&labelColor=1d1d1b)](https://github.com/am2222/duckdb-opendata/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/am2222/duckdb-opendata?style=flat&label=release&labelColor=1d1d1b&color=fff100)](https://github.com/am2222/duckdb-opendata/releases/latest)
+[![DuckDB 2.0](https://img.shields.io/badge/DuckDB-2.0-fff100?style=flat&logo=duckdb&logoColor=fff100&labelColor=1d1d1b)](https://duckdb.org)
+[![Docs](https://img.shields.io/badge/docs-catalog-fff100?style=flat&labelColor=1d1d1b)](https://am2222.github.io/duckdb-opendata/catalog)
+[![License: MIT](https://img.shields.io/github/license/am2222/duckdb-opendata?style=flat&labelColor=1d1d1b&color=fff100)](LICENSE)
+
 Query public data sources as DuckDB tables. Each source is a **recipe**, a declarative file in a
 standard format, compiled into DuckDB table functions. Every recipe is tested against the live source
 every night.
