@@ -213,3 +213,33 @@ def test_check_keeps_the_result_and_drops_what_fails(tmp_path):
     second = rows()
     assert second["https://b.example.gov/arcgis/rest/services/Flaky/MapServer"]["failures"] == 2
     assert {u for u, r in second.items() if catalog.readable(r)} == {"https://a.example.gov/arcgis/rest/services/Ok/MapServer"}
+
+
+def test_check_never_gives_up_on_arcgis_online_and_leaves_a_busy_servers_services(tmp_path):
+    services = tmp_path / "services.parquet"
+    cloud = [f"https://services.arcgis.com/Org{i}/arcgis/rest/services/S/FeatureServer" for i in range(8)]
+    busy = [f"https://busy.example.gov/arcgis/rest/services/S{i}/MapServer" for i in range(8)]
+    down = [f"https://down.example.gov/arcgis/rest/services/S{i}/MapServer" for i in range(8)]
+    duckdb.connect().execute(f"COPY (SELECT unnest(?) AS service_url) TO '{services}'", [cloud + busy + down])
+    asked: list[str] = []
+
+    def describe(url, timeout):
+        asked.append(url)
+        # ArcGIS Online: four organizations' services time out, the others answer; the busy server answers its first
+        # request, then stops; the down one never answers
+        if url in cloud:
+            return ("unreachable", "timed out") if cloud.index(url) < 4 else ("ok", "")
+        if url == busy[0]:
+            return "ok", ""
+        return "unreachable", "timed out"
+
+    counts = catalog.check_services(services, workers=1, describe=describe, log=lambda *_: None)
+    assert set(cloud) <= set(asked)  # every ArcGIS Online service is asked, however many timed out before it
+    rows = {u: (status, failures, checked) for u, status, failures, checked in duckdb.connect().execute(
+        "SELECT service_url, status, failures, checked FROM read_parquet(?)", [str(services)]).fetchall()}
+    # the down server's services that weren't asked fail with it
+    assert all(rows[u][:2] == ("unreachable", 1) for u in down)
+    # the busy one answered: those it didn't ask are left as they were, unchecked, to be asked first next time
+    left = [u for u in busy if u not in asked]
+    assert left and all(rows[u] == (None, None, None) for u in left)
+    assert counts["not asked"] == len(left)

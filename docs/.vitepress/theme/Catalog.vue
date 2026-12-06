@@ -9,7 +9,7 @@ import { withBase } from 'vitepress'
 import rows from '../catalog.json'
 import summary from '../catalog-arcgis.json'
 import Sample from './Sample.vue'
-import { RESULTS, type Service, bboxFrom, bboxText, callOf, searchServices } from './arcgis'
+import { type Layer, RESULTS, type Service, bboxFrom, bboxText, callOf, layersOf, searchServices } from './arcgis'
 
 type Row = (typeof rows)[number]
 type Status = { status: 'live' | 'dead' | 'untested'; checked: string; last_passed: string | null; error?: string }
@@ -215,6 +215,29 @@ watch(kind, (k) => {
   if (k === 'function' && view.value === 'service' && order.value.length) open(order.value[0])
 })
 
+// the open service's layers, asked of the service itself: one with several needs one of them in its URL
+const layers = ref<Layer[] | null>(null) // null until the service answers, or when it can't be asked
+const layer = ref('')
+const layerCache = new Map<string, Layer[]>()
+watch(service, async (s) => {
+  layers.value = null
+  layer.value = ''
+  if (!s) return
+  let found = layerCache.get(s.url)
+  if (!found) {
+    try {
+      found = await layersOf(s.url)
+      layerCache.set(s.url, found)
+    } catch {
+      return // the service doesn't answer the browser: the call stays the service's own
+    }
+  }
+  if (service.value?.url !== s.url) return
+  layers.value = found
+  layer.value = found.length > 1 ? found[0].id : ''
+})
+const serviceCall = computed(() => (service.value ? callOf(service.value, layer.value) : ''))
+
 function openService(s: Service, focusDetail = false) {
   service.value = s
   view.value = 'service'
@@ -374,13 +397,20 @@ watch(order, (fns) => {
             <p class="source">{{ service.publisher }}</p>
           </header>
 
+          <div v-if="layers && layers.length > 1" class="layer">
+            <label for="service-layer">Layer <span class="count">({{ layers.length }})</span></label>
+            <select id="service-layer" v-model="layer">
+              <option v-for="l in layers" :key="l.id" :value="l.id">{{ l.id }}: {{ l.name }}</option>
+            </select>
+          </div>
           <div class="call">
-            <code>{{ callOf(service) }}</code>
-            <button type="button" @click="copy(callOf(service) + ';', 'call')">{{ copied === 'call' ? 'Copied' : 'Copy' }}</button>
+            <code>{{ serviceCall }}</code>
+            <button type="button" @click="copy(serviceCall + ';', 'call')">{{ copied === 'call' ? 'Copied' : 'Copy' }}</button>
           </div>
           <p class="call-note">
-            Reads its first 100 features; without <code>max_features</code> it reads them all. A service with several
-            layers needs one at the end of the URL (<code>/0</code>, <code>/1</code>…): the error lists them.
+            Reads its first 100 features; without <code>max_features</code> it reads them all.
+            <template v-if="layers && layers.length > 1">The service has {{ layers.length }} layers: the call reads the one chosen above.</template>
+            <template v-else-if="!layers">A service with several layers needs one at the end of the URL (<code>/0</code>, <code>/1</code>…): the error lists them.</template>
           </p>
 
           <p v-if="service.description && service.description !== service.title" class="description">{{ service.description }}</p>
@@ -395,7 +425,7 @@ watch(order, (fns) => {
             </dd></div>
           </dl>
 
-          <Sample :key="service.url" :fn="service.title" source="the service" :call="callOf(service)" :needs-key="false" :columns="[]" :params="[]" />
+          <Sample :key="serviceCall" :fn="service.title" :source="layer ? 'the layer' : 'the service'" :call="serviceCall" :needs-key="false" :columns="[]" :params="[]" />
 
           <aside class="aside-note">
             <p>
@@ -691,6 +721,21 @@ watch(order, (fns) => {
 }
 .call button:hover { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
 .call-note { margin: 0; font-size: 13px; color: var(--vp-c-text-3); }
+.layer { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.layer label { flex: none; font-size: 14px; font-weight: 550; color: var(--vp-c-text-2); }
+.layer .count { font-weight: 400; color: var(--vp-c-text-3); }
+.layer select {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 14px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  text-overflow: ellipsis;
+}
+.layer select:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; }
 .call-note code { font-size: 12px; }
 
 .description { margin: 22px 0 0; max-width: 72ch; line-height: 1.65; color: var(--vp-c-text-1); }
