@@ -178,7 +178,8 @@ async function runSearch() {
     astate.value = 'done'
     const kept = service.value && found.some((x) => x.url === service.value!.url)
     if (!kept) service.value = found[0] ?? null
-    if (!showFunctions.value && service.value) view.value = 'service'
+    // no function to show (an area alone, or words no function matches): the first service instead
+    if ((!showFunctions.value || !order.value.length) && service.value) view.value = 'service'
     if (view.value === 'service' && !service.value) view.value = 'function'
   } catch (e) {
     if (id !== searchId) return
@@ -253,7 +254,9 @@ onMounted(async () => {
     servicesOn.value = remembered || !!abox.value
   }
   const fromHash = decodeURIComponent(location.hash.slice(1))
-  await open(rows.some((r) => r.function === fromHash) ? fromHash : order.value[0])
+  // words no function matches leave nothing to open: the services' search opens one
+  const first = rows.some((r) => r.function === fromHash) ? fromHash : order.value[0]
+  if (first) await open(first)
   // scroll only the list, not the page, to the open function
   const item = listEl.value?.querySelector<HTMLElement>(`[data-fn="${selected.value}"]`)
   if (item && listEl.value) listEl.value.scrollTop = item.offsetTop - listEl.value.clientHeight / 2
@@ -372,6 +375,7 @@ watch(order, (fns) => {
       </template>
       <template v-else>
       <p v-if="loadError" class="error">{{ loadError }}</p>
+      <p v-else-if="!selected" class="empty">{{ astate === 'running' ? 'Searching the ArcGIS services…' : 'Nothing matches your search.' }}</p>
       <p v-else-if="!detail" class="loading">Loading {{ selected }}…</p>
       <article v-else>
         <header>

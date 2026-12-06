@@ -110,7 +110,7 @@ MEMORY_LIMIT = "2GB"
 @pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
 @pytest.mark.parametrize("compiled, case", LIVE_CASES)
 def test_live(con, compiled, case):
-    con.execute("LOAD spatial")
+    con.execute("INSTALL spatial; LOAD spatial")
     con.execute(f"SET memory_limit = '{MEMORY_LIMIT}'")
     config = dict(case.get("config") or {})
     for name, env in case["credentials"].items():
@@ -159,7 +159,7 @@ POLYGON = "POLYGON(({0} {1}, {2} {1}, {2} {3}, {0} {3}, {0} {1}))".format(*BOX)
 @pytest.mark.flaky(reruns=2, reruns_delay=65, only_rerun=TRANSIENT)
 @pytest.mark.parametrize("fn, arg", [("usace_dams", ""), ("hifld_hospitals", "bbox := ")])  # required, optional
 def test_live_bbox_geometry(con, fn, arg):
-    con.execute("LOAD spatial")
+    con.execute("INSTALL spatial; LOAD spatial")
     text = ",".join(map(str, BOX))
     as_text = con.execute(f"SELECT count(*) FROM {fn}({arg}'{text}')").fetchone()[0]
     as_geometry = con.execute(f"SELECT count(*) FROM {fn}({arg}ST_SetCRS('{POLYGON}'::GEOMETRY, 'OGC:CRS84'))").fetchone()[0]
@@ -186,7 +186,7 @@ AIRPORTS = "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NT
 def test_live_arcgis_matches_the_recipe(con):
     if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_arcgis'").fetchone()[0]:
         pytest.skip("this extension build predates opendata_arcgis")
-    con.execute("LOAD spatial")
+    con.execute("INSTALL spatial; LOAD spatial")
     box = "-90.35,32.20,-90.05,32.45"
     recipe = con.execute(f"SELECT count(*) FROM usfws_wetlands('{box}')").fetchone()[0]
     generic = con.execute(f"SELECT count(*) FROM opendata_arcgis('{WETLANDS}', bbox := '{box}')").fetchone()[0]
@@ -198,7 +198,7 @@ def test_live_arcgis_matches_the_recipe(con):
 def test_live_arcgis_reads_every_page(con):
     if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_arcgis'").fetchone()[0]:
         pytest.skip("this extension build predates opendata_arcgis")
-    con.execute("LOAD spatial")
+    con.execute("INSTALL spatial; LOAD spatial")
     import json
     import urllib.request
 
@@ -213,7 +213,7 @@ def test_live_arcgis_reads_every_page(con):
 def test_live_arcgis_max_features(con):
     if not con.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = 'opendata_arcgis'").fetchone()[0]:
         pytest.skip("opendata_arcgis is in the extension only")
-    con.execute("LOAD spatial")
+    con.execute("INSTALL spatial; LOAD spatial")
     # more than one page (2,000) of a larger layer: exactly that many, each once, and the first ones by id
     got, distinct, last = con.execute(
         f"SELECT count(*), count(DISTINCT OBJECTID), max(OBJECTID) FROM opendata_arcgis('{AIRPORTS}', max_features := 2500)"

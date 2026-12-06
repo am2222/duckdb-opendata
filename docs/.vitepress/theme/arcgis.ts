@@ -1,7 +1,11 @@
 // The catalog's ArcGIS services: opendata_search over the site's catalog.parquet, run in the browser by DuckDB-WASM
 // and the opendata extension (the same ranking as in DuckDB). Nothing is downloaded until the first search.
+//
+// The catalog is downloaded whole and handed to DuckDB, not read by range requests: GitHub Pages gzips it for a
+// browser, so a HEAD gives the compressed length and DuckDB looks for the Parquet footer in the wrong place. A
+// search reads the terms of every row group anyway.
 import { withBase } from 'vitepress'
-import { duckdb, rows } from './duckdb'
+import { duckdb, registerFile, rows } from './duckdb'
 
 export type Service = {
   title: string
@@ -20,14 +24,23 @@ export type Service = {
 export const RESULTS = 60
 
 const literal = (s: string) => `'${s.replace(/'/g, "''")}'`
-let configured = false
+let catalog: Promise<void> | null = null
+
+async function loadCatalog(conn: Awaited<ReturnType<typeof duckdb>>, onStep: (step: string) => void) {
+  onStep('Downloading the catalog')
+  const res = await fetch(withBase('/catalog.parquet'))
+  if (!res.ok) throw new Error(`The catalog didn't download (HTTP ${res.status})`)
+  await registerFile('catalog.parquet', new Uint8Array(await res.arrayBuffer()))
+  await conn.query("SET opendata_catalog_url = 'catalog.parquet'")
+}
 
 export async function searchServices(query: string, bbox: number[] | null, onStep: (step: string) => void): Promise<Service[]> {
   const conn = await duckdb(onStep)
-  if (!configured) {
-    await conn.query(`SET opendata_catalog_url = ${literal(new URL(withBase('/catalog.parquet'), location.href).href)}`)
-    configured = true
-  }
+  catalog ??= loadCatalog(conn, onStep).catch((e) => {
+    catalog = null // the next search tries again
+    throw e
+  })
+  await catalog
   onStep('Searching')
   const box = bbox ? literal(bbox.map((v) => +v.toFixed(5)).join(',')) : 'NULL'
   return (await rows(conn, `SELECT title, publisher, url, example, description, license, attribution, docs, bbox, tags, score
