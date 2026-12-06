@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.2.0](https://github.com/am2222/duckdb-opendata/compare/v0.1.2...v0.2.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* dist/opendata.sql and the http_client SQL macros are gone. Install the opendata extension (INSTALL opendata FROM community, or load a build from the latest release) instead of load_macro_from_url.
+
+### Features
+
+* **arcgis:** add max_features option to opendata_arcgis ([e5855d3](https://github.com/am2222/duckdb-opendata/commit/e5855d3107f03cd92c2472deb29be968ab256d3c))
+* **catalog:** add opendata catalog and arcgis snapshot commands ([03de115](https://github.com/am2222/duckdb-opendata/commit/03de115f9cbb611047ede0eb08296912083e9642))
+* **docs:** redesign catalog page with one search and kind filter ([#28](https://github.com/am2222/duckdb-opendata/issues/28)) ([25f89a9](https://github.com/am2222/duckdb-opendata/commit/25f89a9f02549c0820353e8f993e3be5de51d364))
+* **docs:** search and open ArcGIS services on the catalog page and globe ([03de115](https://github.com/am2222/duckdb-opendata/commit/03de115f9cbb611047ede0eb08296912083e9642))
+* **search:** add ArcGIS services to opendata_search via catalog.parquet ([#26](https://github.com/am2222/duckdb-opendata/issues/26)) ([03de115](https://github.com/am2222/duckdb-opendata/commit/03de115f9cbb611047ede0eb08296912083e9642))
+
+
+### Bug Fixes
+
+* **ci:** save live-test extension as opendata.duckdb_extension ([#25](https://github.com/am2222/duckdb-opendata/issues/25)) ([e9bbdcb](https://github.com/am2222/duckdb-opendata/commit/e9bbdcbd20b49946208b696ba252e0b6d2214774))
+* **ci:** update release PR through REST to avoid read:org scope ([#22](https://github.com/am2222/duckdb-opendata/issues/22)) ([440eb35](https://github.com/am2222/duckdb-opendata/commit/440eb35c571395c71b18f5f5c955772f2880e9f6))
+* **docs:** download catalog whole so the browser search works ([#27](https://github.com/am2222/duckdb-opendata/issues/27)) ([1a3e86b](https://github.com/am2222/duckdb-opendata/commit/1a3e86b0414a6f01f479c7c03f7d07221055f29b))
+* **docs:** show the first service when no function matches a search ([1a3e86b](https://github.com/am2222/duckdb-opendata/commit/1a3e86b0414a6f01f479c7c03f7d07221055f29b))
+
+
+### Performance Improvements
+
+* **arcgis:** fetch pages lazily and in parallel for opendata_arcgis ([#24](https://github.com/am2222/duckdb-opendata/issues/24)) ([e5855d3](https://github.com/am2222/duckdb-opendata/commit/e5855d3107f03cd92c2472deb29be968ab256d3c))
+* **arcgis:** fetch pages on demand in the browser build ([03de115](https://github.com/am2222/duckdb-opendata/commit/03de115f9cbb611047ede0eb08296912083e9642))
+
+
+### Code Refactoring
+
+* drop the SQL macro bundle; recipes run on the extension only ([#18](https://github.com/am2222/duckdb-opendata/issues/18)) ([d781916](https://github.com/am2222/duckdb-opendata/commit/d7819162bd24e8b8dfd2dbaa5173791fd480a143))
+
 ## [0.1.2](https://github.com/am2222/duckdb-opendata/compare/v0.1.1...v0.1.2) (2026-12-05)
 
 
