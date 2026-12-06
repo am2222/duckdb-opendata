@@ -829,6 +829,22 @@ def search_terms(name: str, title: str, tags: list[str], description: str | None
     return sorted(out.items())
 
 
+# opendata_search's columns, the same for a function and an ArcGIS service
+SEARCH_COLUMNS = ("kind", "macro", "title", "publisher", "score", "matched", "usage", "example", "tags", "needs_key",
+                  "auth_secret", "docs", "url", "description", "license", "attribution", "bbox")
+
+
+def _search_select(**exprs: str) -> str:
+    assert set(exprs) == set(SEARCH_COLUMNS)
+    return "SELECT " + ", ".join(f"{exprs[c]} AS {c}" for c in SEARCH_COLUMNS)
+
+
+def _source_title(recipe: Recipe) -> str:
+    from opendata.docs import _title
+
+    return _title(recipe)
+
+
 def _search_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
     by_id = {r.id: r for r in recipes}
     terms, info = [], []
@@ -838,7 +854,9 @@ def _search_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
         for term, weight in search_terms(c.macro, c.title, stream_tags(recipe, c.stream), description,
                                          [(col.name, col.description) for col in c.columns]):
             terms.append(f"({sql_literal(c.macro)}, {sql_literal(term)}, {round(weight, 2)})")
-        info.append(f"({sql_literal(c.macro)}, {sql_literal(example_call(recipe, c))}, {sql_literal(docs_link(recipe, c))})")
+        info.append(f"({sql_literal(c.macro)}, {sql_literal(example_call(recipe, c))}, {sql_literal(docs_link(recipe, c))}, "
+                    f"{sql_literal(_source_title(recipe))}, "
+                    f"{'NULL::VARCHAR' if description is None else sql_literal(str(description))})")
     stop = ", ".join(sql_literal(w) for w in sorted(_STOPWORDS))
     return (
         "CREATE OR REPLACE MACRO _opendata_search_stem(w) AS CASE\n"
@@ -850,9 +868,12 @@ def _search_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
         "CREATE OR REPLACE MACRO _opendata_search_terms() AS TABLE\n"
         "SELECT * FROM (VALUES\n  " + ",\n  ".join(terms) + "\n) AS t(macro, term, weight);\n"
         "CREATE OR REPLACE MACRO _opendata_search_info() AS TABLE\n"
-        "SELECT * FROM (VALUES\n  " + ",\n  ".join(info) + "\n) AS t(macro, example, docs);\n"
+        "SELECT * FROM (VALUES\n  " + ",\n  ".join(info) + "\n) AS t(macro, example, docs, publisher, description);\n"
         # BM25 (k1 1.2, b 0.75) over the weighted terms; a query word also matches the longer words it starts
-        "CREATE OR REPLACE MACRO opendata_search(query, k := 10) AS TABLE\n"
+        # the functions' half of opendata_search (C++), which adds the catalog's ArcGIS services. _rank orders the two
+        # halves together, since BM25 scores of different collections don't compare: the query words matched (twice),
+        # plus one when each matched in a name, title or tags
+        "CREATE OR REPLACE MACRO _opendata_search_functions(query) AS TABLE\n"
         "WITH q AS (\n"
         "  SELECT DISTINCT term FROM (\n"
         "    SELECT _opendata_search_stem(w) AS term\n"
@@ -871,15 +892,71 @@ def _search_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
         "  SELECT per.macro,\n"
         "         sum(ln(1 + (n.docs - df.df + 0.5) / (df.df + 0.5))\n"
         "             * per.tf * 2.2 / (per.tf + 1.2 * (0.25 + 0.75 * dl.len / n.avglen))) AS score,\n"
-        "         list(per.term ORDER BY per.term) AS matched\n"
+        "         list(per.term ORDER BY per.term) AS matched,\n"
+        "         count(*) * 2 + bool_and(per.tf >= 3)::INT AS rank\n"
         "  FROM per JOIN df USING (term) JOIN dl USING (macro) CROSS JOIN n\n"
         "  GROUP BY per.macro\n"
         ")\n"
-        "SELECT s.macro, c.title, round(s.score, 3) AS score, s.matched, c.usage, i.example, c.tags,\n"
-        "       c.auth IS NOT NULL AS needs_key, c.auth_secret, i.docs\n"
-        "FROM scored s JOIN opendata_catalog() c USING (macro) JOIN _opendata_search_info() i USING (macro)\n"
-        "ORDER BY s.score DESC, s.macro\n"
-        "LIMIT k;\n"
+        + _search_select(kind="'function'", macro="s.macro", title="c.title", publisher="i.publisher",
+                         score="round(s.score, 3)", matched="s.matched", usage="c.usage", example="i.example",
+                         tags="c.tags", needs_key="c.auth IS NOT NULL", auth_secret="c.auth_secret", docs="i.docs",
+                         url="nullif(c.homepage, '')", description="i.description", license="c.license",
+                         attribution="c.attribution", bbox="NULL::DOUBLE[]") + ", s.rank AS _rank\n"
+        "FROM scored s JOIN opendata_catalog() c USING (macro) JOIN _opendata_search_info() i USING (macro);\n"
+    )
+
+
+def _arcgis_search_sql() -> str:
+    """_opendata_search_arcgis(catalog, query, bbox): the ArcGIS services' half of opendata_search (C++), which passes
+    the opendata_catalog_url setting (a macro that read the setting itself would read the catalog when it is created).
+    BM25, as for the functions, over the ArcGIS services of catalog.parquet. With a bbox, only services whose extent overlaps it, and the larger a
+    service's extent is than the bbox, the lower it ranks (a state's or the world's layer overlaps every city);
+    with a bbox and no words, the most local services first."""
+    stop = ", ".join(sql_literal(w) for w in sorted(_STOPWORDS))
+    return (
+        "CREATE OR REPLACE MACRO _opendata_search_arcgis(catalog, query, bbox) AS TABLE\n"
+        "WITH box AS (\n"
+        "  SELECT CASE WHEN bbox IS NULL THEN NULL\n"
+        "         ELSE list_transform(string_split(CAST(bbox AS VARCHAR), ','), lambda x: trim(x)::DOUBLE) END AS b\n"
+        "), d AS (\n"
+        "  SELECT c.* FROM read_parquet(catalog) c, box\n"
+        "  WHERE c.kind = 'arcgis' AND (box.b IS NULL OR\n"
+        "        (c.xmin <= box.b[3] AND c.xmax >= box.b[1] AND c.ymin <= box.b[4] AND c.ymax >= box.b[2]))\n"
+        "), q AS (\n"
+        "  SELECT DISTINCT term FROM (\n"
+        "    SELECT _opendata_search_stem(w) AS term\n"
+        "    FROM (SELECT unnest(regexp_split_to_array(lower(coalesce(query, '')), '[^a-z0-9]+')) AS w)\n"
+        "    WHERE length(w) >= 2 AND regexp_matches(w, '[a-z]'))\n"
+        f"  WHERE term NOT IN ({stop})\n"
+        "), n AS (SELECT count(*) AS docs, avg(length) AS avglen FROM d),\n"
+        "p AS (SELECT url, t.term, t.weight FROM (SELECT url, unnest(terms) AS t FROM d)),\n"
+        "per AS (\n"
+        "  SELECT p.url, q.term, sum(p.weight * CASE WHEN p.term = q.term THEN 1.0 ELSE 0.5 END) AS tf\n"
+        "  FROM p JOIN q ON p.term = q.term OR (length(q.term) >= 3 AND starts_with(p.term, q.term))\n"
+        "  GROUP BY ALL\n"
+        "), df AS (SELECT term, count(*) AS df FROM per GROUP BY term),\n"
+        "scored AS (\n"
+        "  SELECT per.url,\n"
+        "         sum(ln(1 + (n.docs - df.df + 0.5) / (df.df + 0.5))\n"
+        "             * per.tf * 2.2 / (per.tf + 1.2 * (0.25 + 0.75 * d.length / n.avglen)))\n"
+        "         / any_value(CASE WHEN box.b IS NULL THEN 1 ELSE 1 + log10(greatest(\n"
+        "             (d.xmax - d.xmin) * (d.ymax - d.ymin) / greatest((box.b[3] - box.b[1]) * (box.b[4] - box.b[2]),\n"
+        "                                                              1e-9), 1)) END) AS score,\n"
+        "         list(per.term ORDER BY per.term) AS matched,\n"
+        "         count(*) * 2 + bool_and(per.tf >= 3)::INT AS rank\n"
+        "  FROM per JOIN df USING (term) JOIN d USING (url) CROSS JOIN n CROSS JOIN box\n"
+        "  GROUP BY per.url\n"
+        "), ranked AS (\n"
+        "  SELECT url, score, matched, rank FROM scored\n"
+        "  UNION ALL\n"  # no words, a bbox: every service there, the smallest extent first
+        "  SELECT url, NULL, []::VARCHAR[], 0 FROM d WHERE NOT EXISTS (FROM q) AND (SELECT b FROM box) IS NOT NULL\n"
+        ")\n"
+        + _search_select(kind="'arcgis'", macro="NULL::VARCHAR", title="d.title", publisher="d.publisher",
+                         score="round(r.score, 3)", matched="r.matched", usage="d.usage", example="d.example",
+                         tags="d.tags", needs_key="false", auth_secret="NULL::VARCHAR", docs="d.docs", url="d.url",
+                         description="d.description", license="d.license", attribution="d.attribution",
+                         bbox="CASE WHEN d.xmin IS NOT NULL THEN [d.xmin, d.ymin, d.xmax, d.ymax] END") + ", r.rank AS _rank\n"
+        "FROM ranked r JOIN d USING (url);\n"
     )
 
 
@@ -932,7 +1009,7 @@ def build_bundle(recipe_paths: list[Path], runtime: int | None = None) -> str:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
     macros = (runtime_sql(RUNTIME if runtime is None else runtime) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
-              + "\n" + _search_sql(recipes, compiled))
+              + "\n" + _search_sql(recipes, compiled) + "\n" + _arcgis_search_sql())
     if runtime is None:  # embedded in the extension, which loads spatial itself when a function needs it
         return macros
     # a file for opendata_load

@@ -1,4 +1,5 @@
-"""opendata_search(): BM25 over each function's name, title, tags, description and columns, in SQL."""
+"""opendata_search(): BM25 over each function's name, title, tags, description and columns, in SQL. Without a catalog
+(test_catalog.py has one), the functions only."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ def con():
     c = duckdb.connect(config={"allow_unsigned_extensions": True})
     c.execute(f"LOAD '{EXTENSION}'")
     c.execute(build_bundle(recipe_paths()))
+    c.execute("SET opendata_catalog_url = '__no_such_catalog__.parquet'")
     return c
 
 
@@ -44,10 +46,12 @@ def test_finds_the_obvious_function(con, query, expected):
 
 
 def test_ranks_and_explains(con):
-    rows = con.execute("SELECT macro, score, matched FROM opendata_search('bridges', k := 5)").fetchall()
-    assert rows[0][0] == "bts_bridges"
-    assert [r[1] for r in rows] == sorted((r[1] for r in rows), reverse=True)
-    assert "bridge" in rows[0][2]
+    rows = con.execute("SELECT macro, score, matched, kind FROM opendata_search('bridges', k := 5)").fetchall()
+    assert rows[0][0] == "bts_bridges" and "bridge" in rows[0][2]
+    assert {r[3] for r in rows} == {"function"}
+    # more of the words first: both words of "flood zones" beat a function that matches one
+    rows = con.execute("SELECT macro, matched FROM opendata_search('flood zones', k := 3)").fetchall()
+    assert rows[0] == ("fema_flood_zones", ["flood", "zone"])
 
 
 def test_a_result_is_enough_to_call_the_function(con):

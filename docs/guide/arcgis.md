@@ -11,6 +11,14 @@ FROM opendata_arcgis('https://maps.wake.gov/arcgis/rest/services/Property/Parcel
                      bbox := '-78.66,35.77,-78.62,35.80');
 ```
 
+To find one, [`opendata_search`](/functions/core#opendata-search) searches the open data services of the catalog
+along with the functions, or open the [catalog](/catalog) page:
+
+```sql
+SELECT title, publisher, example
+FROM opendata_search('parcels', bbox := '-78.66,35.77,-78.62,35.80', kind := 'arcgis');
+```
+
 Add a recipe when a layer is worth a name everyone can use, column descriptions and a nightly test.
 
 ## Find a service
@@ -60,6 +68,24 @@ uv run opendata arcgis harvest harvest/ --bbox=-179.2,18.9,-66.9,71.4 --parquet 
   queryable services.
 - One row per item: several items can point at the same service, so group by `service_url`.
 - `--pause` (default 0.5 s) is the wait between requests. The US since 2012 is roughly 25,000 requests.
+
+### The catalog's services
+
+The catalog (`catalog.parquet`, which `opendata_search` and the catalog page read) holds the open data
+services of the publishers in `catalog/arcgis_publishers.yaml`: a server's host, or an ArcGIS Online
+organization (`services<N>.arcgis.com/<org key>`). The services themselves are not committed. A snapshot of them
+is built from a harvest and published as the `arcgis-services.parquet` asset of the `arcgis-catalog` release:
+
+```sh
+uv run opendata arcgis snapshot services.parquet   # writes .cache/arcgis-services.parquet, adds new publishers
+uv run opendata catalog                            # writes docs/public/catalog.parquet
+```
+
+`snapshot` keeps open data Feature and Map Services that can be queried, one row per service, and adds the
+publishers it hasn't seen to `catalog/arcgis_publishers.yaml`, named after their ArcGIS Online organization where
+there is one. It never changes an entry already there: edit an entry to rename a publisher (`name`), give its
+services a default `license` or `attribution`, leave out some of its services (`skip`), or leave it out of the
+catalog (`exclude: true`).
 
 ## Add a service
 

@@ -2,6 +2,7 @@
 // The home page globe: every place with a public ArcGIS service (public/globe/services.json, written by
 // docs/scripts/globe_points.py from a harvest of ArcGIS Online), one dot per 0.2° cell, larger where there are more.
 // It turns slowly until it is touched; with reduced motion it stays still. MapLibre loads only on the home page.
+// Clicking a dot opens the catalog's ArcGIS services in that cell.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
 
@@ -22,6 +23,7 @@ const THEME = {
 
 let map: any = null
 let data: GeoJSON.FeatureCollection | null = null
+let cell = 0.2
 let spin = 0
 let spinning = false
 let visible = true
@@ -82,6 +84,7 @@ async function draw() {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const p = (await res.json()) as Points
   services.value = p.services
+  cell = p.cell
   const features: GeoJSON.Feature[] = []
   for (let i = 0; i < p.points.length; i += 3)
     features.push({ type: 'Feature', properties: { n: p.points[i + 2] }, geometry: { type: 'Point', coordinates: [p.points[i] * p.cell, p.points[i + 1] * p.cell] } })
@@ -116,9 +119,20 @@ async function draw() {
   map.on('mousemove', 'services', (e: any) => {
     const f = e.features?.[0]
     if (f) hover.value = { x: e.point.x, y: e.point.y, n: f.properties.n }
-    map.getCanvas().style.cursor = 'default'
+    map.getCanvas().style.cursor = 'pointer'
   })
-  map.on('mouseleave', 'services', () => (hover.value = null))
+  // a dot is a cell centred on its point: the catalog lists the open data services there
+  map.on('click', 'services', (e: any) => {
+    const [x, y] = e.features?.[0]?.geometry?.coordinates ?? []
+    if (typeof x !== 'number') return
+    const h = cell / 2
+    const bbox = [x - h, y - h, x + h, y + h].map((v) => +v.toFixed(4)).join(',')
+    location.href = withBase(`/catalog?bbox=${bbox}`)
+  })
+  map.on('mouseleave', 'services', () => {
+    hover.value = null
+    map.getCanvas().style.cursor = ''
+  })
   for (const ev of ['mousedown', 'touchstart', 'dblclick']) map.on(ev, stop)
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start()
 }
@@ -168,7 +182,7 @@ onBeforeUnmount(() => {
   <figure class="globe">
     <div ref="el" class="map" role="img" :aria-label="services ? `A globe of North America dotted with ${services.toLocaleString('en-US')} public ArcGIS services` : 'A globe of public ArcGIS services'">
       <p v-if="hover" class="tip" :style="{ left: `${hover.x}px`, top: `${hover.y}px` }">
-        {{ hover.n.toLocaleString('en-US') }} service{{ hover.n === 1 ? '' : 's' }}
+        {{ hover.n.toLocaleString('en-US') }} service{{ hover.n === 1 ? '' : 's' }}. Click to see the open data ones
       </p>
     </div>
     <figcaption v-if="services">

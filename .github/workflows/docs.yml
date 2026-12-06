@@ -42,7 +42,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: docs/scripts/wasm.sh || echo "::warning::No WASM build on the latest release; the catalog's Load sample button will say so"
-      - name: Build docs   # `npm run build` first writes docs/sources/ and the catalog from recipes/ (`opendata docs`)
+      # catalog.parquet's ArcGIS services: the snapshot `opendata arcgis snapshot` builds, published as a release asset
+      - name: The ArcGIS services snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .cache
+          gh release download arcgis-catalog --repo "${{ github.repository }}" -p arcgis-services.parquet \
+            -O .cache/arcgis-services.parquet \
+            || echo "::warning::No arcgis-catalog release asset: catalog.parquet has the functions only"
+      - name: Build docs   # `npm run build` first writes docs/sources/, the catalog and catalog.parquet from recipes/
         working-directory: docs
         run: npm run build
       - uses: actions/upload-pages-artifact@v3

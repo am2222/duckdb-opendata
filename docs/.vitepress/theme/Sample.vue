@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A function's sample, run on demand in the browser: its catalog call (the nightly test's arguments) with a LIMIT,
 // through DuckDB-WASM and the opendata extension. Rows with a geometry go on a MapLibre map; the first rows show
-// in a table under it. Nothing is downloaded until the reader asks for it.
+// in a table under it. Nothing is downloaded until the reader asks for it. Without columns (an ArcGIS service, whose
+// fields are known only once it is asked), the call is described first to find its geometry.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useData } from 'vitepress'
 import { duckdb, rows as query } from './duckdb'
@@ -12,6 +13,7 @@ const props = defineProps<{
   needsKey: boolean
   columns: { name: string; type: string }[]
   params: { name: string }[]
+  source?: string // what the call reads, for the note under the button (default: <fn>'s source)
 }>()
 
 const LIMIT = 500
@@ -30,7 +32,8 @@ let tick: ReturnType<typeof setInterval> | undefined
 const mapEl = ref<HTMLElement | null>(null)
 let map: { remove(): void } | null = null
 
-const geometry = computed(() => props.columns.find((c) => c.type === 'GEOMETRY')?.name ?? null)
+const described = ref<string | null>(null) // the geometry column DESCRIBE found, when no columns were given
+const geometry = computed(() => props.columns.find((c) => c.type === 'GEOMETRY')?.name ?? described.value)
 const sql = computed(() => {
   const from = props.call.replace(/^FROM\s+/i, '')
   const g = geometry.value
@@ -53,6 +56,11 @@ async function run() {
   tick = setInterval(() => (elapsed.value = Math.round((performance.now() - t0) / 1000)), 1000)
   try {
     const conn = await duckdb((s) => (step.value = s))
+    if (!props.columns.length) {
+      step.value = 'Reading its fields'
+      const fields = await query(conn, `DESCRIBE SELECT * FROM ${props.call.replace(/^FROM\s+/i, '').replace(/;\s*$/, '')}`)
+      described.value = (fields.find((f) => f.column_type === 'GEOMETRY')?.column_name as string | undefined) ?? null
+    }
     step.value = `Querying ${props.fn}`
     result.value = await query(conn, sql.value)
     seconds.value = (performance.now() - t0) / 1000
@@ -159,7 +167,7 @@ onBeforeUnmount(() => {
       <button type="button" class="run" :disabled="state === 'running'" @click="run">
         {{ state === 'running' ? `${step}… ${elapsed ? elapsed + ' s' : ''}` : state === 'error' ? 'Try again' : 'Load sample' }}
       </button>
-      <p v-if="state === 'idle'" class="cost">Downloads about 7 MB the first time, then queries {{ fn }}'s source directly.</p>
+      <p v-if="state === 'idle'" class="cost">Downloads about 7 MB the first time, then queries {{ source ?? `${fn}'s source` }} directly.</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
 
