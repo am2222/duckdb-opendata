@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.1](https://github.com/am2222/duckdb-opendata/compare/v0.2.0...v0.2.1) (2026-12-06)
+
+
+### Features
+
+* **arcgis:** add weekly service check that hides unreadable services ([#30](https://github.com/am2222/duckdb-opendata/issues/30)) ([b6f2d2a](https://github.com/am2222/duckdb-opendata/commit/b6f2d2a4ad11810d4dfe489d972462e2f3d95909))
+* **docs:** choose a layer for a multi-layer service on the catalog page ([c0ee730](https://github.com/am2222/duckdb-opendata/commit/c0ee730828ed62a453c0ef073b1f3dbe248f39d3))
+
+
+### Bug Fixes
+
+* **arcgis:** read only feature layers and let the catalog pick a layer ([#32](https://github.com/am2222/duckdb-opendata/issues/32)) ([c0ee730](https://github.com/am2222/duckdb-opendata/commit/c0ee730828ed62a453c0ef073b1f3dbe248f39d3))
+* **catalog:** never give up on ArcGIS Online servers in the service check ([c0ee730](https://github.com/am2222/duckdb-opendata/commit/c0ee730828ed62a453c0ef073b1f3dbe248f39d3))
+* **catalog:** send service URLs percent-encoded when checking them ([c0ee730](https://github.com/am2222/duckdb-opendata/commit/c0ee730828ed62a453c0ef073b1f3dbe248f39d3))
+
 ## [0.2.0](https://github.com/am2222/duckdb-opendata/compare/v0.1.2...v0.2.0) (2026-12-06)
 
 
