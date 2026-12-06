@@ -13,6 +13,7 @@ const CDN = `https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@${DUCKDB_WASM}`
 type Conn = { query: (sql: string) => Promise<{ toArray(): { toJSON(): Record<string, unknown> }[] }> }
 
 let started: Promise<Conn> | null = null
+let database: { registerFileBuffer(name: string, bytes: Uint8Array): Promise<void> } | null = null
 
 export function duckdb(onStep: (step: string) => void = () => {}): Promise<Conn> {
   started ??= start(onStep).catch((e) => {
@@ -31,6 +32,7 @@ async function start(onStep: (step: string) => void): Promise<Conn> {
   await db.instantiate(bundle.mainModule, bundle.pthreadWorker)
   // the extension is not signed by DuckDB: it is this site's own build
   await db.open({ allowUnsignedExtensions: true })
+  database = db
   const conn: Conn = await db.connect()
   // the browser's cache can answer a second read of a Parquet file with another ETag than the first
   await conn.query('SET unsafe_disable_etag_checks = true')
@@ -43,6 +45,12 @@ async function start(onStep: (step: string) => void): Promise<Conn> {
     throw new Error(`The opendata extension for ${platform} didn't load from ${url}: ${(e as Error).message}`)
   }
   return conn
+}
+
+/** Give DuckDB a file's bytes under a name its queries can read. */
+export async function registerFile(name: string, bytes: Uint8Array): Promise<void> {
+  if (!database) throw new Error('DuckDB has not started')
+  await database.registerFileBuffer(name, bytes)
 }
 
 /** Query rows as plain objects: BIGINTs become numbers, and lists and structs JSON text, ready to show. */
