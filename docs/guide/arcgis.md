@@ -87,6 +87,18 @@ there is one. It never changes an entry already there: edit an entry to rename a
 services a default `license` or `attribution`, leave out some of its services (`skip`), or leave it out of the
 catalog (`exclude: true`).
 
+Every week a workflow asks each service of the snapshot whether it still answers, and publishes the snapshot again
+with the answers (`.github/workflows/arcgis-catalog.yml`):
+
+```sh
+uv run opendata arcgis check      # one request per service, `<url>?f=json`; writes the result into the snapshot
+```
+
+A service is left out of the catalog when its server says it needs a login (an ArcGIS token), can't be queried,
+or has no layers, and when it failed two checks in a row (not found, refused, an error, or no answer), so a server
+that is down for a day comes back the next week. The check asks a publisher's own server at most 2 requests at a time (ArcGIS Online's servers,
+8), and gives up on a server that didn't answer 3 requests in a row instead of waiting for each of its services.
+
 ## Add a service
 
 ```sh
