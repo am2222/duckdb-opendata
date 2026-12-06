@@ -2,8 +2,8 @@
 // The catalog: every function in a searchable list (catalog.json, written by `opendata docs`), and the selected
 // function's page beside it (public/catalog/<function>.json, fetched when it is opened). Each function's live
 // status comes from the nightly tests (status.json on the live-status branch, fetched so it is always current).
-// Under the functions, the same search finds open data ArcGIS services in catalog.parquet (arcgis.ts); a link with
-// ?bbox=w,s,e,n (the home page's globe) lists those of that area.
+// The same search finds open data ArcGIS services in catalog.parquet (arcgis.ts), listed under the functions; a link
+// with ?bbox=w,s,e,n (the home page's globe) lists those of that area, and ?type=recipes|services shows one kind.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { withBase } from 'vitepress'
 import rows from '../catalog.json'
@@ -144,10 +144,10 @@ const statusText = (fn: string) => {
 }
 
 // ---------------------------------------------------------------- the ArcGIS services section
-// The same search box searches them once the reader turns them on (a few MB for DuckDB-WASM), and after that on every
-// visit; a link with a bbox (the home page's globe) turns them on for that area.
-const SERVICES_KEY = 'opendata-catalog-services'
-const servicesOn = ref(false)
+// Every search with words or an area searches them too. The first one starts DuckDB-WASM and downloads the catalog.
+type Kind = 'all' | 'function' | 'service'
+const KIND_PARAM: Record<Kind, string> = { all: '', function: 'recipes', service: 'services' }
+const kind = ref<Kind>('all')
 const view = ref<'function' | 'service'>('function')
 const abox = ref<number[] | null>(null)
 const services = shallowRef<Service[]>([])
@@ -159,11 +159,13 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchId = 0
 
 // with an area and no words, the services there: the functions would be the whole list
-const showFunctions = computed(() => !(abox.value && !words.value.length))
+const showFunctions = computed(() => kind.value !== 'service' && !(abox.value && !words.value.length))
+const showServices = computed(() => !!summary.services && kind.value !== 'function')
+const searching = computed(() => words.value.length > 0)
 
 async function runSearch() {
   const q = query.value.trim()
-  if (!servicesOn.value || (!q && !abox.value)) {
+  if (!showServices.value || (!q && !abox.value)) {
     astate.value = 'idle'
     services.value = []
     return
@@ -188,32 +190,30 @@ async function runSearch() {
   }
 }
 
-function turnOnServices() {
-  servicesOn.value = true
-  try {
-    localStorage.setItem(SERVICES_KEY, '1')
-  } catch {
-    // private browsing: on for this visit only
-  }
-}
-
 // the search and the area in the address, so a search can be shared; the open function in the hash
 function syncAddress() {
   if (typeof history === 'undefined') return
   const params = new URLSearchParams()
   if (query.value.trim()) params.set('q', query.value.trim())
   if (abox.value) params.set('bbox', abox.value.join(','))
+  if (KIND_PARAM[kind.value]) params.set('type', KIND_PARAM[kind.value])
   const search = params.toString()
   const hash = view.value === 'function' && selected.value ? `#${selected.value}` : ''
   history.replaceState(null, '', location.pathname + (search ? `?${search}` : '') + hash)
 }
 
-watch([query, abox, servicesOn], () => {
+watch([query, abox, kind], () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(runSearch, 350)
   syncAddress()
 })
 watch([view, selected], syncAddress)
+
+// one kind only: open the first of it
+watch(kind, (k) => {
+  if (k === 'service' && services.value.length && view.value !== 'service') openService(services.value[0])
+  if (k === 'function' && view.value === 'service' && order.value.length) open(order.value[0])
+})
 
 function openService(s: Service, focusDetail = false) {
   service.value = s
@@ -225,13 +225,13 @@ function openService(s: Service, focusDetail = false) {
 }
 
 const servicesCount = computed(() => {
-  if (!servicesOn.value) return summary.services.toLocaleString('en-US')
   if (astate.value === 'running') return `${astep.value}…`
   if (astate.value !== 'done') return ''
   const n = services.value.length
   if (n < RESULTS) return String(n)
   return query.value.trim() ? `the best ${RESULTS}` : `the ${RESULTS} most local`
 })
+const n = (v: number) => v.toLocaleString('en-US')
 const serviceArea = (s: Service) => (s.bbox && s.bbox.every((v) => v !== null) ? bboxText(s.bbox as number[]) : '')
 
 // a link to another function on this page (or back/forward) changes only the hash
@@ -245,14 +245,9 @@ onMounted(async () => {
   window.addEventListener('hashchange', onHash)
   const params = new URLSearchParams(location.search)
   query.value = params.get('q') ?? ''
-  if (summary.services) {
-    abox.value = bboxFrom(params.get('bbox'))
-    let remembered = false
-    try {
-      remembered = localStorage.getItem(SERVICES_KEY) === '1'
-    } catch {}
-    servicesOn.value = remembered || !!abox.value
-  }
+  if (summary.services) abox.value = bboxFrom(params.get('bbox'))
+  const k = (Object.keys(KIND_PARAM) as Kind[]).find((x) => KIND_PARAM[x] && KIND_PARAM[x] === params.get('type'))
+  if (k) kind.value = k
   const fromHash = decodeURIComponent(location.hash.slice(1))
   // words no function matches leave nothing to open: the services' search opens one
   const first = rows.some((r) => r.function === fromHash) ? fromHash : order.value[0]
@@ -277,16 +272,40 @@ watch(order, (fns) => {
 
 <template>
   <div class="catalog">
-    <aside class="list" aria-label="Functions and ArcGIS services">
-      <div class="search">
-        <input v-model="query" type="search" :placeholder="summary.services ? 'Search functions and ArcGIS services…' : 'Search names, sources, columns…'" aria-label="Search" />
-        <p class="count">{{ showFunctions ? `${shown.length} of ${rows.length} functions` : 'ArcGIS services in an area' }}</p>
+    <header class="top">
+      <h1>Catalog</h1>
+      <p class="lede">
+        <template v-if="summary.services">
+          {{ rows.length }} functions written as recipes, each tested every night, and {{ n(summary.services) }} open data
+          ArcGIS services from {{ n(summary.publishers) }} cities, counties, states and agencies. All of them run in DuckDB.
+        </template>
+        <template v-else>{{ rows.length }} functions written as recipes, each tested every night.</template>
+      </p>
+      <div class="searchbar">
+        <input
+          v-model="query"
+          type="search"
+          :placeholder="summary.services ? 'Search functions and ArcGIS services, e.g. parcels, bridges, flood zones' : 'Search names, sources, columns…'"
+          aria-label="Search the catalog"
+        />
+        <div v-if="summary.services" class="kinds" role="group" aria-label="Show">
+          <button type="button" :aria-pressed="kind === 'all'" @click="kind = 'all'">All</button>
+          <button type="button" :aria-pressed="kind === 'function'" @click="kind = 'function'">
+            <span class="swatch recipe" />Recipes <span class="n">{{ rows.length }}</span>
+          </button>
+          <button type="button" :aria-pressed="kind === 'service'" @click="kind = 'service'">
+            <span class="swatch arcgis" />ArcGIS services <span class="n">{{ n(summary.services) }}</span>
+          </button>
+        </div>
       </div>
       <p v-if="abox" class="area">
-        In the area {{ bboxText(abox) }}
+        Services in the area {{ bboxText(abox) }}
         <button type="button" class="clear" @click="abox = null">Search everywhere</button>
       </p>
-      <div v-if="showFunctions" class="tags" aria-label="Filter functions by tag">
+    </header>
+
+    <aside class="list" aria-label="Search results">
+      <div v-if="showFunctions" class="tags" aria-label="Filter recipes by tag">
         <button v-for="t in shownTags" :key="t" type="button" :class="['tag', { on: picked.includes(t) }]" :aria-pressed="picked.includes(t)" @click="toggle(t)">
           {{ t }}<span class="n">{{ tagCounts[t] }}</span>
         </button>
@@ -295,9 +314,10 @@ watch(order, (fns) => {
       </div>
       <nav ref="listEl" class="groups" @keydown="onListKey">
         <template v-if="showFunctions">
-          <p v-if="!shown.length" class="empty">No function matches. Try fewer words or clear the tags.</p>
+          <h2 v-if="searching || picked.length" class="kind-head">Recipes <span>{{ shown.length }} of {{ rows.length }}</span></h2>
+          <p v-if="!shown.length" class="empty">No recipe matches. Try fewer words or clear the tags.</p>
           <section v-for="g in groups" :key="g.category" class="group">
-            <h2>{{ label(g.category) }} <span>{{ g.items.length }}</span></h2>
+            <h2 v-if="!searching && !picked.length">{{ label(g.category) }} <span>{{ g.items.length }}</span></h2>
             <button
               v-for="r in g.items"
               :key="r.function"
@@ -307,22 +327,26 @@ watch(order, (fns) => {
               :aria-current="view === 'function' && r.function === selected ? 'true' : undefined"
               @click="open(r.function, true)"
             >
-              <span :class="['dot', statusOf(r.function)?.status || 'unknown']" :title="statusText(r.function)" />
-              <span class="fn">{{ r.function }}</span>
-              <span class="title">{{ r.title }}</span>
+              <span class="name">{{ r.title }}</span>
+              <span class="badges">
+                <span class="badge recipe">Recipe</span>
+                <span class="fn">{{ r.function }}</span>
+                <span :class="['dot', statusOf(r.function)?.status || 'unknown']" :title="statusText(r.function)" />
+              </span>
               <span v-if="matchedColumns(r).length" class="hit">column {{ matchedColumns(r).slice(0, 3).join(', ') }}</span>
             </button>
           </section>
         </template>
 
-        <section v-if="summary.services" class="group services" aria-label="ArcGIS services">
-          <h2>ArcGIS services <span>{{ servicesCount }}</span></h2>
-          <div v-if="!servicesOn" class="intro">
-            <p>The open data services of {{ summary.publishers.toLocaleString('en-US') }} cities, counties, states and agencies, read with <code>opendata_arcgis</code>.</p>
-            <button type="button" class="more" @click="turnOnServices">Search them too</button>
-            <p class="cost">Starts DuckDB in your browser: about 7 MB, once.</p>
-          </div>
-          <p v-else-if="astate === 'idle'" class="empty">Type what you need to search them.</p>
+        <section v-if="showServices" class="group services" aria-label="ArcGIS services">
+          <h2 class="kind-head">ArcGIS services <span>{{ servicesCount }}</span></h2>
+          <p v-if="astate === 'idle'" class="empty">
+            Type what you need to search {{ n(summary.services) }} open data services, or open an area from the
+            <a :href="withBase('/')">globe</a>.
+          </p>
+          <p v-else-if="astate === 'running' && !services.length" class="empty">
+            The first search starts DuckDB in your browser and downloads the catalog, about 20 MB, once.
+          </p>
           <p v-else-if="astate === 'error'" class="error" role="alert">The search failed: {{ aerror }}</p>
           <p v-else-if="astate === 'done' && !services.length" class="empty">No service matches{{ abox ? ' in this area' : '' }}.</p>
           <button
@@ -335,7 +359,7 @@ watch(order, (fns) => {
             @click="openService(s, true)"
           >
             <span class="name">{{ s.title }}</span>
-            <span class="title">{{ s.publisher }}</span>
+            <span class="badges"><span class="badge arcgis">ArcGIS service</span><span class="pub">{{ s.publisher }}</span></span>
           </button>
         </section>
       </nav>
@@ -345,6 +369,7 @@ watch(order, (fns) => {
       <template v-if="view === 'service' && service">
         <article>
           <header>
+            <p class="badges"><span class="badge arcgis">ArcGIS service</span></p>
             <h1>{{ service.title }}</h1>
             <p class="source">{{ service.publisher }}</p>
           </header>
@@ -371,6 +396,14 @@ watch(order, (fns) => {
           </dl>
 
           <Sample :key="service.url" :fn="service.title" source="the service" :call="callOf(service)" :needs-key="false" :columns="[]" :params="[]" />
+
+          <aside class="aside-note">
+            <p>
+              No recipe for it yet: <code>opendata_arcgis</code> reads it as it is. A recipe would give it a function
+              name, described columns and a nightly test.
+              <a :href="withBase('/guide/writing-recipes#recipe-or-not')">When to write one</a>
+            </p>
+          </aside>
         </article>
       </template>
       <template v-else>
@@ -379,6 +412,7 @@ watch(order, (fns) => {
       <p v-else-if="!detail" class="loading">Loading {{ selected }}…</p>
       <article v-else>
         <header>
+          <p class="badges"><span class="badge recipe">Recipe</span><code class="fn-name">{{ detail.function }}</code></p>
           <h1>{{ detail.title }}</h1>
           <p class="source">{{ detail.source }}</p>
           <p class="status"><span :class="['dot', statusOf(detail.function)?.status || 'unknown']" />{{ statusText(detail.function) }}</p>
@@ -473,7 +507,7 @@ watch(order, (fns) => {
 
 <style scoped>
 .catalog {
-  --list-w: 340px;
+  --list-w: 360px;
   --gap: 32px;
   --mono: var(--vp-font-family-mono);
   --num: #2f6fb3;
@@ -482,13 +516,54 @@ watch(order, (fns) => {
   --other: #7a4fb0;
   display: grid;
   grid-template-columns: var(--list-w) minmax(0, 1fr);
-  gap: var(--gap);
+  gap: 20px var(--gap);
   max-width: 1440px;
   margin: 0 auto;
   padding: 24px 24px 64px;
   color: var(--vp-c-text-1);
 }
 :root.dark .catalog { --num: #7fb2ec; --text: #e3b062; --geo: #6fcf9b; --other: #b89be3; }
+
+/* what a result is: a recipe's function (the site's colour) or an ArcGIS service (the map's green) */
+.catalog { --recipe: var(--vp-c-brand-1); --recipe-soft: var(--vp-c-brand-soft); --arcgis: #1f7a4d; --arcgis-soft: rgba(44, 138, 90, 0.12); }
+:root.dark .catalog { --arcgis: #6fcf9b; --arcgis-soft: rgba(111, 207, 155, 0.14); }
+.badges { display: flex; align-items: center; gap: 8px; margin: 0; }
+.badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.badge.recipe { color: var(--recipe); background: var(--recipe-soft); }
+.badge.arcgis { color: var(--arcgis); background: var(--arcgis-soft); }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; vertical-align: 0; }
+.swatch.recipe { background: var(--recipe); }
+.swatch.arcgis { background: var(--arcgis); }
+
+/* the header: what the catalog holds, and the one search box */
+.top { grid-column: 1 / -1; padding: 8px 0 4px; border-bottom: 1px solid var(--vp-c-divider); }
+.top h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin: 8px 0 8px; }
+.lede { margin: 0 0 20px; max-width: 70ch; font-size: 16px; line-height: 1.55; color: var(--vp-c-text-2); }
+.searchbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 18px; }
+.searchbar input {
+  flex: 1 1 420px;
+  min-width: 0;
+  padding: 12px 16px;
+  font-size: 17px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--vp-c-bg);
+}
+.searchbar input:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; border-color: transparent; }
+.kinds { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--vp-c-bg-soft); border: 1px solid var(--vp-c-divider); }
+.kinds button { padding: 6px 12px; font-size: 13.5px; border-radius: 6px; color: var(--vp-c-text-2); white-space: nowrap; }
+.kinds button:hover { color: var(--vp-c-text-1); }
+.kinds button[aria-pressed='true'] { background: var(--vp-c-bg); color: var(--vp-c-text-1); font-weight: 600; box-shadow: 0 0 0 1px var(--vp-c-divider); }
+.kinds .n { font-weight: 400; color: var(--vp-c-text-3); margin-left: 3px; }
+.top .area { margin: -6px 0 14px; }
 
 /* the list: its own scroll, beside the page */
 .list {
@@ -501,17 +576,7 @@ watch(order, (fns) => {
   border-right: 1px solid var(--vp-c-divider);
   padding-right: 20px;
 }
-.search input {
-  width: 100%;
-  padding: 8px 12px;
-  font-size: 15px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
-  background: var(--vp-c-bg);
-}
-.search input:focus { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; border-color: transparent; }
-.count { margin: 6px 2px 10px; font-size: 13px; color: var(--vp-c-text-2); }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .tag {
   font-size: 12px;
   padding: 1px 9px;
@@ -535,46 +600,44 @@ watch(order, (fns) => {
   font-weight: 600;
   color: var(--vp-c-text-2);
 }
-.group h2 span { font-weight: 400; color: var(--vp-c-text-3); }
+.group h2 span, .kind-head span { font-weight: 400; color: var(--vp-c-text-3); }
+.groups .kind-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--vp-c-bg);
+  margin: 0;
+  padding: 14px 0 6px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--vp-c-text-1);
+}
 .item {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
-  column-gap: 6px;
+  row-gap: 3px;
   width: 100%;
   text-align: left;
-  padding: 7px 8px 7px 6px;
-  border-left: 2px solid transparent;
-  border-radius: 0 6px 6px 0;
+  padding: 10px 10px 10px 12px;
+  border-left: 3px solid transparent;
+  border-radius: 0 8px 8px 0;
+  border-bottom: 1px solid var(--vp-c-divider);
 }
 .item:hover { background: var(--vp-c-bg-soft); }
 .item:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
-.item.active { background: var(--vp-c-brand-soft); border-left-color: var(--vp-c-brand-1); }
-.item .dot { margin-top: 6px; }
-.fn { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
-.item.active .fn { color: var(--vp-c-brand-1); font-weight: 600; }
-.title, .hit { grid-column: 2; font-size: 12.5px; color: var(--vp-c-text-2); line-height: 1.35; }
+.item.active { background: var(--recipe-soft); border-left-color: var(--recipe); }
+.item.svc.active { background: var(--arcgis-soft); border-left-color: var(--arcgis); }
+.item .badges { align-items: baseline; min-width: 0; }
+.item .badges .dot { flex: none; margin-left: auto; align-self: center; }
+.item .fn, .item .pub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { font-size: 14.5px; font-weight: 550; line-height: 1.35; color: var(--vp-c-text-1); overflow-wrap: anywhere; }
+.fn { font-family: var(--mono); font-size: 12.5px; color: var(--vp-c-text-2); overflow-wrap: anywhere; }
+.pub, .hit { font-size: 12.5px; color: var(--vp-c-text-2); line-height: 1.35; }
 .hit { color: var(--geo); font-family: var(--mono); font-size: 11.5px; }
 
 /* the ArcGIS services, under the functions */
-.services { margin-top: 8px; border-top: 1px solid var(--vp-c-divider); }
-.more {
-  margin: 4px 0 2px;
-  padding: 5px 12px;
-  font-size: 13.5px;
-  border-radius: 7px;
-  border: 1px solid var(--vp-c-brand-1);
-  color: var(--vp-c-brand-1);
-}
-.more:hover { background: var(--vp-c-brand-soft); }
-.item.svc { grid-template-columns: minmax(0, 1fr); padding-left: 10px; }
-.item.svc .title { grid-column: 1; }
-.name { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.item.svc.active .name { color: var(--vp-c-brand-1); font-weight: 600; }
+.groups .group { margin-top: 0; }
+.groups .services { margin-top: 8px; border-top: 1px solid var(--vp-c-divider); }
 .area { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0 2px 10px; font-size: 13px; color: var(--vp-c-text-2); }
-.intro { font-size: 14px; line-height: 1.6; color: var(--vp-c-text-2); }
-.intro p { margin: 8px 0; }
-.intro .cost { font-size: 13px; color: var(--vp-c-text-3); }
-.intro code { font-size: 12.5px; }
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--vp-c-text-3); opacity: 0.5; }
 .dot.live { background: #22a559; opacity: 1; }
@@ -584,7 +647,12 @@ watch(order, (fns) => {
 /* the open function */
 .detail { min-width: 0; outline: none; scroll-margin-top: calc(var(--vp-nav-height) + 56px); }
 .detail article { max-width: 920px; }
-header h1 { font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin: 4px 0 6px; }
+.detail header .badges { margin-bottom: 10px; }
+.fn-name { font-family: var(--mono); font-size: 13px; color: var(--vp-c-text-2); background: none; padding: 0; }
+.aside-note { margin-top: 32px; padding: 14px 18px; border-left: 3px solid var(--arcgis); background: var(--arcgis-soft); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.6; }
+.aside-note p { margin: 0; }
+.aside-note a { margin-left: 4px; }
+.detail header h1 { font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin: 4px 0 6px; }
 .source { margin: 0; color: var(--vp-c-text-2); font-size: 15px; max-width: 75ch; }
 .status { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--vp-c-text-2); }
 
@@ -672,6 +740,10 @@ button { cursor: pointer; font: inherit; background: none; border: 0; color: inh
 button:focus-visible, a:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 
 @media (max-width: 900px) {
+  .top h1 { font-size: 28px; }
+  .kinds { max-width: 100%; }
+  .kinds button { padding: 6px 9px; }
+  .kinds .n { display: none; }
   .catalog { grid-template-columns: 1fr; padding: 16px 16px 48px; }
   .list { position: static; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--vp-c-divider); padding: 0 0 12px; }
   .call code { font-size: 16px; }
