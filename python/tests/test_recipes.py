@@ -136,7 +136,10 @@ def test_live(con, compiled, case):
         got = types.get(col) or ""
         # GEOMETRY matches GEOMETRY('OGC:CRS84'): a recipe may leave the type's parameters out
         assert got == typ or ("(" not in typ and got.split("(")[0] == typ), f"{col}: expected {typ}, got {got}"
-        assert con.execute(f'SELECT count("{col}") FROM result').fetchone()[0] > 0, f"{col} is always NULL: field renamed?"
+        # an empty result (allowed with min_rows: 0, for layers whose features come and go) says nothing about a column
+        if n:
+            assert con.execute(f'SELECT count("{col}") FROM result').fetchone()[0] > 0, \
+                f"{col} is NULL in all {n} rows: field renamed?"
     if "expect_sql" in case:
         assert con.execute(case["expect_sql"]).fetchone()[0] is True, case["expect_sql"]
 
