@@ -36,14 +36,18 @@ jobs:
         if: github.event_name != 'pull_request'
         run: git fetch -q origin live-status && git show origin/live-status:status.json > status.json || echo "first run"
       # the latest build of main, running this checkout's recipes (opendata_load): a pull request that changes a
-      # recipe is tested without waiting for the extension to build
+      # recipe is tested without waiting for the extension to build. Saved as opendata.duckdb_extension: DuckDB
+      # takes the entry point's name from the file's, and the asset's platform suffix would break it
       - name: latest extension build
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release download latest --repo "${{ github.repository }}" -p opendata-linux_amd64.duckdb_extension -D ext
+        run: |
+          mkdir -p ext
+          gh release download latest --repo "${{ github.repository }}" -p opendata-linux_amd64.duckdb_extension \
+            -O ext/opendata.duckdb_extension
       - name: live tests (changed recipes on PRs, all recipes nightly)
         env:   # a recipe's credentials (metadata.opendata.credentials); its live tests skip when one is unset
           ROAD511_API_KEY: ${{ secrets.ROAD511_API_KEY }}
-          OPENDATA_EXTENSION: ext/opendata-linux_amd64.duckdb_extension
+          OPENDATA_EXTENSION: ext/opendata.duckdb_extension
           OPENDATA_LOAD_RECIPES: "1"
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
