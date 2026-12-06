@@ -1,10 +1,21 @@
 # Writing Recipes
 
-A recipe is a file under `recipes/` in one of two standard formats. Pick by what the source is:
+A recipe is a file under `recipes/` that becomes DuckDB functions: each has a name, described columns, tags, a
+reference page, and a live test that runs every night. It is written in one of two standard formats.
+
+## Recipe or not? {#recipe-or-not}
+
+Search first: `FROM opendata_search('your words')`, or the [catalog](/catalog), may already have a function or an
+open data ArcGIS service for it. Then:
+
+<RecipeFlow />
+
+A layer read with `opendata_arcgis` works the same on day one; a recipe is worth it when others will query it
+often, need its columns explained, or need to know when it breaks.
 
 | The source is | Write | Start from |
 |---|---|---|
-| An ArcGIS MapServer or FeatureServer | nothing: [generate it](/guide/arcgis) | `opendata arcgis add` |
+| An ArcGIS MapServer or FeatureServer | nothing, or [generate it](/guide/arcgis#add-a-service) | `opendata arcgis add` |
 | Files (Parquet, CSV) at https URLs | a [Frictionless Data Package](https://datapackage.org/) | `recipes/hifld/datapackage.yaml` |
 | Any other JSON API | an [Airbyte declarative manifest](https://docs.airbyte.com/platform/connector-development/config-based/understanding-the-yaml-file/reference) | `recipes/usgs/earthquakes.yaml` |
 
