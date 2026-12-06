@@ -53,6 +53,7 @@ static constexpr int32_t OPENDATA_RUNTIME = 3;
 // Marks the macros opendata created: opendata_load replaces only these, never a function of DuckDB or another extension
 static constexpr const char *OPENDATA_MARK = "opendata recipe";
 static constexpr const char *DEFAULT_RECIPES_URL = "https://am2222.github.io/duckdb-opendata/recipes/";
+static constexpr const char *DEFAULT_CATALOG_URL = "https://am2222.github.io/duckdb-opendata/catalog.parquet";
 
 static LogicalType HttpResultType() {
 	child_list_t<LogicalType> children;
@@ -678,6 +679,14 @@ struct ArcgisPagesState : public GlobalTableFunctionState {
 	}
 };
 
+// how a page is fetched ahead: on its own thread, or, in the browser (DuckDB-WASM, where a build may have no threads
+// and requests go through the page's own fetch), when it is read, one page at a time
+#ifdef __EMSCRIPTEN__
+static constexpr auto ARCGIS_FETCH = std::launch::deferred;
+#else
+static constexpr auto ARCGIS_FETCH = std::launch::async;
+#endif
+
 static ArcgisPage ArcgisFetchPage(ClientContext &context, const string &url, int64_t requested) {
 	auto response = HttpRequest(context, "GET", url, HeaderList());
 	if (response.status != 200) {
@@ -744,7 +753,7 @@ static void ArcgisPagesFunction(ClientContext &context, TableFunctionInput &inpu
 			                     data.oid + " <= " + std::to_string(last)) +
 			           data.params;
 			state.pending.push_back(
-			    std::async(std::launch::async, [&context, url]() { return ArcgisFetchPage(context, url, -1); }));
+			    std::async(ARCGIS_FETCH, [&context, url]() { return ArcgisFetchPage(context, url, -1); }));
 			state.next_offset++;
 		}
 	} else {
@@ -754,8 +763,8 @@ static void ArcgisPagesFunction(ClientContext &context, TableFunctionInput &inpu
 			auto url = query + UrlEncode(data.where) + data.params + "&orderByFields=" + UrlEncode(data.oid) +
 			           "&resultOffset=" + std::to_string(state.next_offset) +
 			           "&resultRecordCount=" + std::to_string(count);
-			state.pending.push_back(std::async(
-			    std::launch::async, [&context, url, count]() { return ArcgisFetchPage(context, url, count); }));
+			state.pending.push_back(
+			    std::async(ARCGIS_FETCH, [&context, url, count]() { return ArcgisFetchPage(context, url, count); }));
 			state.next_offset += count;
 		}
 	}
@@ -773,14 +782,14 @@ static void ArcgisPagesFunction(ClientContext &context, TableFunctionInput &inpu
 	output.CheckCardinality(1);
 }
 
-static unique_ptr<TableRef> ArcgisSubquery(const string &sql) {
+static unique_ptr<TableRef> ArcgisSubquery(const string &sql, const char *alias = "opendata_arcgis") {
 	auto parser = Parser::GetBuiltinParser();
 	parser.ParseQuery(sql);
 	if (parser.statements.size() != 1 || parser.statements[0]->type != StatementType::SELECT_STATEMENT) {
 		throw InternalException("opendata_arcgis: the query it built is not one SELECT");
 	}
 	auto select = unique_ptr_cast<SQLStatement, SelectStatement>(std::move(parser.statements[0]));
-	return make_uniq<SubqueryRef>(std::move(select), Identifier("opendata_arcgis"));
+	return make_uniq<SubqueryRef>(std::move(select), Identifier(alias));
 }
 
 static unique_ptr<TableRef> ArcgisBindReplace(ClientContext &context, TableFunctionBindInput &input) {
@@ -936,6 +945,65 @@ static void ArcgisFunction(ClientContext &, TableFunctionInput &, DataChunk &) {
 	throw InternalException("opendata_arcgis is replaced at bind time");
 }
 
+// ---------------------------------------------------------------- opendata_search
+//
+// opendata_search(query, bbox := 'w,s,e,n', kind := 'function' | 'arcgis', k := 10): the functions the recipes define
+// and the ArcGIS services of the catalog (catalog.parquet, the opendata_catalog_url setting) that best match the words,
+// in one ranking. The functions come from the macros this extension holds, so a search lists only functions it can
+// call, and works without the network: when the catalog can't be read, the search has the functions only. The ranking
+// is the _opendata_search_functions and _opendata_search_arcgis macros; this passes the second one the setting when
+// the query is bound, since a macro that read the setting would read the catalog when it is created.
+
+static bool CatalogReadable(ClientContext &context, const string &catalog) {
+	try {
+		return FileSystem::GetFileSystem(context).FileExists(catalog);
+	} catch (std::exception &) {
+		return false; // offline, or the server refused
+	}
+}
+
+static unique_ptr<TableRef> SearchBindReplace(ClientContext &context, TableFunctionBindInput &input) {
+	auto query = input.inputs[0].IsNull() ? string() : input.inputs[0].ToString();
+	auto bbox = NamedString(input, "bbox");
+	auto kind = StringUtil::Lower(NamedString(input, "kind"));
+	if (!kind.empty() && kind != "function" && kind != "arcgis") {
+		throw InvalidInputException("opendata_search: kind must be 'function' or 'arcgis' (or NULL for both); got '%s'",
+		                            kind);
+	}
+	int64_t k = 10;
+	auto k_entry = input.named_parameters.find(Identifier("k"));
+	if (k_entry != input.named_parameters.end() && !k_entry->second.IsNull()) {
+		k = k_entry->second.GetValue<int64_t>();
+	}
+	vector<string> parts;
+	if (kind != "arcgis") {
+		parts.push_back("SELECT * FROM _opendata_search_functions(" + SqlString(query) + ")");
+	}
+	if (kind != "function") {
+		Value value;
+		string catalog = DEFAULT_CATALOG_URL;
+		if (context.TryGetCurrentSetting(Identifier("opendata_catalog_url"), value) && !value.IsNull()) {
+			catalog = value.ToString();
+		}
+		ExtensionHelper::TryAutoLoadExtension(context, "httpfs");
+		if (CatalogReadable(context, catalog)) {
+			parts.push_back("SELECT * FROM _opendata_search_arcgis(" + SqlString(catalog) + ", " + SqlString(query) +
+			                ", " + (bbox.empty() ? string("NULL") : SqlString(bbox)) + ")");
+		} else if (kind == "arcgis") {
+			throw IOException("opendata_search: the catalog %s can't be read (offline?): set opendata_catalog_url to a "
+			                  "copy of catalog.parquet",
+			                  catalog);
+		}
+	}
+	// more of the words first, then those found in a name, title or tags (_rank); among equals a function, which is
+	// tested and documented, before a service; then the score. No words and a bbox: the smallest extent first
+	return ArcgisSubquery("SELECT * EXCLUDE (_rank) FROM (" + StringUtil::Join(parts, " UNION ALL ") +
+	                          ") ORDER BY _rank DESC, kind = 'function' DESC, score DESC NULLS LAST, "
+	                          "(bbox[3] - bbox[1]) * (bbox[4] - bbox[2]) NULLS LAST, title LIMIT " +
+	                          std::to_string(k),
+	                      "opendata_search");
+}
+
 static void LoadInternal(ExtensionLoader &loader) {
 	ScalarFunctionSet http_get("opendata_http_get");
 	ScalarFunction plain({LogicalType::VARCHAR}, HttpResultType(), OpendataHttpGetFunction);
@@ -977,12 +1045,22 @@ static void LoadInternal(ExtensionLoader &loader) {
 	                     LogicalType::BIGINT, LogicalType::BIGINT, LogicalType::LIST(LogicalType::BIGINT)},
 	                    ArcgisPagesFunction, ArcgisPagesBind, ArcgisPagesInit);
 	loader.RegisterFunction(pages);
+	TableFunction search("opendata_search", {LogicalType::VARCHAR}, ArcgisFunction, ArcgisBind);
+	search.bind_replace = SearchBindReplace;
+	search.GetSignature().WithTypedKwargs("options", [](TypedKwargs &options) {
+		options.Add("bbox", LogicalType::VARCHAR).Add("kind", LogicalType::VARCHAR).Add("k", LogicalType::BIGINT);
+	});
+	loader.RegisterFunction(search);
 
 	auto &config = DBConfig::GetConfig(loader.GetDatabaseInstance());
 	config.AddExtensionOption(
 	    Identifier("opendata_recipes_url"),
 	    "Where opendata_update() downloads recipes: a URL ending in /, holding recipes-r<runtime>.sql",
 	    LogicalType::VARCHAR, Value(DEFAULT_RECIPES_URL));
+	config.AddExtensionOption(
+	    Identifier("opendata_catalog_url"),
+	    "The catalog opendata_search reads ArcGIS services from: catalog.parquet, a URL or a local path",
+	    LogicalType::VARCHAR, Value(DEFAULT_CATALOG_URL));
 
 	// the recipe macros parse responses with json functions; autoload, if enabled, saves users a LOAD json
 	ExtensionHelper::TryAutoLoadExtension(loader.GetDatabaseInstance(), "json");

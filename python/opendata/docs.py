@@ -229,11 +229,15 @@ CALL opendata_update();   -- optional: the latest recipes, without a new extensi
 
 ## Find the function for a question, then call it
 
-1. `FROM opendata_search('bridges near flood zones');` ranks the functions. Each result has `usage` (the
-   signature), `example` (a query that runs today), `needs_key`, `auth_secret` and `docs`.
+1. `FROM opendata_search('bridges near flood zones');` ranks the functions, then ArcGIS services. Each result has
+   `kind`, `usage` (the signature), `example` (a query that runs today), `needs_key`, `auth_secret` and `docs`.
 2. `FROM opendata_describe('bts_bridges');` lists the arguments (type, default, limits, examples) and the
    columns (type, description).
 3. Run the `example`, then change its arguments.
+
+The search also lists open data ArcGIS services (`kind` `arcgis`) of thousands of cities, counties, states and
+agencies, which have no function of their own: their `example` reads them with `opendata_arcgis(url)`. Add
+`bbox := 'west,south,east,north'` to keep those published for an area.
 
 ## Rules
 
@@ -267,6 +271,6 @@ def llms_txt(recipe_paths: list[Path]) -> str:
     lines += ["", "## Optional", "",
               f"- [API keys]({DOCS_URL}/guide/api-keys): secrets and arguments for sources that need a key",
               f"- [Core functions]({DOCS_URL}/functions/core): opendata_search, opendata_describe, opendata_catalog, "
-              "opendata_update",
+              "opendata_arcgis, opendata_update",
               f"- [Catalog]({DOCS_URL}/catalog): every function, with its live status"]
     return "\n".join(lines) + "\n"

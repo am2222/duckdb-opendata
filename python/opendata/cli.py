@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -23,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
 RECIPES = ROOT / "recipes"
 HEADER = ROOT / "src" / "include" / "opendata_macros.hpp"
 DOCS = ROOT / "docs"
+PUBLISHERS = ROOT / "catalog" / "arcgis_publishers.yaml"
+SERVICES = ROOT / ".cache" / "arcgis-services.parquet"  # the snapshot, downloaded or built (not committed)
 
 
 def _rel(p: Path) -> Path:
@@ -64,6 +67,12 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build", help=f"write the extension's macros, {HEADER.relative_to(ROOT)}")
     b.add_argument("--check", action="store_true", help="fail if the committed header is out of date")
     sub.add_parser("docs", help="write the docs site's reference pages and catalog (not committed)")
+    cat = sub.add_parser("catalog", help="write catalog.parquet: every function, and the open data ArcGIS services of "
+                         f"the publishers in {PUBLISHERS.relative_to(ROOT)}")
+    cat.add_argument("--services", default=str(SERVICES), help="the services snapshot (`opendata arcgis snapshot`, or "
+                     f"the release asset); without it, functions only (default: {SERVICES.relative_to(ROOT)})")
+    cat.add_argument("-o", "--out", default=str(DOCS / "public" / "catalog.parquet"),
+                     help="where to write it (default: docs/public/catalog.parquet)")
     g = sub.add_parser("arcgis", help="generate recipes from ArcGIS REST services")
     gsub = g.add_subparsers(dest="arcgis_cmd", required=True)
     add = gsub.add_parser("add", help="write a recipe with one function per feature layer of a service")
@@ -105,12 +114,29 @@ def main(argv: list[str] | None = None) -> int:
     hv.add_argument("--parquet", help="then merge every month into this Parquet file, one row per item")
     hv.add_argument("--no-hub", action="store_true", help="skip the ArcGIS Hub pass that sets open_data (items "
                     "organizations publish on their open data sites)")
+    sn = gsub.add_parser("snapshot", help="the catalog's services snapshot from a harvest Parquet file "
+                         "(`arcgis harvest --parquet`), and any new publishers added to "
+                         f"{PUBLISHERS.relative_to(ROOT)}")
+    sn.add_argument("harvest", help="the harvest's Parquet file, one row per item, with open_data")
+    sn.add_argument("-o", "--out", default=str(SERVICES), help=f"default: {SERVICES.relative_to(ROOT)}")
     sy = gsub.add_parser("sync", help="re-read the services of generated recipes and rewrite them")
     sy.add_argument("paths", nargs="*", help="recipes to sync (default: every generated recipe)")
     args = ap.parse_args(argv)
 
     if args.cmd == "arcgis":
         return arcgis_main(args)
+    if args.cmd == "catalog":
+        from opendata import catalog
+
+        services = Path(args.services)
+        if not services.exists():
+            print(f"no services snapshot at {_rel(services)}: the catalog has the functions only", file=sys.stderr)
+        counts = catalog.build_catalog(recipe_paths(), Path(args.out), services, PUBLISHERS)
+        print(f"wrote {_rel(Path(args.out))}: " + ", ".join(f"{n} {kind}" for kind, n in sorted(counts.items())))
+        # what the catalog page says before it opens catalog.parquet
+        summary = DOCS / ".vitepress" / "catalog-arcgis.json"
+        summary.write_text(json.dumps({"services": counts.get("arcgis", 0), "publishers": counts.get("publishers", 0)}) + "\n")
+        return 0
 
     problems = validate(recipe_paths())
     if problems:
@@ -163,6 +189,15 @@ def arcgis_main(args: argparse.Namespace) -> int:
         return arcgis_search(args)
     if args.arcgis_cmd == "harvest":
         return arcgis_harvest(args)
+    if args.arcgis_cmd == "snapshot":
+        from opendata import catalog
+
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        print(f"wrote {_rel(out)}: {catalog.snapshot(Path(args.harvest), out)} services")
+        added = catalog.update_publishers(PUBLISHERS, out)
+        print(f"{_rel(PUBLISHERS)}: {len(added)} new publishers")
+        return 0
     if args.arcgis_cmd == "add":
         service = arcgis.service_url(args.url)
         only = [int(x) for x in args.layers.split(",")] if args.layers else None

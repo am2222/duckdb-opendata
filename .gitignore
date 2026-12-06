@@ -16,9 +16,11 @@ docs/sources/
 docs/public/recipes/
 docs/public/llms.txt
 docs/public/catalog/
+docs/public/catalog.parquet
 docs/public/wasm/
 docs/.vitepress/sources.json
 docs/.vitepress/catalog.json
+docs/.vitepress/catalog-arcgis.json
 .cache/
 
 # local credentials (API keys for live tests)

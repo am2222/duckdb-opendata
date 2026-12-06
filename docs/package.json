@@ -2,7 +2,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "gen": "cd .. && uv run opendata docs",
+    "gen": "cd .. && uv run opendata docs && uv run opendata catalog",
     "dev": "npm run gen && vitepress dev",
     "build": "npm run gen && vitepress build",
     "preview": "vitepress preview",

@@ -2,10 +2,14 @@
 // The catalog: every function in a searchable list (catalog.json, written by `opendata docs`), and the selected
 // function's page beside it (public/catalog/<function>.json, fetched when it is opened). Each function's live
 // status comes from the nightly tests (status.json on the live-status branch, fetched so it is always current).
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// Under the functions, the same search finds open data ArcGIS services in catalog.parquet (arcgis.ts); a link with
+// ?bbox=w,s,e,n (the home page's globe) lists those of that area.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { withBase } from 'vitepress'
 import rows from '../catalog.json'
+import summary from '../catalog-arcgis.json'
 import Sample from './Sample.vue'
+import { RESULTS, type Service, bboxFrom, bboxText, callOf, searchServices } from './arcgis'
 
 type Row = (typeof rows)[number]
 type Status = { status: 'live' | 'dead' | 'untested'; checked: string; last_passed: string | null; error?: string }
@@ -61,7 +65,7 @@ const matchedColumns = (r: Row) => (words.value.length ? r.columns.filter((c) =>
 
 async function open(fn: string, focusDetail = false) {
   selected.value = fn
-  if (typeof history !== 'undefined') history.replaceState(null, '', `#${fn}`)
+  view.value = 'function'
   loadError.value = ''
   const row = rows.find((r) => r.function === fn)
   columnFilter.value = row ? matchedColumns(row).join(' ') : ''
@@ -88,6 +92,15 @@ async function open(fn: string, focusDetail = false) {
 function onListKey(e: KeyboardEvent) {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
   e.preventDefault()
+  if ((e.target as HTMLElement).dataset.url) {
+    const i = services.value.findIndex((x) => x.url === service.value?.url)
+    const s = services.value[Math.max(0, Math.min(services.value.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]
+    if (s) {
+      openService(s)
+      nextTick(() => listEl.value?.querySelector<HTMLElement>(`[data-url="${CSS.escape(s.url)}"]`)?.focus())
+    }
+    return
+  }
   const i = order.value.indexOf(selected.value)
   const next = order.value[Math.max(0, Math.min(order.value.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]
   if (next) {
@@ -130,6 +143,96 @@ const statusText = (fn: string) => {
   return 'Not tested: the nightly run has no key for it'
 }
 
+// ---------------------------------------------------------------- the ArcGIS services section
+// The same search box searches them once the reader turns them on (a few MB for DuckDB-WASM), and after that on every
+// visit; a link with a bbox (the home page's globe) turns them on for that area.
+const SERVICES_KEY = 'opendata-catalog-services'
+const servicesOn = ref(false)
+const view = ref<'function' | 'service'>('function')
+const abox = ref<number[] | null>(null)
+const services = shallowRef<Service[]>([])
+const astate = ref<'idle' | 'running' | 'done' | 'error'>('idle')
+const astep = ref('')
+const aerror = ref('')
+const service = ref<Service | null>(null)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let searchId = 0
+
+// with an area and no words, the services there: the functions would be the whole list
+const showFunctions = computed(() => !(abox.value && !words.value.length))
+
+async function runSearch() {
+  const q = query.value.trim()
+  if (!servicesOn.value || (!q && !abox.value)) {
+    astate.value = 'idle'
+    services.value = []
+    return
+  }
+  const id = ++searchId
+  astate.value = 'running'
+  aerror.value = ''
+  try {
+    const found = await searchServices(q, abox.value, (s) => (astep.value = s))
+    if (id !== searchId) return // a newer search started meanwhile
+    services.value = found
+    astate.value = 'done'
+    const kept = service.value && found.some((x) => x.url === service.value!.url)
+    if (!kept) service.value = found[0] ?? null
+    if (!showFunctions.value && service.value) view.value = 'service'
+    if (view.value === 'service' && !service.value) view.value = 'function'
+  } catch (e) {
+    if (id !== searchId) return
+    aerror.value = (e as Error).message
+    astate.value = 'error'
+  }
+}
+
+function turnOnServices() {
+  servicesOn.value = true
+  try {
+    localStorage.setItem(SERVICES_KEY, '1')
+  } catch {
+    // private browsing: on for this visit only
+  }
+}
+
+// the search and the area in the address, so a search can be shared; the open function in the hash
+function syncAddress() {
+  if (typeof history === 'undefined') return
+  const params = new URLSearchParams()
+  if (query.value.trim()) params.set('q', query.value.trim())
+  if (abox.value) params.set('bbox', abox.value.join(','))
+  const search = params.toString()
+  const hash = view.value === 'function' && selected.value ? `#${selected.value}` : ''
+  history.replaceState(null, '', location.pathname + (search ? `?${search}` : '') + hash)
+}
+
+watch([query, abox, servicesOn], () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(runSearch, 350)
+  syncAddress()
+})
+watch([view, selected], syncAddress)
+
+function openService(s: Service, focusDetail = false) {
+  service.value = s
+  view.value = 'service'
+  if (focusDetail) nextTick(() => {
+    detailEl.value?.focus({ preventScroll: true })
+    detailEl.value?.scrollIntoView({ block: 'start' })
+  })
+}
+
+const servicesCount = computed(() => {
+  if (!servicesOn.value) return summary.services.toLocaleString('en-US')
+  if (astate.value === 'running') return `${astep.value}…`
+  if (astate.value !== 'done') return ''
+  const n = services.value.length
+  if (n < RESULTS) return String(n)
+  return query.value.trim() ? `the best ${RESULTS}` : `the ${RESULTS} most local`
+})
+const serviceArea = (s: Service) => (s.bbox && s.bbox.every((v) => v !== null) ? bboxText(s.bbox as number[]) : '')
+
 // a link to another function on this page (or back/forward) changes only the hash
 function onHash() {
   const fn = decodeURIComponent(location.hash.slice(1))
@@ -139,6 +242,16 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHash))
 
 onMounted(async () => {
   window.addEventListener('hashchange', onHash)
+  const params = new URLSearchParams(location.search)
+  query.value = params.get('q') ?? ''
+  if (summary.services) {
+    abox.value = bboxFrom(params.get('bbox'))
+    let remembered = false
+    try {
+      remembered = localStorage.getItem(SERVICES_KEY) === '1'
+    } catch {}
+    servicesOn.value = remembered || !!abox.value
+  }
   const fromHash = decodeURIComponent(location.hash.slice(1))
   await open(rows.some((r) => r.function === fromHash) ? fromHash : order.value[0])
   // scroll only the list, not the page, to the open function
@@ -155,18 +268,22 @@ onMounted(async () => {
 
 // keep the open function in the list when a search leaves it out: open the first match instead
 watch(order, (fns) => {
-  if (fns.length && !fns.includes(selected.value)) open(fns[0])
+  if (view.value === 'function' && fns.length && !fns.includes(selected.value)) open(fns[0])
 })
 </script>
 
 <template>
   <div class="catalog">
-    <aside class="list" aria-label="Functions">
+    <aside class="list" aria-label="Functions and ArcGIS services">
       <div class="search">
-        <input v-model="query" type="search" placeholder="Search names, sources, columns…" aria-label="Search functions" />
-        <p class="count">{{ shown.length }} of {{ rows.length }} functions</p>
+        <input v-model="query" type="search" :placeholder="summary.services ? 'Search functions and ArcGIS services…' : 'Search names, sources, columns…'" aria-label="Search" />
+        <p class="count">{{ showFunctions ? `${shown.length} of ${rows.length} functions` : 'ArcGIS services in an area' }}</p>
       </div>
-      <div class="tags" aria-label="Filter by tag">
+      <p v-if="abox" class="area">
+        In the area {{ bboxText(abox) }}
+        <button type="button" class="clear" @click="abox = null">Search everywhere</button>
+      </p>
+      <div v-if="showFunctions" class="tags" aria-label="Filter functions by tag">
         <button v-for="t in shownTags" :key="t" type="button" :class="['tag', { on: picked.includes(t) }]" :aria-pressed="picked.includes(t)" @click="toggle(t)">
           {{ t }}<span class="n">{{ tagCounts[t] }}</span>
         </button>
@@ -174,28 +291,86 @@ watch(order, (fns) => {
         <button v-if="picked.length" type="button" class="clear" @click="picked = []">Clear tags</button>
       </div>
       <nav ref="listEl" class="groups" @keydown="onListKey">
-        <p v-if="!shown.length" class="empty">No function matches. Try fewer words or clear the tags.</p>
-        <section v-for="g in groups" :key="g.category" class="group">
-          <h2>{{ label(g.category) }} <span>{{ g.items.length }}</span></h2>
+        <template v-if="showFunctions">
+          <p v-if="!shown.length" class="empty">No function matches. Try fewer words or clear the tags.</p>
+          <section v-for="g in groups" :key="g.category" class="group">
+            <h2>{{ label(g.category) }} <span>{{ g.items.length }}</span></h2>
+            <button
+              v-for="r in g.items"
+              :key="r.function"
+              type="button"
+              :data-fn="r.function"
+              :class="['item', { active: view === 'function' && r.function === selected }]"
+              :aria-current="view === 'function' && r.function === selected ? 'true' : undefined"
+              @click="open(r.function, true)"
+            >
+              <span :class="['dot', statusOf(r.function)?.status || 'unknown']" :title="statusText(r.function)" />
+              <span class="fn">{{ r.function }}</span>
+              <span class="title">{{ r.title }}</span>
+              <span v-if="matchedColumns(r).length" class="hit">column {{ matchedColumns(r).slice(0, 3).join(', ') }}</span>
+            </button>
+          </section>
+        </template>
+
+        <section v-if="summary.services" class="group services" aria-label="ArcGIS services">
+          <h2>ArcGIS services <span>{{ servicesCount }}</span></h2>
+          <div v-if="!servicesOn" class="intro">
+            <p>The open data services of {{ summary.publishers.toLocaleString('en-US') }} cities, counties, states and agencies, read with <code>opendata_arcgis</code>.</p>
+            <button type="button" class="more" @click="turnOnServices">Search them too</button>
+            <p class="cost">Starts DuckDB in your browser: about 7 MB, once.</p>
+          </div>
+          <p v-else-if="astate === 'idle'" class="empty">Type what you need to search them.</p>
+          <p v-else-if="astate === 'error'" class="error" role="alert">The search failed: {{ aerror }}</p>
+          <p v-else-if="astate === 'done' && !services.length" class="empty">No service matches{{ abox ? ' in this area' : '' }}.</p>
           <button
-            v-for="r in g.items"
-            :key="r.function"
+            v-for="s in services"
+            :key="s.url"
             type="button"
-            :data-fn="r.function"
-            :class="['item', { active: r.function === selected }]"
-            :aria-current="r.function === selected ? 'true' : undefined"
-            @click="open(r.function, true)"
+            :data-url="s.url"
+            :class="['item', 'svc', { active: view === 'service' && s.url === service?.url }]"
+            :aria-current="view === 'service' && s.url === service?.url ? 'true' : undefined"
+            @click="openService(s, true)"
           >
-            <span :class="['dot', statusOf(r.function)?.status || 'unknown']" :title="statusText(r.function)" />
-            <span class="fn">{{ r.function }}</span>
-            <span class="title">{{ r.title }}</span>
-            <span v-if="matchedColumns(r).length" class="hit">column {{ matchedColumns(r).slice(0, 3).join(', ') }}</span>
+            <span class="name">{{ s.title }}</span>
+            <span class="title">{{ s.publisher }}</span>
           </button>
         </section>
       </nav>
     </aside>
 
     <main ref="detailEl" class="detail" tabindex="-1" aria-live="polite">
+      <template v-if="view === 'service' && service">
+        <article>
+          <header>
+            <h1>{{ service.title }}</h1>
+            <p class="source">{{ service.publisher }}</p>
+          </header>
+
+          <div class="call">
+            <code>{{ callOf(service) }}</code>
+            <button type="button" @click="copy(callOf(service) + ';', 'call')">{{ copied === 'call' ? 'Copied' : 'Copy' }}</button>
+          </div>
+          <p class="call-note">
+            Reads its first 100 features; without <code>max_features</code> it reads them all. A service with several
+            layers needs one at the end of the URL (<code>/0</code>, <code>/1</code>…): the error lists them.
+          </p>
+
+          <p v-if="service.description && service.description !== service.title" class="description">{{ service.description }}</p>
+
+          <dl class="facts">
+            <div><dt>License</dt><dd>{{ service.license || 'Not stated: check with the publisher' }}</dd></div>
+            <div v-if="service.attribution"><dt>Credit</dt><dd>{{ service.attribution }}</dd></div>
+            <div v-if="serviceArea(service)"><dt>Area</dt><dd>{{ serviceArea(service) }}</dd></div>
+            <div><dt>Links</dt><dd class="links">
+              <a v-if="service.docs" :href="service.docs" target="_blank" rel="noopener">ArcGIS Online page</a>
+              <a :href="service.url" target="_blank" rel="noopener">Service</a>
+            </dd></div>
+          </dl>
+
+          <Sample :key="service.url" :fn="service.title" source="the service" :call="callOf(service)" :needs-key="false" :columns="[]" :params="[]" />
+        </article>
+      </template>
+      <template v-else>
       <p v-if="loadError" class="error">{{ loadError }}</p>
       <p v-else-if="!detail" class="loading">Loading {{ selected }}…</p>
       <article v-else>
@@ -287,6 +462,7 @@ watch(order, (fns) => {
           </div>
         </section>
       </article>
+      </template>
     </main>
   </div>
 </template>
@@ -374,6 +550,27 @@ watch(order, (fns) => {
 .item.active .fn { color: var(--vp-c-brand-1); font-weight: 600; }
 .title, .hit { grid-column: 2; font-size: 12.5px; color: var(--vp-c-text-2); line-height: 1.35; }
 .hit { color: var(--geo); font-family: var(--mono); font-size: 11.5px; }
+
+/* the ArcGIS services, under the functions */
+.services { margin-top: 8px; border-top: 1px solid var(--vp-c-divider); }
+.more {
+  margin: 4px 0 2px;
+  padding: 5px 12px;
+  font-size: 13.5px;
+  border-radius: 7px;
+  border: 1px solid var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+.more:hover { background: var(--vp-c-brand-soft); }
+.item.svc { grid-template-columns: minmax(0, 1fr); padding-left: 10px; }
+.item.svc .title { grid-column: 1; }
+.name { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.item.svc.active .name { color: var(--vp-c-brand-1); font-weight: 600; }
+.area { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0 2px 10px; font-size: 13px; color: var(--vp-c-text-2); }
+.intro { font-size: 14px; line-height: 1.6; color: var(--vp-c-text-2); }
+.intro p { margin: 8px 0; }
+.intro .cost { font-size: 13px; color: var(--vp-c-text-3); }
+.intro code { font-size: 12.5px; }
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--vp-c-text-3); opacity: 0.5; }
 .dot.live { background: #22a559; opacity: 1; }

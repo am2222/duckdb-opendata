@@ -7,33 +7,53 @@ These come with every build, whatever the recipes are.
 ### Signature
 
 ```sql
-TABLE opendata_search(query VARCHAR, k BIGINT := 10)
+TABLE opendata_search(query VARCHAR, bbox := 'west,south,east,north', kind := 'function' | 'arcgis', k BIGINT := 10)
 ```
 
 ### Description
 
-The functions that match a question, best first: `macro`, `title`, `score`, `matched` (the words that
-matched), `usage`, `example` (a query that runs: the arguments of the function's nightly live test), `tags`,
-`needs_key`, `auth_secret` and `docs` (its reference page).
+What can answer a question, best first: the functions the recipes define (`kind` `function`), and the open data
+ArcGIS services of the catalog (`kind` `arcgis`), which `opendata_arcgis` reads. Each row has:
 
-It ranks with BM25 over each function's name, title and tags (which count most), its source's description,
-and its column names and column descriptions. Plurals match singulars (`bridges`, `bridge`), and a word
-matches longer words it starts (`flood` finds `flooding`). It matches words, not meanings: `train` doesn't
-find `bts_amtrak_stations`, so try the words a source would use (`rail`, `amtrak`). It runs in SQL with no
-extension and no network.
+- `kind`, `macro` (the function's name; NULL for a service), `title` and `publisher`
+- `score` and `matched`, the words that matched
+- `usage`, and `example`: a query that runs (a function's nightly live test, or a service's first 100 features)
+- `tags`, `description`, `license`, `attribution`, `url` and `docs` (a function's reference page, or a service's
+  ArcGIS Online page)
+- `needs_key` and `auth_secret`, for a source that needs a credential
+- `bbox`, a service's extent (NULL for a function)
+
+Words are matched with BM25: in a function's name, title and tags (which count most), its source's description and
+its columns; in a service's title, tags, description and publisher. Plurals match singulars (`bridges`, `bridge`),
+and a word matches longer words it starts (`flood` finds `flooding`). It matches words, not meanings: `train`
+doesn't find `bts_amtrak_stations`, so try the words a source would use (`rail`, `amtrak`).
+
+Results that match more of the words come first, then those that match in a name, title or tags. Among results that
+match as well, a function comes before a service: functions are tested every night and their columns are described.
+Then the higher score.
+
+`bbox` (EPSG:4326) keeps the services whose extent overlaps it, and ranks a service whose extent is much larger than
+the bbox (a state's layer, or one that claims the whole world) below a local one. Functions are kept: most of them
+take a `bbox`. With a bbox and an empty `query`, it lists the services there, the smallest extent first.
+
+`kind := 'function'` searches the functions only, without the network. The services come from the catalog,
+`catalog.parquet` on the docs site, which the `opendata_catalog_url` setting names: when it can't be read (offline),
+the search has the functions only, and `kind := 'arcgis'` is an error. Point the setting at a local copy to search
+services offline.
 
 ### Example
 
 ```sql
-SELECT macro, score, matched, needs_key FROM opendata_search('affordable housing', k := 3);
+SELECT kind, macro, title, matched FROM opendata_search('affordable housing', k := 3);
 ```
 ```
-┌────────────────────┬────────┬───────────────────────┬───────────┐
-│       macro        │ score  │        matched        │ needs_key │
-├────────────────────┼────────┼───────────────────────┼───────────┤
-│ hud_lihtc          │  9.863 │ [affordable, housing] │ false     │
-│ hud_public_housing │  5.471 │ [housing]             │ false     │
-└────────────────────┴────────┴───────────────────────┴───────────┘
+┌──────────┬───────────┬──────────────────────────────────────────┬───────────────────────┐
+│   kind   │   macro   │                  title                   │        matched        │
+├──────────┼───────────┼──────────────────────────────────────────┼───────────────────────┤
+│ function │ hud_lihtc │ Low_Income_Housing_Tax_Credit_Properties │ [affordable, housing] │
+│ arcgis   │ NULL      │ AffordableHousing                        │ [affordable, housing] │
+│ arcgis   │ NULL      │ hex_affordable_housing                   │ [affordable, housing] │
+└──────────┴───────────┴──────────────────────────────────────────┴───────────────────────┘
 ```
 
 Then run the `example` of the one you want:
@@ -41,6 +61,12 @@ Then run the `example` of the one you want:
 ```sql
 SELECT example FROM opendata_search('affordable housing', k := 1);
 -- FROM hud_lihtc('-95.6,29.6,-95.2,29.9') LIMIT 10;
+
+-- the services published for downtown Raleigh
+SELECT title, publisher FROM opendata_search('', bbox := '-78.65,35.77,-78.63,35.79');
+
+-- a local copy of the catalog
+SET opendata_catalog_url = 'catalog.parquet';
 ```
 
 ## opendata_catalog
