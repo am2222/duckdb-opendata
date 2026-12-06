@@ -18,6 +18,17 @@ import pytest
 
 LAYER = "/arcgis/rest/services/Fake/FeatureServer/0"
 PAGE = 10
+# two services: Fake's one layer with features (0) beside a raster and a group layer, and Two's two layers with features
+SERVICES = {
+    "/arcgis/rest/services/Fake/FeatureServer": {"layers": [
+        {"id": 0, "name": "Fake", "type": "Feature Layer"},
+        {"id": 3, "name": "Elevation", "type": "Raster Layer"},
+        {"id": 4, "name": "Group", "type": "Group Layer", "subLayerIds": [0]}]},
+    "/arcgis/rest/services/Two/MapServer": {"layers": [
+        {"id": 0, "name": "Wells", "type": "Feature Layer"},
+        {"id": 2, "name": "Thickness", "type": "Raster Layer"}],
+        "tables": [{"id": 1, "name": "Readings", "type": "Table"}]},
+}
 
 
 class FakeLayer(BaseHTTPRequestHandler):
@@ -31,6 +42,8 @@ class FakeLayer(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         FakeLayer.requests.append(q)
+        if url.path in SERVICES:
+            return self._send(SERVICES[url.path])
         if url.path == LAYER:
             return self._send({
                 "name": "Fake", "geometryType": "esriGeometryPoint", "objectIdField": "OBJECTID",
@@ -164,3 +177,16 @@ def test_no_match_keeps_the_columns(db, layer_url):
 def test_types(db, layer_url):
     row = db.execute(f"SELECT OBJECTID, NAME, SEEN, ST_X(geometry) FROM opendata_arcgis('{layer_url}') WHERE OBJECTID = 5").fetchone()
     assert row[0] == 5 and row[1] == "feature 5" and str(row[2]) == "2023-11-14 22:13:25" and row[3] == 0.5
+
+
+def test_a_service_with_one_layer_of_features_reads_it(db, layer_url):
+    service = layer_url.removesuffix("/0")  # its raster and group layer hold no features
+    assert db.execute(f"SELECT count(*) FROM opendata_arcgis('{service}')").fetchone()[0] == 45
+
+
+def test_a_service_with_several_layers_lists_those_with_features(db, layer_url):
+    service = layer_url.replace("Fake/FeatureServer/0", "Two/MapServer")
+    with pytest.raises(duckdb.InvalidInputException, match="has 2 layers") as e:
+        db.execute(f"FROM opendata_arcgis('{service}')")
+    assert f"{service}/0  (Wells)" in str(e.value) and f"{service}/1  (Readings)" in str(e.value)
+    assert "Thickness" not in str(e.value)

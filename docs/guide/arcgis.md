@@ -97,7 +97,9 @@ uv run opendata arcgis check      # one request per service, `<url>?f=json`; wri
 A service is left out of the catalog when its server says it needs a login (an ArcGIS token), can't be queried,
 or has no layers, and when it failed two checks in a row (not found, refused, an error, or no answer), so a server
 that is down for a day comes back the next week. The check asks a publisher's own server at most 2 requests at a time (ArcGIS Online's servers,
-8), and gives up on a server that didn't answer 3 requests in a row instead of waiting for each of its services.
+8). It gives up on a publisher's own server that didn't answer 3 requests in a row instead of waiting for each of its
+services: those fail the check only when the server answered none of that week's requests, and are asked first the
+next week otherwise.
 
 ## Add a service
 

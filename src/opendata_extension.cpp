@@ -530,7 +530,10 @@ static string ArcgisLayerUrl(ClientContext &context, string url) {
 	for (auto key : {"layers", "tables"}) {
 		service.root.GetMember(key).IterateArray([&](JSONValue layer) {
 			auto id = layer.GetMember("id");
-			if (id.IsNumber() && !layer.GetMember("subLayerIds").IsArray()) { // a group layer has no features
+			// a group layer or a raster has no features (servers before 10.x leave out `type`)
+			auto type = MemberString(layer, "type");
+			auto features = type.empty() || type == "Feature Layer" || type == "Table";
+			if (id.IsNumber() && !layer.GetMember("subLayerIds").IsArray() && features) {
 				layers.emplace_back(std::to_string(static_cast<int64_t>(id.GetNumber())), MemberString(layer, "name"));
 			}
 		});

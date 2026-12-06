@@ -133,7 +133,11 @@ def _describe(url: str, timeout: float) -> tuple[str, str]:
 
     from opendata.arcgis import USER_AGENT
 
-    req = urllib.request.Request(f"{url}?f=json", headers={"User-Agent": USER_AGENT})
+    import urllib.parse
+
+    # a name with a space or an accent, as some services have, is sent percent-encoded
+    quoted = urllib.parse.quote(url, safe=":/%?#[]@!$&'()*+,;=~")
+    req = urllib.request.Request(f"{quoted}?f=json", headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             status, raw = resp.status, resp.read(2_000_000)
@@ -148,7 +152,13 @@ def _describe(url: str, timeout: float) -> tuple[str, str]:
     return classify(status, body)
 
 
-DOWN_AFTER = 3  # a server that didn't answer this many requests in a row is down: its other services aren't asked
+# A publisher's own server that didn't answer this many requests in a row is given up: its other services aren't
+# asked. Never ArcGIS Online's servers: each holds thousands of organizations, and one's slow service says nothing
+# about another's.
+DOWN_AFTER = 3
+
+
+NOT_ASKED = "not_asked"  # a service of a given-up server, until the end of the run decides what it means
 
 
 def _host(url: str) -> str:
@@ -159,8 +169,10 @@ def check_services(services: Path, workers: int = 48, per_host: int = 2, cloud_p
                    timeout: float = 15, limit: int | None = None, describe=_describe, log=print) -> collections.Counter:
     """Check every service of the snapshot (or the `limit` least recently checked), and write the results back into
     it. At most `per_host` requests at a time to a publisher's own server, `cloud_per_host` to one of ArcGIS
-    Online's (*.arcgis.com, built for many more). A server that stops answering is given up after DOWN_AFTER
-    requests, so a dead one costs a minute, not its every service's timeout."""
+    Online's (*.arcgis.com, built for many more). A publisher's server that stops answering is given up after
+    DOWN_AFTER requests, so a dead one costs a minute, not its every service's timeout. The services it then
+    didn't ask fail the check only when their server answered none of this run's requests; when it answered some,
+    it was busy, not down, and they are left as they were (and asked first next time)."""
     import concurrent.futures
     import datetime
     import json
@@ -180,21 +192,24 @@ def check_services(services: Path, workers: int = 48, per_host: int = 2, cloud_p
 
     gates: dict[str, threading.Semaphore] = {}
     silent: collections.Counter = collections.Counter()  # requests in a row a server didn't answer
+    answered: collections.Counter = collections.Counter()  # requests a server answered, whatever the answer
     lock = threading.Lock()
 
     def one(url: str) -> tuple[str, str, str]:
         host = _host(url)
+        cloud = host.endswith(".arcgis.com")
         with lock:
-            gate = gates.setdefault(host, threading.Semaphore(cloud_per_host if host.endswith(".arcgis.com") else per_host))
+            gate = gates.setdefault(host, threading.Semaphore(cloud_per_host if cloud else per_host))
         with gate:
-            if silent[host] >= DOWN_AFTER:
-                return url, "unreachable", f"not asked: the server didn't answer {DOWN_AFTER} requests in a row"
+            if not cloud and silent[host] >= DOWN_AFTER:
+                return url, NOT_ASKED, ""
             status, why = describe(url, timeout)
             if status == "error":  # an answer, but a 5xx or a broken one: often gone a few seconds later
                 time.sleep(2)
                 status, why = describe(url, timeout)
             with lock:
                 silent[host] = silent[host] + 1 if status == "unreachable" else 0
+                answered[host] += status != "unreachable"
         return url, status, why
 
     # round-robin by server, so the workers spread over many servers instead of queueing on one
@@ -215,6 +230,19 @@ def check_services(services: Path, workers: int = 48, per_host: int = 2, cloud_p
             if i % 2000 == 0:
                 log(f"{i:,} of {len(ordered):,} checked ({time.monotonic() - started:.0f} s): "
                     + ", ".join(f"{n:,} {k}" for k, n in counts.most_common()))
+
+    # the services a given-up server didn't ask: down if it answered nothing at all, else left for next time
+    kept = []
+    for r in results:
+        if r["status"] != NOT_ASKED:
+            kept.append(r)
+        elif not answered[_host(r["service_url"])]:
+            kept.append(r | {"status": "unreachable",
+                             "message": f"not asked: the server answered none of the first {DOWN_AFTER} requests"})
+    counts = collections.Counter(r["status"] for r in kept)
+    if len(kept) < len(results):
+        counts["not asked"] = len(results) - len(kept)
+    results = kept
 
     with tempfile.TemporaryDirectory() as tmp:
         lines = Path(tmp) / "checks.jsonl"

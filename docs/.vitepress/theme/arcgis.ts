@@ -55,5 +55,26 @@ export function bboxFrom(text: string | null): number[] | null {
 
 export const bboxText = (b: number[]) => b.map((v) => +v.toFixed(3)).join(', ')
 
-/** The call the page shows: the service's first 100 features. */
-export const callOf = (s: Service) => s.example.replace(/;\s*$/, '')
+/** The call the page shows: the first 100 features of the service, or of one of its layers. */
+export const callOf = (s: Service, layer = '') => {
+  const call = s.example.replace(/;\s*$/, '')
+  return layer ? call.replace(literal(s.url), literal(`${s.url}/${layer}`)) : call
+}
+
+export type Layer = { id: string; name: string }
+
+/**
+ * The layers of a service that hold features, as opendata_arcgis counts them: its layers and tables, less the group
+ * layers and rasters. A service with one of them is read as it is; with several, opendata_arcgis needs one of them.
+ */
+export async function layersOf(url: string): Promise<Layer[]> {
+  const res = await fetch(`${url}?f=json`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const body = await res.json()
+  if (body.error) throw new Error(body.error.message ?? `error ${body.error.code}`)
+  type Entry = { id?: unknown; name?: unknown; type?: unknown; subLayerIds?: unknown }
+  return ([...(body.layers ?? []), ...(body.tables ?? [])] as Entry[])
+    .filter((l) => typeof l.id === 'number' && !Array.isArray(l.subLayerIds) && (!l.type || l.type === 'Feature Layer' || l.type === 'Table'))
+    .sort((a, b) => (a.id as number) - (b.id as number))
+    .map((l) => ({ id: String(l.id), name: String(l.name ?? `Layer ${l.id}`) }))
+}
