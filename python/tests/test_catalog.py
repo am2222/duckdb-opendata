@@ -156,3 +156,60 @@ def test_the_catalog_setting_has_a_default():
     c = duckdb.connect(config={"allow_unsigned_extensions": True})
     c.execute(f"LOAD '{EXTENSION}'")
     assert c.execute("SELECT current_setting('opendata_catalog_url')").fetchone()[0].endswith("/catalog.parquet")
+
+
+# ---------------------------------------------------------------- the weekly check
+
+
+@pytest.mark.parametrize("http, body, expected", [
+    (200, {"currentVersion": 11.1, "capabilities": "Query", "layers": [{"id": 0}]}, "ok"),
+    (200, {"capabilities": "Map,Query,Data", "layers": [{"id": 0}]}, "ok"),
+    (200, {"capabilities": "Map", "layers": [{"id": 0}]}, "no_query"),        # a picture of a map
+    (200, {"capabilities": "Query", "layers": [], "tables": []}, "no_layers"),
+    (200, {"error": {"code": 499, "message": "Token Required"}}, "auth"),
+    (200, {"error": {"code": 400, "message": "Invalid URL"}}, "gone"),        # ArcGIS Online: a deleted service
+    (200, {"error": {"code": 500, "message": "Service is starting"}}, "error"),
+    (404, None, "gone"),
+    (403, None, "forbidden"),                                                  # a login or a firewall: asked again
+    (200, {"error": {"code": 500, "message": "Service A/B/MapServer not found"}}, "gone"),
+    (502, None, "error"),
+    (200, None, "error"),                                                      # a login page, not JSON
+])
+def test_classify(http, body, expected):
+    assert catalog.classify(http, body)[0] == expected
+
+
+def test_check_keeps_the_result_and_drops_what_fails(tmp_path):
+    services = tmp_path / "services.parquet"
+    urls = {"https://a.example.gov/arcgis/rest/services/Ok/MapServer": "ok",
+            "https://a.example.gov/arcgis/rest/services/Login/MapServer": "auth",
+            "https://b.example.gov/arcgis/rest/services/Flaky/MapServer": "error"}
+    urls |= {f"https://dead.example.gov/arcgis/rest/services/S{i}/MapServer": "unreachable" for i in range(6)}
+    duckdb.connect().execute(f"COPY (SELECT unnest(?) AS service_url) TO '{services}'", [list(urls)])
+    asked: list[str] = []
+
+    def describe(url, timeout):
+        asked.append(url)
+        return urls[url], ""
+
+    counts = catalog.check_services(services, describe=describe, log=lambda *_: None)
+    assert counts == {"ok": 1, "auth": 1, "error": 1, "unreachable": 6}
+    # a dead server is given up after DOWN_AFTER requests; an error is asked twice
+    dead = sum("dead.example" in u for u in asked)
+    assert catalog.DOWN_AFTER <= dead < catalog.DOWN_AFTER + 2  # + a request already in flight
+    assert sum("Flaky" in u for u in asked) == 2
+
+    def rows():
+        return {u: dict(zip(("status", "failures", "last_ok"), rest)) for u, *rest in duckdb.connect().execute(
+            "SELECT service_url, status, failures, last_ok FROM read_parquet(?)", [str(services)]).fetchall()}
+
+    first = rows()
+    readable = {u for u, r in first.items() if catalog.readable(r)}
+    # the login one goes at once; a server that failed once stays, it may be back next week
+    assert readable == set(urls) - {"https://a.example.gov/arcgis/rest/services/Login/MapServer"}
+    assert first["https://a.example.gov/arcgis/rest/services/Ok/MapServer"]["last_ok"] is not None
+
+    catalog.check_services(services, describe=describe, log=lambda *_: None)
+    second = rows()
+    assert second["https://b.example.gov/arcgis/rest/services/Flaky/MapServer"]["failures"] == 2
+    assert {u for u, r in second.items() if catalog.readable(r)} == {"https://a.example.gov/arcgis/rest/services/Ok/MapServer"}

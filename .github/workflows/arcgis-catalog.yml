@@ -1,0 +1,64 @@
+# Weekly: ask every service of the catalog's ArcGIS snapshot whether it still answers (`opendata arcgis check`),
+# publish the snapshot with the answers, and redeploy the docs: the catalog then leaves out the services that can't be
+# read. One request per service, at most a few at a time to any one server.
+name: ArcGIS catalog check
+
+on:
+  schedule:
+    - cron: "41 7 * * 2"  # Tuesdays 07:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write   # replaces the arcgis-catalog release's asset
+  actions: write    # starts Deploy Docs
+
+concurrency:
+  group: arcgis-catalog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+
+      - name: The snapshot
+        run: |
+          mkdir -p .cache
+          gh release download arcgis-catalog --repo "${{ github.repository }}" -p arcgis-services.parquet \
+            -O .cache/arcgis-services.parquet
+
+      - name: Check every service
+        # fails only when no service answered at all: the runner's network, not the services
+        run: uv run opendata arcgis check
+
+      - name: Summary
+        run: |
+          uv run python - >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import duckdb
+          from opendata import catalog
+          rows = duckdb.connect().execute(
+              "SELECT * FROM read_parquet('.cache/arcgis-services.parquet')").fetchall()
+          cols = [d[0] for d in duckdb.connect().execute(
+              "DESCRIBE SELECT * FROM read_parquet('.cache/arcgis-services.parquet')").fetchall()]
+          services = [dict(zip(cols, r)) for r in rows]
+          counts = {}
+          for s in services:
+              counts[s["status"]] = counts.get(s["status"], 0) + 1
+          left_out = sum(not catalog.readable(s) for s in services)
+          print("| Status | Services |\n|---|---:|")
+          for status, n in sorted(counts.items(), key=lambda x: -x[1]):
+              print(f"| {status} | {n:,} |")
+          print(f"\n{left_out:,} of {len(services):,} services are left out of the catalog.")
+          EOF
+
+      - name: Publish the snapshot
+        run: gh release upload arcgis-catalog .cache/arcgis-services.parquet --clobber --repo "${{ github.repository }}"
+
+      - name: Redeploy the docs
+        run: gh workflow run docs.yml --ref main --repo "${{ github.repository }}"

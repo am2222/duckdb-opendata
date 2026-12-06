@@ -119,6 +119,18 @@ def main(argv: list[str] | None = None) -> int:
                          f"{PUBLISHERS.relative_to(ROOT)}")
     sn.add_argument("harvest", help="the harvest's Parquet file, one row per item, with open_data")
     sn.add_argument("-o", "--out", default=str(SERVICES), help=f"default: {SERVICES.relative_to(ROOT)}")
+    ck = gsub.add_parser("check", help="ask each service of the snapshot whether it still answers, and keep the result "
+                         "in the snapshot: the catalog leaves out the ones that can't be read",
+                         description="One request per service (<url>?f=json), at most --per-host at a time to one "
+                                     "server. A service is left out of the catalog when its server says it needs a "
+                                     "login or can't be queried, or when it failed two checks in a row.")
+    ck.add_argument("services", nargs="?", default=str(SERVICES), help=f"default: {SERVICES.relative_to(ROOT)}")
+    ck.add_argument("--workers", type=int, default=48, help="requests at once, across servers (default: 48)")
+    ck.add_argument("--per-host", type=int, default=2, help="requests at once to a publisher's server (default: 2)")
+    ck.add_argument("--cloud-per-host", type=int, default=8,
+                    help="requests at once to one of ArcGIS Online's servers, *.arcgis.com (default: 8)")
+    ck.add_argument("--timeout", type=float, default=15, help="seconds to wait for an answer (default: 15)")
+    ck.add_argument("--limit", type=int, help="check only this many, the least recently checked first")
     sy = gsub.add_parser("sync", help="re-read the services of generated recipes and rewrite them")
     sy.add_argument("paths", nargs="*", help="recipes to sync (default: every generated recipe)")
     args = ap.parse_args(argv)
@@ -198,6 +210,12 @@ def arcgis_main(args: argparse.Namespace) -> int:
         added = catalog.update_publishers(PUBLISHERS, out)
         print(f"{_rel(PUBLISHERS)}: {len(added)} new publishers")
         return 0
+    if args.arcgis_cmd == "check":
+        from opendata import catalog
+
+        counts = catalog.check_services(Path(args.services), workers=args.workers, per_host=args.per_host,
+                                        cloud_per_host=args.cloud_per_host, timeout=args.timeout, limit=args.limit)
+        return 0 if counts.get("ok") else 1  # nothing answered: the runner's network, not the services
     if args.arcgis_cmd == "add":
         service = arcgis.service_url(args.url)
         only = [int(x) for x in args.layers.split(",")] if args.layers else None
