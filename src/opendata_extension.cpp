@@ -14,6 +14,7 @@
 #include "duckdb/common/vector/vector_writer.hpp"
 #include "duckdb/function/scalar_function.hpp"
 #include "duckdb/function/table_function.hpp"
+#include "duckdb/main/connection.hpp"
 #include "duckdb/main/database.hpp"
 #include "duckdb/main/extension/extension_loader.hpp"
 #include "duckdb/main/extension_helper.hpp"
@@ -467,7 +468,7 @@ struct ArcgisJson {
 };
 
 // an ArcGIS error document (HTTP 200 with {"error": ...}) is an error
-static void ArcgisCheckError(const JSONValue &root, const string &url) {
+static void ArcgisCheckError(const JSONValue &root, const string &url, const string &fn = "opendata_arcgis") {
 	auto arcgis_error = root.GetMember("error");
 	if (!arcgis_error.IsObject()) {
 		return;
@@ -480,26 +481,29 @@ static void ArcgisCheckError(const JSONValue &root, const string &url) {
 		}
 	});
 	auto code = arcgis_error.GetMember("code");
-	throw IOException("opendata_arcgis: %s answered error %s: %s", url,
+	throw IOException("%s: %s answered error %s: %s", fn, url,
 	                  code.IsNumber() ? std::to_string(static_cast<int64_t>(code.GetNumber())) : "",
 	                  text.empty() ? arcgis_error.ToString() : text);
 }
 
-// GET a URL that answers JSON; an HTTP error or an ArcGIS error document is an error
-static ArcgisJson ArcgisGet(ClientContext &context, const string &url) {
+// GET a URL that answers JSON; an HTTP error or an ArcGIS error document is an error. `fn` names the function in
+// the error
+static ArcgisJson ArcgisGet(ClientContext &context, const string &url, const string &fn = "opendata_arcgis") {
 	auto response = HttpRequest(context, "GET", url, HeaderList());
 	if (response.status != 200) {
-		throw IOException("opendata_arcgis: HTTP %s %s from %s",
-		                  response.status < 0 ? "error" : std::to_string(response.status), response.reason, url);
+		throw IOException("%s: HTTP %s %s from %s", fn, response.status < 0 ? "error" : std::to_string(response.status),
+		                  response.reason, url);
 	}
 	ArcgisJson result;
 	JSONParseError error;
 	result.doc = JSONDocument::TryParse(response.body.data(), response.body.size(), error);
 	if (!result.doc) {
-		throw IOException("opendata_arcgis: %s did not answer JSON (is it an ArcGIS REST URL?)", url);
+		throw IOException(fn == "opendata_arcgis" ? "%s: %s did not answer JSON (is it an ArcGIS REST URL?)"
+		                                          : "%s: %s did not answer JSON",
+		                  fn, url);
 	}
 	result.root = result.doc->GetRoot();
-	ArcgisCheckError(result.root, url);
+	ArcgisCheckError(result.root, url, fn);
 	return result;
 }
 
@@ -948,14 +952,318 @@ static void ArcgisFunction(ClientContext &, TableFunctionInput &, DataChunk &) {
 	throw InternalException("opendata_arcgis is replaced at bind time");
 }
 
+// ---------------------------------------------------------------- opendata_portolan
+//
+// opendata_portolan(url, bbox := 'w,s,e,n', where := '...', max_features := n): the GeoParquet of a Portolan (STAC)
+// collection as a table. `url` is a collection.json, a catalog.json with one collection, or the .parquet itself. At
+// bind time it finds the collection's GeoParquet asset, asks DuckDB for its columns (and so the geometry's CRS), and
+// replaces itself with read_parquet over it: a bbox reads only the row groups whose bbox column overlaps it (in the
+// file's CRS), and the geometry comes back in longitude/latitude, as opendata_arcgis gives it.
+
+// an href, relative to the JSON document it is in
+static string ResolveHref(const string &base, const string &href) {
+	if (href.find("://") != string::npos) {
+		return href;
+	}
+	auto scheme_end = base.find("://");
+	auto root_end = scheme_end == string::npos ? string::npos : base.find('/', scheme_end + 3);
+	if (!href.empty() && href[0] == '/') {
+		return (root_end == string::npos ? base : base.substr(0, root_end)) + href;
+	}
+	auto dir = base.substr(0, base.find('?'));
+	dir = dir.substr(0, dir.rfind('/') + 1);
+	auto rest = href;
+	while (true) {
+		if (StringUtil::StartsWith(rest, "./")) {
+			rest = rest.substr(2);
+		} else if (StringUtil::StartsWith(rest, "../")) {
+			rest = rest.substr(3);
+			auto up = dir.rfind('/', dir.size() >= 2 ? dir.size() - 2 : 0);
+			if (up != string::npos && (root_end == string::npos || up >= root_end)) {
+				dir = dir.substr(0, up + 1);
+			}
+		} else {
+			break;
+		}
+	}
+	return dir + rest;
+}
+
+static bool IsParquetUrl(const string &url) {
+	return StringUtil::EndsWith(StringUtil::Lower(url.substr(0, url.find('?'))), ".parquet");
+}
+
+static bool IsParquetAsset(const JSONValue &asset) {
+	auto type = StringUtil::Lower(MemberString(asset, "type"));
+	return type.find("parquet") != string::npos || IsParquetUrl(MemberString(asset, "href"));
+}
+
+static bool HasRole(const JSONValue &asset, const string &role) {
+	bool found = false;
+	asset.GetMember("roles").IterateArray(
+	    [&](JSONValue r) { found = found || (r.IsString() && r.GetString() == role); });
+	return found;
+}
+
+// The GeoParquet a URL points at: the URL itself, or the data asset of the collection (or the one collection of the
+// catalog) it names
+static string PortolanDataUrl(ClientContext &context, const string &url, int depth = 0) {
+	if (IsParquetUrl(url)) {
+		return url;
+	}
+	auto doc = ArcgisGet(context, url, "opendata_portolan");
+	auto type = MemberString(doc.root, "type");
+	if (type == "Catalog" || (type.empty() && !doc.root.GetMember("assets").IsObject())) {
+		vector<std::pair<string, string>> children; // href, title
+		doc.root.GetMember("links").IterateArray([&](JSONValue link) {
+			if (MemberString(link, "rel") == "child") {
+				children.emplace_back(ResolveHref(url, MemberString(link, "href")), MemberString(link, "title"));
+			}
+		});
+		if (children.size() == 1 && depth < 4) {
+			return PortolanDataUrl(context, children[0].first, depth + 1);
+		}
+		string list;
+		for (auto &child : children) {
+			list += "\n  " + child.first + (child.second.empty() ? "" : "  (" + child.second + ")");
+		}
+		throw InvalidInputException("opendata_portolan: %s is a catalog with %d children: pass one of them%s", url,
+		                            children.size(), list);
+	}
+	// the data: the asset called `data`, else the one GeoParquet with the data role, else the one GeoParquet
+	vector<std::pair<string, string>> parquet, data; // key, href
+	string named;
+	doc.root.GetMember("assets").IterateObject([&](const string &key, JSONValue asset) {
+		if (!IsParquetAsset(asset)) {
+			return;
+		}
+		auto href = ResolveHref(url, MemberString(asset, "href"));
+		parquet.emplace_back(key, href);
+		if (HasRole(asset, "data")) {
+			data.emplace_back(key, href);
+		}
+		if (key == "data") {
+			named = href;
+		}
+	});
+	if (!named.empty()) {
+		return named;
+	}
+	auto &candidates = data.empty() ? parquet : data;
+	if (candidates.size() == 1) {
+		return candidates[0].second;
+	}
+	if (candidates.empty()) {
+		bool items = false;
+		doc.root.GetMember("links").IterateArray(
+		    [&](JSONValue link) { items = items || MemberString(link, "rel") == "item"; });
+		throw InvalidInputException(items ? "opendata_portolan: %s keeps its data in items, not in a GeoParquet of the "
+		                                    "collection: pass the URL of an item's .parquet"
+		                                  : "opendata_portolan: %s has no GeoParquet asset (it may hold rasters or "
+		                                    "tiles only)",
+		                            url);
+	}
+	string list;
+	for (auto &c : candidates) {
+		list += "\n  " + c.second + "  (" + c.first + ")";
+	}
+	throw InvalidInputException("opendata_portolan: %s has %d GeoParquet assets: pass the URL of one of them%s", url,
+	                            candidates.size(), list);
+}
+
+// 'west,south,east,north' in degrees, or an error naming the function
+static vector<double> ParseBbox(const string &bbox, const char *fn) {
+	vector<double> c;
+	for (auto &part : StringUtil::Split(bbox, ',')) {
+		try {
+			c.push_back(std::stod(StringUtil::Replace(part, " ", "")));
+		} catch (std::exception &) {
+			c.clear();
+			break;
+		}
+	}
+	if (c.size() != 4 || c[0] >= c[2] || c[1] >= c[3] || c[0] < -180 || c[2] > 180 || c[1] < -90 || c[3] > 90) {
+		throw InvalidInputException("%s: bbox must be 'west,south,east,north' in degrees (EPSG:4326), west < east and "
+		                            "south < north; got '%s'",
+		                            fn, bbox);
+	}
+	return c;
+}
+
+static string SqlDouble(double v) {
+	char buffer[64];
+	snprintf(buffer, sizeof(buffer), "%.17g", v);
+	return buffer;
+}
+
+// A query's rows, on a connection of its own; `error` is set when it fails
+static vector<vector<Value>> QueryRows(Connection &con, const string &sql, string &error) {
+	vector<vector<Value>> rows;
+	auto result = con.Query(sql);
+	if (result->HasError()) {
+		error = result->GetError();
+		return rows;
+	}
+	while (auto chunk = result->FetchRaw()) {
+		if (chunk->size() == 0) {
+			break;
+		}
+		for (idx_t r = 0; r < chunk->size(); r++) {
+			vector<Value> row;
+			for (idx_t c = 0; c < chunk->ColumnCount(); c++) {
+				row.push_back(chunk->GetValue(c, r));
+			}
+			rows.push_back(std::move(row));
+		}
+	}
+	if (result->HasError()) {
+		error = result->GetError();
+	}
+	return rows;
+}
+
+static unique_ptr<TableRef> PortolanBindReplace(ClientContext &context, TableFunctionBindInput &input) {
+	if (input.inputs[0].IsNull()) {
+		throw InvalidInputException("opendata_portolan: the URL is NULL");
+	}
+	ExtensionHelper::TryAutoLoadExtension(context, "httpfs");
+	ExtensionHelper::TryAutoLoadExtension(context, "spatial");
+	auto data = PortolanDataUrl(context, input.inputs[0].ToString());
+	auto where = NamedString(input, "where");
+	int64_t limit = -1;
+	auto limit_entry = input.named_parameters.find(Identifier("max_features"));
+	if (limit_entry != input.named_parameters.end() && !limit_entry->second.IsNull()) {
+		limit = limit_entry->second.GetValue<int64_t>();
+		if (limit < 0) {
+			throw InvalidInputException("opendata_portolan: max_features must be 0 or more; got %d", limit);
+		}
+	}
+	auto bbox = NamedString(input, "bbox");
+
+	// the file's columns, the geometry's CRS among them, from a connection of its own: this one is binding
+	Connection con(*context.db);
+	string error;
+	auto described = QueryRows(
+	    con, "SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM read_parquet(" + SqlString(data) + "))",
+	    error);
+	if (!error.empty()) {
+		throw IOException("opendata_portolan: %s can't be read: %s", data, error);
+	}
+	vector<string> columns;
+	string geometry, crs, covering;
+	for (auto &row : described) {
+		auto name = row[0].ToString();
+		auto type = row[1].ToString();
+		columns.push_back(name);
+		if (geometry.empty() && StringUtil::StartsWith(type, "GEOMETRY")) {
+			geometry = name;
+			auto open = type.find("('");
+			if (open != string::npos && type.size() >= open + 4) {
+				crs = StringUtil::Replace(type.substr(open + 2, type.size() - open - 4), "''", "'");
+			}
+		}
+	}
+	// GeoParquet 1.1's covering column: per-row bounds, whose statistics let read_parquet skip row groups
+	for (auto &name : columns) {
+		if (!geometry.empty() && (name == "bbox" || name == geometry + "_bbox")) {
+			covering = name;
+		}
+	}
+	auto crs_upper = StringUtil::Upper(crs);
+	bool lonlat = crs.empty() || crs_upper == "OGC:CRS84" || crs_upper == "EPSG:4326";
+	if (!geometry.empty() && (!lonlat || !bbox.empty()) && !context.db->ExtensionIsLoaded("spatial")) {
+		throw InvalidInputException("opendata_portolan: %s has geometry in %s, which needs the spatial extension: "
+		                            "INSTALL spatial; LOAD spatial;",
+		                            data, lonlat ? "longitude/latitude" : crs);
+	}
+
+	vector<string> filters;
+	if (!bbox.empty()) {
+		if (geometry.empty()) {
+			throw InvalidInputException("opendata_portolan: %s has no geometry column, so it can't be read by bbox",
+			                            data);
+		}
+		auto c = ParseBbox(bbox, "opendata_portolan");
+		// the bbox in the file's CRS: an outline (projected, its edges bend), and its extent for the covering column
+		auto box = "ST_MakeEnvelope(" + SqlDouble(c[0]) + ", " + SqlDouble(c[1]) + ", " + SqlDouble(c[2]) + ", " +
+		           SqlDouble(c[3]) + ")";
+		string outline = box;
+		if (!lonlat) {
+			// 16 points a side: a projected box's edges bend, and its corners alone would miss what is near them
+			string ring;
+			const int steps = 16;
+			auto point = [&](double x, double y) {
+				ring += (ring.empty() ? "" : ", ") + SqlDouble(x) + " " + SqlDouble(y);
+			};
+			for (int i = 0; i < steps; i++) {
+				point(c[0] + (c[2] - c[0]) * i / steps, c[1]);
+			}
+			for (int i = 0; i < steps; i++) {
+				point(c[2], c[1] + (c[3] - c[1]) * i / steps);
+			}
+			for (int i = 0; i < steps; i++) {
+				point(c[2] - (c[2] - c[0]) * i / steps, c[3]);
+			}
+			for (int i = 0; i < steps; i++) {
+				point(c[0], c[3] - (c[3] - c[1]) * i / steps);
+			}
+			point(c[0], c[1]);
+			auto projected = QueryRows(con,
+			                           "SELECT ST_AsText(g), ST_XMin(g), ST_YMin(g), ST_XMax(g), ST_YMax(g) FROM "
+			                           "(SELECT ST_Transform(ST_GeomFromText(" +
+			                               SqlString("POLYGON ((" + ring + "))") + "), 'OGC:CRS84', " + SqlString(crs) +
+			                               ", always_xy := true) AS g)",
+			                           error);
+			if (!error.empty() || projected.size() != 1) {
+				throw InvalidInputException("opendata_portolan: the bbox can't be converted to %s, the CRS of %s: %s",
+				                            crs, data, error);
+			}
+			outline = "ST_GeomFromText(" + SqlString(projected[0][0].ToString()) + ")";
+			for (idx_t i = 0; i < 4; i++) {
+				c[i] = projected[0][i + 1].GetValue<double>();
+			}
+		}
+		if (!covering.empty()) {
+			auto col = SqlIdentifier(covering);
+			filters.push_back(col + ".xmin <= " + SqlDouble(c[2]) + " AND " + col + ".xmax >= " + SqlDouble(c[0]) +
+			                  " AND " + col + ".ymin <= " + SqlDouble(c[3]) + " AND " + col +
+			                  ".ymax >= " + SqlDouble(c[1]));
+		}
+		filters.push_back("ST_Intersects(" + SqlIdentifier(geometry) + ", " + outline + ")");
+	}
+	if (!where.empty()) {
+		filters.push_back("(" + where + ")");
+	}
+
+	// every column as it is; the geometry in longitude/latitude, without the covering column, whose bounds are in the
+	// file's CRS
+	string select;
+	if (geometry.empty() || lonlat) {
+		select = "*";
+	} else {
+		select = "* EXCLUDE (" + SqlIdentifier(geometry) + (covering.empty() ? "" : ", " + SqlIdentifier(covering)) +
+		         "), ST_Transform(" + SqlIdentifier(geometry) + ", 'OGC:CRS84', always_xy := true) AS " +
+		         SqlIdentifier(geometry);
+	}
+	auto sql = "SELECT " + select + " FROM read_parquet(" + SqlString(data) + ")";
+	if (!filters.empty()) {
+		sql += " WHERE " + StringUtil::Join(filters, " AND ");
+	}
+	if (limit >= 0) {
+		sql += " LIMIT " + std::to_string(limit);
+	}
+	return ArcgisSubquery(sql, "opendata_portolan");
+}
+
 // ---------------------------------------------------------------- opendata_search
 //
-// opendata_search(query, bbox := 'w,s,e,n', kind := 'function' | 'arcgis', k := 10): the functions the recipes define
-// and the ArcGIS services of the catalog (catalog.parquet, the opendata_catalog_url setting) that best match the words,
-// in one ranking. The functions come from the macros this extension holds, so a search lists only functions it can
-// call, and works without the network: when the catalog can't be read, the search has the functions only. The ranking
-// is the _opendata_search_functions and _opendata_search_arcgis macros; this passes the second one the setting when
-// the query is bound, since a macro that read the setting would read the catalog when it is created.
+// opendata_search(query, bbox := 'w,s,e,n', kind := 'function' | 'arcgis' | 'portolan', k := 10): the functions the
+// recipes define, and the ArcGIS services and Portolan (GeoParquet) collections of the catalog (catalog.parquet, the
+// opendata_catalog_url setting) that best match the words, in one ranking. The functions come from the macros this
+// extension holds, so a search lists only functions it can call, and works without the network: when the catalog can't
+// be read, the search has the functions only. The ranking is the _opendata_search_functions and
+// _opendata_search_catalog macros; this passes the second one the setting when the query is bound, since a macro that
+// read the setting would read the catalog when it is created.
 
 static bool CatalogReadable(ClientContext &context, const string &catalog) {
 	try {
@@ -969,9 +1277,9 @@ static unique_ptr<TableRef> SearchBindReplace(ClientContext &context, TableFunct
 	auto query = input.inputs[0].IsNull() ? string() : input.inputs[0].ToString();
 	auto bbox = NamedString(input, "bbox");
 	auto kind = StringUtil::Lower(NamedString(input, "kind"));
-	if (!kind.empty() && kind != "function" && kind != "arcgis") {
-		throw InvalidInputException("opendata_search: kind must be 'function' or 'arcgis' (or NULL for both); got '%s'",
-		                            kind);
+	if (!kind.empty() && kind != "function" && kind != "arcgis" && kind != "portolan") {
+		throw InvalidInputException(
+		    "opendata_search: kind must be 'function', 'arcgis' or 'portolan' (or NULL for all); got '%s'", kind);
 	}
 	int64_t k = 10;
 	auto k_entry = input.named_parameters.find(Identifier("k"));
@@ -979,7 +1287,7 @@ static unique_ptr<TableRef> SearchBindReplace(ClientContext &context, TableFunct
 		k = k_entry->second.GetValue<int64_t>();
 	}
 	vector<string> parts;
-	if (kind != "arcgis") {
+	if (kind.empty() || kind == "function") {
 		parts.push_back("SELECT * FROM _opendata_search_functions(" + SqlString(query) + ")");
 	}
 	if (kind != "function") {
@@ -990,9 +1298,10 @@ static unique_ptr<TableRef> SearchBindReplace(ClientContext &context, TableFunct
 		}
 		ExtensionHelper::TryAutoLoadExtension(context, "httpfs");
 		if (CatalogReadable(context, catalog)) {
-			parts.push_back("SELECT * FROM _opendata_search_arcgis(" + SqlString(catalog) + ", " + SqlString(query) +
-			                ", " + (bbox.empty() ? string("NULL") : SqlString(bbox)) + ")");
-		} else if (kind == "arcgis") {
+			auto kinds = kind.empty() ? string("['arcgis', 'portolan']") : "[" + SqlString(kind) + "]";
+			parts.push_back("SELECT * FROM _opendata_search_catalog(" + SqlString(catalog) + ", " + SqlString(query) +
+			                ", " + (bbox.empty() ? string("NULL") : SqlString(bbox)) + ", " + kinds + ")");
+		} else if (!kind.empty()) {
 			throw IOException("opendata_search: the catalog %s can't be read (offline?): set opendata_catalog_url to a "
 			                  "copy of catalog.parquet",
 			                  catalog);
@@ -1048,6 +1357,14 @@ static void LoadInternal(ExtensionLoader &loader) {
 	                     LogicalType::BIGINT, LogicalType::BIGINT, LogicalType::LIST(LogicalType::BIGINT)},
 	                    ArcgisPagesFunction, ArcgisPagesBind, ArcgisPagesInit);
 	loader.RegisterFunction(pages);
+	TableFunction portolan("opendata_portolan", {LogicalType::VARCHAR}, ArcgisFunction, ArcgisBind);
+	portolan.bind_replace = PortolanBindReplace;
+	portolan.GetSignature().WithTypedKwargs("options", [](TypedKwargs &options) {
+		options.Add("bbox", LogicalType::VARCHAR)
+		    .Add("where", LogicalType::VARCHAR)
+		    .Add("max_features", LogicalType::BIGINT);
+	});
+	loader.RegisterFunction(portolan);
 	TableFunction search("opendata_search", {LogicalType::VARCHAR}, ArcgisFunction, ArcgisBind);
 	search.bind_replace = SearchBindReplace;
 	search.GetSignature().WithTypedKwargs("options", [](TypedKwargs &options) {
@@ -1062,7 +1379,8 @@ static void LoadInternal(ExtensionLoader &loader) {
 	    LogicalType::VARCHAR, Value(DEFAULT_RECIPES_URL));
 	config.AddExtensionOption(
 	    Identifier("opendata_catalog_url"),
-	    "The catalog opendata_search reads ArcGIS services from: catalog.parquet, a URL or a local path",
+	    "The catalog opendata_search reads ArcGIS services and Portolan collections from: catalog.parquet, a URL or a "
+	    "local path",
 	    LogicalType::VARCHAR, Value(DEFAULT_CATALOG_URL));
 
 	// the recipe macros parse responses with json functions; autoload, if enabled, saves users a LOAD json

@@ -1,5 +1,6 @@
-// The catalog's ArcGIS services: opendata_search over the site's catalog.parquet, run in the browser by DuckDB-WASM
-// and the opendata extension (the same ranking as in DuckDB). Nothing is downloaded until the first search.
+// The catalog's ArcGIS services and Portolan (GeoParquet) collections: opendata_search over the site's
+// catalog.parquet, run in the browser by DuckDB-WASM and the opendata extension (the same ranking as in DuckDB).
+// Nothing is downloaded until the first search.
 //
 // The catalog is downloaded whole and handed to DuckDB, not read by range requests: GitHub Pages gzips it for a
 // browser, so a HEAD gives the compressed length and DuckDB looks for the Parquet footer in the wrong place. A
@@ -7,7 +8,11 @@
 import { withBase } from 'vitepress'
 import { duckdb, registerFile, rows } from './duckdb'
 
+/** Where a result's data is: an ArcGIS service, or the GeoParquet of a Portolan collection. */
+export type ServiceKind = 'arcgis' | 'portolan'
+
 export type Service = {
+  kind: ServiceKind
   title: string
   publisher: string
   url: string
@@ -34,7 +39,8 @@ async function loadCatalog(conn: Awaited<ReturnType<typeof duckdb>>, onStep: (st
   await conn.query("SET opendata_catalog_url = 'catalog.parquet'")
 }
 
-export async function searchServices(query: string, bbox: number[] | null, onStep: (step: string) => void): Promise<Service[]> {
+/** The best matches of the kinds asked for, in one ranking. */
+export async function searchServices(query: string, bbox: number[] | null, kinds: ServiceKind[], onStep: (step: string) => void): Promise<Service[]> {
   const conn = await duckdb(onStep)
   catalog ??= loadCatalog(conn, onStep).catch((e) => {
     catalog = null // the next search tries again
@@ -43,8 +49,12 @@ export async function searchServices(query: string, bbox: number[] | null, onSte
   await catalog
   onStep('Searching')
   const box = bbox ? literal(bbox.map((v) => +v.toFixed(5)).join(',')) : 'NULL'
-  return (await rows(conn, `SELECT title, publisher, url, example, description, license, attribution, docs, bbox, tags, score
-    FROM opendata_search(${literal(query)}, bbox := ${box}, kind := 'arcgis', k := ${RESULTS})`)) as Service[]
+  // one kind: opendata_search keeps it; both: every match, less the functions (the page lists those itself)
+  const call = kinds.length === 1
+    ? `opendata_search(${literal(query)}, bbox := ${box}, kind := ${literal(kinds[0])}, k := ${RESULTS})`
+    : `opendata_search(${literal(query)}, bbox := ${box}, k := 1000000)`
+  return (await rows(conn, `SELECT kind, title, publisher, url, example, description, license, attribution, docs, bbox, tags, score
+    FROM ${call} WHERE kind <> 'function' LIMIT ${RESULTS}`)) as Service[]
 }
 
 /** The `bbox` a link gives (?bbox=w,s,e,n), when it is a valid one. */
@@ -55,7 +65,7 @@ export function bboxFrom(text: string | null): number[] | null {
 
 export const bboxText = (b: number[]) => b.map((v) => +v.toFixed(3)).join(', ')
 
-/** The call the page shows: the first 100 features of the service, or of one of its layers. */
+/** The call the page shows: the first 100 features of the service (or of one of its layers), or of the collection. */
 export const callOf = (s: Service, layer = '') => {
   const call = s.example.replace(/;\s*$/, '')
   return layer ? call.replace(literal(s.url), literal(`${s.url}/${layer}`)) : call

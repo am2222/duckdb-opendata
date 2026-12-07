@@ -9,7 +9,7 @@ import duckdb
 import pytest
 import yaml
 
-from opendata import catalog
+from opendata import catalog, portolan
 from opendata.cli import recipe_paths
 from tests.conftest import EXTENSION
 
@@ -25,6 +25,51 @@ SERVICES = [
     ("https://gis.example.gov/arcgis/rest/services/Test/Copy/MapServer", "Parcels copy", [], None, None),
     ("https://junk.example.com/arcgis/rest/services/Parcels/MapServer", "Parcels", [], [-79, 35, -78, 36], None),
 ]
+
+
+# a Portolan catalog: a collection with a GeoParquet, one reached twice (from the root and from a sub-catalog), one
+# with rasters only; a second catalog the list leaves out, and a third that can't be read
+STATE = "https://data.example.org/state"
+PORTOLAN_DOCS = {
+    f"{STATE}/catalog.json": {"type": "Catalog", "id": "state", "title": "Example State Open Data", "links": [
+        {"rel": "child", "href": "./schools/collection.json"}, {"rel": "child", "href": "./sub/catalog.json"},
+        {"rel": "child", "href": "./rasters/collection.json"}]},
+    f"{STATE}/sub/catalog.json": {"type": "Catalog", "id": "sub", "links": [
+        {"rel": "child", "href": "../schools/collection.json"}, {"rel": "child", "href": "./wells/collection.json"}]},
+    f"{STATE}/schools/collection.json": {
+        "type": "Collection", "id": "schools", "title": "Public schools", "description": "Every public school",
+        "keywords": ["Education", "GeoParquet", "PMTiles"], "license": "CC-BY-4.0",
+        "providers": [{"name": "Example host", "roles": ["host"]},
+                      {"name": "State Department of Education", "roles": ["producer"]}],
+        "extent": {"spatial": {"bbox": [[-79.0, 35.5, -78.2, 36.1]]}},
+        "links": [], "assets": {
+            "data": {"href": "./schools.parquet", "type": "application/vnd.apache.parquet", "roles": ["data"],
+                     "proj:code": "EPSG:2264", "file:size": 12345},
+            "pmtiles": {"href": "./schools.pmtiles", "type": "application/vnd.pmtiles"},
+            "thumbnail": {"href": "thumb.png", "type": "image/png", "roles": ["thumbnail"]}}},
+    f"{STATE}/sub/wells/collection.json": {
+        "type": "Collection", "id": "wells", "title": "Water wells", "license": "other",
+        "extent": {"spatial": {"bbox": [[-80.0, 35.0, -77.0, 36.5]]}},
+        "links": [{"rel": "license", "href": "https://data.example.org/terms"}],
+        "assets": {"wells": {"href": "wells.parquet", "type": "application/vnd.apache.parquet"}}},
+    f"{STATE}/rasters/collection.json": {
+        "type": "Collection", "id": "rasters", "title": "Elevation", "extent": {},
+        "links": [{"rel": "child", "href": "./2018/catalog.json"}],  # its partitions: not followed
+        "assets": {"dem": {"href": "dem.tif", "type": "image/tiff; application=geotiff"}}},
+    f"{STATE}/rasters/2018/catalog.json": {"type": "Catalog", "id": "2018", "links": [
+        {"rel": "child", "href": "./tile/collection.json"}]},
+    f"{STATE}/rasters/2018/tile/collection.json": {
+        "type": "Collection", "id": "tile", "extent": {}, "links": [],
+        "assets": {"data": {"href": "tile.parquet", "type": "application/vnd.apache.parquet"}}},
+    "https://left.example.org/catalog.json": {"type": "Catalog", "id": "left", "links": [
+        {"rel": "child", "href": "./x/collection.json"}]},
+}
+
+
+def fake_get(url, timeout):
+    if url not in PORTOLAN_DOCS:
+        raise portolan.urllib.error.URLError("no such document")
+    return PORTOLAN_DOCS[url]
 
 
 def test_publisher_key():
@@ -65,10 +110,51 @@ def built(tmp_path_factory) -> Path:
     assert listed["maps.wake.gov"] == {"name": "Credit"}
     assert catalog.update_publishers(publishers, services) == []  # nothing new the second time
 
+    catalogs, collections = tmp / "portolan_catalogs.yaml", tmp / "portolan.parquet"
+    catalogs.write_text(yaml.safe_dump({"catalogs": {
+        "state": {"url": f"{STATE}/catalog.json", "name": "Example State"},
+        "left": {"url": "https://left.example.org/catalog.json", "exclude": True},
+        "down": {"url": "https://down.example.org/catalog.json"},
+    }}))
+    logged: list[str] = []
+    assert portolan.snapshot(collections, catalogs, registry=None, get=fake_get, log=logged.append) == 2
+    assert any("down: https://down.example.org/catalog.json can't be read" in line for line in logged)
+
     out = tmp / "catalog.parquet"
-    counts = catalog.build_catalog(recipe_paths(), out, services, publishers)
+    counts = catalog.build_catalog(recipe_paths(), out, services, publishers, collections, catalogs)
     assert counts["arcgis"] == 4 and counts["publishers"] == 3 and counts["function"] > 20
+    assert counts["portolan"] == 2 and counts["portolan_publishers"] == 1
     return out
+
+
+def test_the_portolan_snapshot(built):
+    cur = duckdb.connect().execute("SELECT * FROM read_parquet(?)", [str(built.parent / "portolan.parquet")])
+    names = [d[0] for d in cur.description]
+    rows = {r["collection_url"]: r for r in (dict(zip(names, v)) for v in cur.fetchall())}
+    schools = rows[f"{STATE}/schools/collection.json"]
+    assert schools["data_url"] == f"{STATE}/schools/schools.parquet"  # resolved against the collection
+    assert schools["pmtiles_url"] == f"{STATE}/schools/schools.pmtiles"
+    assert list(schools["keywords"]) == ["Education"]  # format names are not what the data is
+    assert (schools["producer"], schools["publisher"], schools["crs"], schools["size"]) == (
+        "State Department of Education", "Example State", "EPSG:2264", 12345)
+    assert list(schools["extent"]) == [-79.0, 35.5, -78.2, 36.1]
+    wells = rows[f"{STATE}/sub/wells/collection.json"]
+    assert wells["data_url"] == f"{STATE}/sub/wells/wells.parquet"  # the one GeoParquet, not called `data`
+    assert wells["license_url"] == "https://data.example.org/terms"
+    assert f"{STATE}/rasters/2018/tile/collection.json" not in rows  # a collection's children are not walked
+
+
+def test_the_portolan_rows(built):
+    rows = {r[0]: r[1:] for r in duckdb.connect().execute(
+        "SELECT url, title, publisher, license, attribution, usage, example, docs, service_type "
+        "FROM read_parquet(?) WHERE kind = 'portolan'", [str(built)]).fetchall()}
+    url = f"{STATE}/schools/collection.json"
+    assert rows[url] == (
+        "Public schools", "Example State", "CC-BY-4.0", "State Department of Education",
+        f"opendata_portolan('{url}')", f"FROM opendata_portolan('{url}', max_features := 100);",
+        "https://browser.portolan-sdi.org/#/external/data.example.org/state/schools/collection.json", "GeoParquet")
+    # a license of `other` gives the license link instead
+    assert rows[f"{STATE}/sub/wells/collection.json"][2] == "https://data.example.org/terms"
 
 
 def test_the_catalog_rows(built):
@@ -92,7 +178,7 @@ def con(built):
         pytest.skip(f"C++ extension not built (GEN=ninja make release) and OPENDATA_EXTENSION not set: {EXTENSION}")
     c = duckdb.connect(config={"allow_unsigned_extensions": True})
     c.execute(f"LOAD '{EXTENSION}'")
-    if not c.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = '_opendata_search_arcgis'").fetchone()[0]:
+    if not c.execute("SELECT count(*) FROM duckdb_functions() WHERE function_name = '_opendata_search_catalog'").fetchone()[0]:
         pytest.skip("this extension build predates the catalog search")
     c.execute("SET opendata_catalog_url = ?", [str(built)])
     return c
@@ -127,6 +213,18 @@ def test_functions_and_services_in_one_ranking(con):
     assert "arcgis" in {r[0] for r in rows}
     assert search(con, "bridges", kind="function", k=1) == ["bts_bridges"]
     assert search(con, "hydrant", kind=None) == [f"{RALEIGH}/Fire_Hydrants/FeatureServer"]
+
+
+def test_portolan_collections_are_searched_with_the_services(con):
+    schools = f"{STATE}/schools/collection.json"
+    assert search(con, "schools", kind="portolan") == [schools]
+    assert search(con, "schools", kind="arcgis") == []
+    assert schools in search(con, "schools", kind=None)
+    # a bbox keeps what overlaps: both collections are around Raleigh; services and collections rank together
+    found = search(con, "", "-78.66,35.77,-78.62,35.80", k=20, kind=None)
+    assert {schools, f"{STATE}/sub/wells/collection.json", f"{RALEIGH}/Parcels/FeatureServer"} <= set(found)
+    row = con.execute("SELECT kind, usage, bbox FROM opendata_search('schools', kind := 'portolan', k := 1)").fetchone()
+    assert row == ("portolan", f"opendata_portolan('{schools}')", [-79.0, 35.5, -78.2, 36.1])
 
 
 def test_a_service_says_how_to_read_it(con):

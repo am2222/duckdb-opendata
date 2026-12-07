@@ -26,6 +26,8 @@ HEADER = ROOT / "src" / "include" / "opendata_macros.hpp"
 DOCS = ROOT / "docs"
 PUBLISHERS = ROOT / "catalog" / "arcgis_publishers.yaml"
 SERVICES = ROOT / ".cache" / "arcgis-services.parquet"  # the snapshot, downloaded or built (not committed)
+COLLECTIONS = ROOT / ".cache" / "portolan-collections.parquet"  # the Portolan snapshot, the same way
+PORTOLAN_CATALOGS = ROOT / "catalog" / "portolan_catalogs.yaml"
 
 
 def _rel(p: Path) -> Path:
@@ -71,8 +73,19 @@ def main(argv: list[str] | None = None) -> int:
                          f"the publishers in {PUBLISHERS.relative_to(ROOT)}")
     cat.add_argument("--services", default=str(SERVICES), help="the services snapshot (`opendata arcgis snapshot`, or "
                      f"the release asset); without it, functions only (default: {SERVICES.relative_to(ROOT)})")
+    cat.add_argument("--collections", default=str(COLLECTIONS), help="the Portolan collections snapshot (`opendata "
+                     "portolan snapshot`, or the release asset); without it, no Portolan collections (default: "
+                     f"{COLLECTIONS.relative_to(ROOT)})")
     cat.add_argument("-o", "--out", default=str(DOCS / "public" / "catalog.parquet"),
                      help="where to write it (default: docs/public/catalog.parquet)")
+    pt = sub.add_parser("portolan", help="the Portolan catalogs' GeoParquet collections, for the catalog")
+    ptsub = pt.add_subparsers(dest="portolan_cmd", required=True)
+    ps = ptsub.add_parser("snapshot", help="walk the Portolan registry's catalogs and those in "
+                          f"{PORTOLAN_CATALOGS.relative_to(ROOT)} to their collections, and write one row per "
+                          "collection with a GeoParquet")
+    ps.add_argument("-o", "--out", default=str(COLLECTIONS), help=f"default: {COLLECTIONS.relative_to(ROOT)}")
+    ps.add_argument("--no-registry", action="store_true", help=f"only the catalogs in {PORTOLAN_CATALOGS.name}")
+    ps.add_argument("--workers", type=int, default=32, help="requests at a time, at most 8 to one server (default 32)")
     g = sub.add_parser("arcgis", help="generate recipes from ArcGIS REST services")
     gsub = g.add_subparsers(dest="arcgis_cmd", required=True)
     add = gsub.add_parser("add", help="write a recipe with one function per feature layer of a service")
@@ -137,17 +150,32 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "arcgis":
         return arcgis_main(args)
+    if args.cmd == "portolan":
+        from opendata import portolan
+
+        out = Path(args.out)
+        n = portolan.snapshot(out, PORTOLAN_CATALOGS, registry=None if args.no_registry else portolan.REGISTRY,
+                              workers=args.workers)
+        print(f"wrote {_rel(out)}: {n:,} collections")
+        return 0 if n else 1
     if args.cmd == "catalog":
         from opendata import catalog
 
         services = Path(args.services)
         if not services.exists():
             print(f"no services snapshot at {_rel(services)}: the catalog has the functions only", file=sys.stderr)
-        counts = catalog.build_catalog(recipe_paths(), Path(args.out), services, PUBLISHERS)
+        collections = Path(args.collections)
+        if not collections.exists():
+            print(f"no Portolan snapshot at {_rel(collections)}: the catalog has no Portolan collections",
+                  file=sys.stderr)
+        counts = catalog.build_catalog(recipe_paths(), Path(args.out), services, PUBLISHERS, collections,
+                                       PORTOLAN_CATALOGS)
         print(f"wrote {_rel(Path(args.out))}: " + ", ".join(f"{n} {kind}" for kind, n in sorted(counts.items())))
         # what the catalog page says before it opens catalog.parquet
         summary = DOCS / ".vitepress" / "catalog-arcgis.json"
-        summary.write_text(json.dumps({"services": counts.get("arcgis", 0), "publishers": counts.get("publishers", 0)}) + "\n")
+        summary.write_text(json.dumps({"services": counts.get("arcgis", 0), "publishers": counts.get("publishers", 0),
+                                       "collections": counts.get("portolan", 0),
+                                       "collection_publishers": counts.get("portolan_publishers", 0)}) + "\n")
         return 0
 
     problems = validate(recipe_paths())

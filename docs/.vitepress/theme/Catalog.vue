@@ -9,7 +9,7 @@ import { withBase } from 'vitepress'
 import rows from '../catalog.json'
 import summary from '../catalog-arcgis.json'
 import Sample from './Sample.vue'
-import { type Layer, RESULTS, type Service, bboxFrom, bboxText, callOf, layersOf, searchServices } from './arcgis'
+import { type Layer, RESULTS, type Service, type ServiceKind, bboxFrom, bboxText, callOf, layersOf, searchServices } from './arcgis'
 
 type Row = (typeof rows)[number]
 type Status = { status: 'live' | 'dead' | 'untested'; checked: string; last_passed: string | null; error?: string }
@@ -143,10 +143,12 @@ const statusText = (fn: string) => {
   return 'Not tested: the nightly run has no key for it'
 }
 
-// ---------------------------------------------------------------- the ArcGIS services section
-// Every search with words or an area searches them too. The first one starts DuckDB-WASM and downloads the catalog.
-type Kind = 'all' | 'function' | 'service'
-const KIND_PARAM: Record<Kind, string> = { all: '', function: 'recipes', service: 'services' }
+// ---------------------------------------------------------------- the ArcGIS services and GeoParquet collections
+// Every search with words or an area searches them too, in one ranking. The first one starts DuckDB-WASM and
+// downloads the catalog.
+type Kind = 'all' | 'function' | 'service' | 'collection'
+const KIND_PARAM: Record<Kind, string> = { all: '', function: 'recipes', service: 'services', collection: 'collections' }
+const KIND_NAME: Record<ServiceKind, string> = { arcgis: 'ArcGIS service', portolan: 'GeoParquet' }
 const kind = ref<Kind>('all')
 const view = ref<'function' | 'service'>('function')
 const abox = ref<number[] | null>(null)
@@ -159,8 +161,13 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchId = 0
 
 // with an area and no words, the services there: the functions would be the whole list
-const showFunctions = computed(() => kind.value !== 'service' && !(abox.value && !words.value.length))
+const showFunctions = computed(() => (kind.value === 'all' || kind.value === 'function') && !(abox.value && !words.value.length))
+const hasCollections = !!(summary as { collections?: number }).collections
 const showServices = computed(() => !!summary.services && kind.value !== 'function')
+const serviceKinds = computed<ServiceKind[]>(() =>
+  kind.value === 'service' ? ['arcgis'] : kind.value === 'collection' ? ['portolan'] : hasCollections ? ['arcgis', 'portolan'] : ['arcgis'])
+const servicesTitle = computed(() =>
+  serviceKinds.value.length > 1 ? 'ArcGIS services and GeoParquet' : serviceKinds.value[0] === 'portolan' ? 'GeoParquet collections' : 'ArcGIS services')
 const searching = computed(() => words.value.length > 0)
 
 async function runSearch() {
@@ -174,7 +181,7 @@ async function runSearch() {
   astate.value = 'running'
   aerror.value = ''
   try {
-    const found = await searchServices(q, abox.value, (s) => (astep.value = s))
+    const found = await searchServices(q, abox.value, serviceKinds.value, (s) => (astep.value = s))
     if (id !== searchId) return // a newer search started meanwhile
     services.value = found
     astate.value = 'done'
@@ -211,7 +218,7 @@ watch([view, selected], syncAddress)
 
 // one kind only: open the first of it
 watch(kind, (k) => {
-  if (k === 'service' && services.value.length && view.value !== 'service') openService(services.value[0])
+  if ((k === 'service' || k === 'collection') && services.value.length && view.value !== 'service') openService(services.value[0])
   if (k === 'function' && view.value === 'service' && order.value.length) open(order.value[0])
 })
 
@@ -222,7 +229,7 @@ const layerCache = new Map<string, Layer[]>()
 watch(service, async (s) => {
   layers.value = null
   layer.value = ''
-  if (!s) return
+  if (!s || s.kind !== 'arcgis') return
   let found = layerCache.get(s.url)
   if (!found) {
     try {
@@ -299,8 +306,10 @@ watch(order, (fns) => {
       <h1>Catalog</h1>
       <p class="lede">
         <template v-if="summary.services">
-          {{ rows.length }} functions written as recipes, each tested every night, and {{ n(summary.services) }} open data
-          ArcGIS services from {{ n(summary.publishers) }} cities, counties, states and agencies. All of them run in DuckDB.
+          {{ rows.length }} functions written as recipes, each tested every night, {{ n(summary.services) }} open data
+          ArcGIS services from {{ n(summary.publishers) }} cities, counties, states and agencies<template v-if="hasCollections">,
+          and {{ n(summary.collections) }} GeoParquet collections from {{ n(summary.collection_publishers) }} publishers
+          in <a href="https://portolan-sdi.org/" target="_blank" rel="noopener">Portolan</a> catalogs</template>. All of them run in DuckDB.
         </template>
         <template v-else>{{ rows.length }} functions written as recipes, each tested every night.</template>
       </p>
@@ -308,7 +317,7 @@ watch(order, (fns) => {
         <input
           v-model="query"
           type="search"
-          :placeholder="summary.services ? 'Search functions and ArcGIS services, e.g. parcels, bridges, flood zones' : 'Search names, sources, columns…'"
+          :placeholder="summary.services ? `Search functions, ArcGIS services${hasCollections ? ' and GeoParquet' : ''}, e.g. parcels, bridges, flood zones` : 'Search names, sources, columns…'"
           aria-label="Search the catalog"
         />
         <div v-if="summary.services" class="kinds" role="group" aria-label="Show">
@@ -319,10 +328,13 @@ watch(order, (fns) => {
           <button type="button" :aria-pressed="kind === 'service'" @click="kind = 'service'">
             <span class="swatch arcgis" />ArcGIS services <span class="n">{{ n(summary.services) }}</span>
           </button>
+          <button v-if="hasCollections" type="button" :aria-pressed="kind === 'collection'" @click="kind = 'collection'">
+            <span class="swatch portolan" />GeoParquet <span class="n">{{ n(summary.collections) }}</span>
+          </button>
         </div>
       </div>
       <p v-if="abox" class="area">
-        Services in the area {{ bboxText(abox) }}
+        In the area {{ bboxText(abox) }}
         <button type="button" class="clear" @click="abox = null">Search everywhere</button>
       </p>
     </header>
@@ -361,28 +373,28 @@ watch(order, (fns) => {
           </section>
         </template>
 
-        <section v-if="showServices" class="group services" aria-label="ArcGIS services">
-          <h2 class="kind-head">ArcGIS services <span>{{ servicesCount }}</span></h2>
+        <section v-if="showServices" class="group services" :aria-label="servicesTitle">
+          <h2 class="kind-head">{{ servicesTitle }} <span>{{ servicesCount }}</span></h2>
           <p v-if="astate === 'idle'" class="empty">
-            Type what you need to search {{ n(summary.services) }} open data services, or open an area from the
-            <a :href="withBase('/')">globe</a>.
+            Type what you need to search the open data services<template v-if="hasCollections"> and collections</template>,
+            or open an area from the <a :href="withBase('/')">globe</a>.
           </p>
           <p v-else-if="astate === 'running' && !services.length" class="empty">
             The first search starts DuckDB in your browser and downloads the catalog, about 20 MB, once.
           </p>
           <p v-else-if="astate === 'error'" class="error" role="alert">The search failed: {{ aerror }}</p>
-          <p v-else-if="astate === 'done' && !services.length" class="empty">No service matches{{ abox ? ' in this area' : '' }}.</p>
+          <p v-else-if="astate === 'done' && !services.length" class="empty">Nothing matches{{ abox ? ' in this area' : '' }}.</p>
           <button
             v-for="s in services"
             :key="s.url"
             type="button"
             :data-url="s.url"
-            :class="['item', 'svc', { active: view === 'service' && s.url === service?.url }]"
+            :class="['item', 'svc', s.kind, { active: view === 'service' && s.url === service?.url }]"
             :aria-current="view === 'service' && s.url === service?.url ? 'true' : undefined"
             @click="openService(s, true)"
           >
             <span class="name">{{ s.title }}</span>
-            <span class="badges"><span class="badge arcgis">ArcGIS service</span><span class="pub">{{ s.publisher }}</span></span>
+            <span class="badges"><span :class="['badge', s.kind]">{{ KIND_NAME[s.kind] }}</span><span class="pub">{{ s.publisher }}</span></span>
           </button>
         </section>
       </nav>
@@ -392,7 +404,7 @@ watch(order, (fns) => {
       <template v-if="view === 'service' && service">
         <article>
           <header>
-            <p class="badges"><span class="badge arcgis">ArcGIS service</span></p>
+            <p class="badges"><span :class="['badge', service.kind]">{{ KIND_NAME[service.kind] }}</span></p>
             <h1>{{ service.title }}</h1>
             <p class="source">{{ service.publisher }}</p>
           </header>
@@ -407,7 +419,11 @@ watch(order, (fns) => {
             <code>{{ serviceCall }}</code>
             <button type="button" @click="copy(serviceCall + ';', 'call')">{{ copied === 'call' ? 'Copied' : 'Copy' }}</button>
           </div>
-          <p class="call-note">
+          <p v-if="service.kind === 'portolan'" class="call-note">
+            Reads its first 100 rows; without <code>max_features</code> it reads them all. With a <code>bbox</code>, it
+            reads only the parts of the file that hold it.
+          </p>
+          <p v-else class="call-note">
             Reads its first 100 features; without <code>max_features</code> it reads them all.
             <template v-if="layers && layers.length > 1">The service has {{ layers.length }} layers: the call reads the one chosen above.</template>
             <template v-else-if="!layers">A service with several layers needs one at the end of the URL (<code>/0</code>, <code>/1</code>…): the error lists them.</template>
@@ -416,18 +432,32 @@ watch(order, (fns) => {
           <p v-if="service.description && service.description !== service.title" class="description">{{ service.description }}</p>
 
           <dl class="facts">
-            <div><dt>License</dt><dd>{{ service.license || 'Not stated: check with the publisher' }}</dd></div>
-            <div v-if="service.attribution"><dt>Credit</dt><dd>{{ service.attribution }}</dd></div>
+            <div><dt>License</dt><dd>
+              <a v-if="service.license && /^https?:\/\//.test(service.license)" :href="service.license" target="_blank" rel="noopener">The publisher's terms</a>
+              <template v-else>{{ service.license || 'Not stated: check with the publisher' }}</template>
+            </dd></div>
+            <div v-if="service.attribution"><dt>{{ service.kind === 'portolan' ? 'Producer' : 'Credit' }}</dt><dd>{{ service.attribution }}</dd></div>
             <div v-if="serviceArea(service)"><dt>Area</dt><dd>{{ serviceArea(service) }}</dd></div>
-            <div><dt>Links</dt><dd class="links">
+            <div v-if="service.kind === 'portolan'"><dt>Links</dt><dd class="links">
+              <a v-if="service.docs" :href="service.docs" target="_blank" rel="noopener">Portolan browser</a>
+              <a :href="service.url" target="_blank" rel="noopener">Collection (STAC)</a>
+            </dd></div>
+            <div v-else><dt>Links</dt><dd class="links">
               <a v-if="service.docs" :href="service.docs" target="_blank" rel="noopener">ArcGIS Online page</a>
               <a :href="service.url" target="_blank" rel="noopener">Service</a>
             </dd></div>
           </dl>
 
-          <Sample :key="serviceCall" :fn="service.title" :source="layer ? 'the layer' : 'the service'" :call="serviceCall" :needs-key="false" :columns="[]" :params="[]" />
+          <Sample :key="serviceCall" :fn="service.title" :source="service.kind === 'portolan' ? 'the collection' : layer ? 'the layer' : 'the service'" :call="serviceCall" :needs-key="false" :columns="[]" :params="[]" />
 
-          <aside class="aside-note">
+          <aside v-if="service.kind === 'portolan'" class="aside-note portolan">
+            <p>
+              From a <a href="https://portolan-sdi.org/" target="_blank" rel="noopener">Portolan</a> catalog:
+              <code>opendata_portolan</code> reads its GeoParquet where the publisher keeps it, and gives the geometry in
+              longitude and latitude. <a :href="withBase('/guide/portolan')">Portolan catalogs</a>
+            </p>
+          </aside>
+          <aside v-else class="aside-note">
             <p>
               No recipe for it yet: <code>opendata_arcgis</code> reads it as it is. A recipe would give it a function
               name, described columns and a nightly test.
@@ -438,7 +468,7 @@ watch(order, (fns) => {
       </template>
       <template v-else>
       <p v-if="loadError" class="error">{{ loadError }}</p>
-      <p v-else-if="!selected" class="empty">{{ astate === 'running' ? 'Searching the ArcGIS services…' : 'Nothing matches your search.' }}</p>
+      <p v-else-if="!selected" class="empty">{{ astate === 'running' ? 'Searching…' : 'Nothing matches your search.' }}</p>
       <p v-else-if="!detail" class="loading">Loading {{ selected }}…</p>
       <article v-else>
         <header>
@@ -555,8 +585,8 @@ watch(order, (fns) => {
 :root.dark .catalog { --num: #7fb2ec; --text: #e3b062; --geo: #6fcf9b; --other: #b89be3; }
 
 /* what a result is: a recipe's function (the site's colour) or an ArcGIS service (the map's green) */
-.catalog { --recipe: var(--vp-c-brand-1); --recipe-soft: var(--vp-c-brand-soft); --arcgis: #1f7a4d; --arcgis-soft: rgba(44, 138, 90, 0.12); }
-:root.dark .catalog { --arcgis: #6fcf9b; --arcgis-soft: rgba(111, 207, 155, 0.14); }
+.catalog { --recipe: var(--vp-c-brand-1); --recipe-soft: var(--vp-c-brand-soft); --arcgis: #1f7a4d; --arcgis-soft: rgba(44, 138, 90, 0.12); --portolan: #9a5b0f; --portolan-soft: rgba(196, 122, 30, 0.13); }
+:root.dark .catalog { --arcgis: #6fcf9b; --arcgis-soft: rgba(111, 207, 155, 0.14); --portolan: #f0b764; --portolan-soft: rgba(240, 183, 100, 0.14); }
 .badges { display: flex; align-items: center; gap: 8px; margin: 0; }
 .badge {
   display: inline-block;
@@ -569,9 +599,11 @@ watch(order, (fns) => {
 }
 .badge.recipe { color: var(--recipe); background: var(--recipe-soft); }
 .badge.arcgis { color: var(--arcgis); background: var(--arcgis-soft); }
+.badge.portolan { color: var(--portolan); background: var(--portolan-soft); }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; vertical-align: 0; }
 .swatch.recipe { background: var(--recipe); }
 .swatch.arcgis { background: var(--arcgis); }
+.swatch.portolan { background: var(--portolan); }
 
 /* the header: what the catalog holds, and the one search box */
 .top { grid-column: 1 / -1; padding: 8px 0 4px; border-bottom: 1px solid var(--vp-c-divider); }
@@ -656,6 +688,7 @@ watch(order, (fns) => {
 .item:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
 .item.active { background: var(--recipe-soft); border-left-color: var(--recipe); }
 .item.svc.active { background: var(--arcgis-soft); border-left-color: var(--arcgis); }
+.item.svc.portolan.active { background: var(--portolan-soft); border-left-color: var(--portolan); }
 .item .badges { align-items: baseline; min-width: 0; }
 .item .badges .dot { flex: none; margin-left: auto; align-self: center; }
 .item .fn, .item .pub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -680,6 +713,7 @@ watch(order, (fns) => {
 .detail header .badges { margin-bottom: 10px; }
 .fn-name { font-family: var(--mono); font-size: 13px; color: var(--vp-c-text-2); background: none; padding: 0; }
 .aside-note { margin-top: 32px; padding: 14px 18px; border-left: 3px solid var(--arcgis); background: var(--arcgis-soft); border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.6; }
+.aside-note.portolan { border-left-color: var(--portolan); background: var(--portolan-soft); }
 .aside-note p { margin: 0; }
 .aside-note a { margin-left: 4px; }
 .detail header h1 { font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin: 4px 0 6px; }
