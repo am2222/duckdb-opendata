@@ -14,7 +14,7 @@
 #include "duckdb/common/vector/vector_writer.hpp"
 #include "duckdb/function/scalar_function.hpp"
 #include "duckdb/function/table_function.hpp"
-#include "duckdb/main/connection.hpp"
+#include "duckdb/planner/binder.hpp"
 #include "duckdb/main/database.hpp"
 #include "duckdb/main/extension/extension_loader.hpp"
 #include "duckdb/main/extension_helper.hpp"
@@ -1096,30 +1096,19 @@ static string SqlDouble(double v) {
 	return buffer;
 }
 
-// A query's rows, on a connection of its own; `error` is set when it fails
-static vector<vector<Value>> QueryRows(Connection &con, const string &sql, string &error) {
-	vector<vector<Value>> rows;
-	auto result = con.Query(sql);
-	if (result->HasError()) {
-		error = result->GetError();
-		return rows;
+// The columns read_parquet gives for a file, bound by the caller's own context: no query runs, and the footer read
+// here is the one the query reads again, from DuckDB's file cache. A connection of its own would do the same, but in
+// DuckDB-Wasm its first read of a file goes to a client that can't run in a browser.
+static vector<std::pair<string, LogicalType>> FileColumns(ClientContext &context, const string &url) {
+	Parser parser(context);
+	parser.ParseQuery("SELECT * FROM read_parquet(" + SqlString(url) + ")");
+	auto binder = Binder::CreateBinder(context);
+	auto bound = binder->Bind(*parser.statements[0]);
+	vector<std::pair<string, LogicalType>> columns;
+	for (idx_t i = 0; i < bound.names.size(); i++) {
+		columns.emplace_back(bound.names[i].GetIdentifierName(), bound.types[i]);
 	}
-	while (auto chunk = result->FetchRaw()) {
-		if (chunk->size() == 0) {
-			break;
-		}
-		for (idx_t r = 0; r < chunk->size(); r++) {
-			vector<Value> row;
-			for (idx_t c = 0; c < chunk->ColumnCount(); c++) {
-				row.push_back(chunk->GetValue(c, r));
-			}
-			rows.push_back(std::move(row));
-		}
-	}
-	if (result->HasError()) {
-		error = result->GetError();
-	}
-	return rows;
+	return columns;
 }
 
 static unique_ptr<TableRef> PortolanBindReplace(ClientContext &context, TableFunctionBindInput &input) {
@@ -1140,20 +1129,19 @@ static unique_ptr<TableRef> PortolanBindReplace(ClientContext &context, TableFun
 	}
 	auto bbox = NamedString(input, "bbox");
 
-	// the file's columns, the geometry's CRS among them, from a connection of its own: this one is binding
-	Connection con(*context.db);
-	string error;
-	auto described = QueryRows(
-	    con, "SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM read_parquet(" + SqlString(data) + "))",
-	    error);
-	if (!error.empty()) {
-		throw IOException("opendata_portolan: %s can't be read: %s", data, error);
+	// the file's columns, the geometry's CRS among them
+	vector<std::pair<string, LogicalType>> described;
+	try {
+		described = FileColumns(context, data);
+	} catch (std::exception &e) {
+		ErrorData error(e);
+		throw IOException("opendata_portolan: %s can't be read: %s", data, error.RawMessage());
 	}
 	vector<string> columns;
 	string geometry, crs, covering;
-	for (auto &row : described) {
-		auto name = row[0].ToString();
-		auto type = row[1].ToString();
+	for (auto &column : described) {
+		auto &name = column.first;
+		auto type = column.second.ToString();
 		columns.push_back(name);
 		if (geometry.empty() && StringUtil::StartsWith(type, "GEOMETRY")) {
 			geometry = name;
@@ -1208,26 +1196,22 @@ static unique_ptr<TableRef> PortolanBindReplace(ClientContext &context, TableFun
 				point(c[0], c[3] - (c[3] - c[1]) * i / steps);
 			}
 			point(c[0], c[1]);
-			auto projected = QueryRows(con,
-			                           "SELECT ST_AsText(g), ST_XMin(g), ST_YMin(g), ST_XMax(g), ST_YMax(g) FROM "
-			                           "(SELECT ST_Transform(ST_GeomFromText(" +
-			                               SqlString("POLYGON ((" + ring + "))") + "), 'OGC:CRS84', " + SqlString(crs) +
-			                               ", always_xy := true) AS g)",
-			                           error);
-			if (!error.empty() || projected.size() != 1) {
-				throw InvalidInputException("opendata_portolan: the bbox can't be converted to %s, the CRS of %s: %s",
-				                            crs, data, error);
-			}
-			outline = "ST_GeomFromText(" + SqlString(projected[0][0].ToString()) + ")";
-			for (idx_t i = 0; i < 4; i++) {
-				c[i] = projected[0][i + 1].GetValue<double>();
-			}
+			// a constant: DuckDB works it out once, before it compares row groups' statistics with its extent
+			outline = "ST_Transform(ST_GeomFromText(" + SqlString("POLYGON ((" + ring + "))") + "), 'OGC:CRS84', " +
+			          SqlString(crs) + ", always_xy := true)";
 		}
 		if (!covering.empty()) {
 			auto col = SqlIdentifier(covering);
-			filters.push_back(col + ".xmin <= " + SqlDouble(c[2]) + " AND " + col + ".xmax >= " + SqlDouble(c[0]) +
-			                  " AND " + col + ".ymin <= " + SqlDouble(c[3]) + " AND " + col +
-			                  ".ymax >= " + SqlDouble(c[1]));
+			// the bbox's extent in the file's CRS
+			string xmin = SqlDouble(c[0]), ymin = SqlDouble(c[1]), xmax = SqlDouble(c[2]), ymax = SqlDouble(c[3]);
+			if (!lonlat) {
+				xmin = "ST_XMin(" + outline + ")";
+				ymin = "ST_YMin(" + outline + ")";
+				xmax = "ST_XMax(" + outline + ")";
+				ymax = "ST_YMax(" + outline + ")";
+			}
+			filters.push_back(col + ".xmin <= " + xmax + " AND " + col + ".xmax >= " + xmin + " AND " + col +
+			                  ".ymin <= " + ymax + " AND " + col + ".ymax >= " + ymin);
 		}
 		filters.push_back("ST_Intersects(" + SqlIdentifier(geometry) + ", " + outline + ")");
 	}
