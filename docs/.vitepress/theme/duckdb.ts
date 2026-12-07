@@ -37,12 +37,10 @@ async function start(onStep: (step: string) => void): Promise<Conn> {
   // the browser's cache can answer a second read of a Parquet file with another ETag than the first, and DuckDB-WASM
   // sends the ETag back percent-encoded (If-Match: %22…%22), which servers reject
   await conn.query('SET GLOBAL unsafe_disable_etag_checks = true')
-  // In DuckDB-WASM, once spatial has loaded, a first read of a Parquet file over HTTP fails ("stoi: no conversion"),
-  // and every later one with it; a Parquet file read before spatial loads keeps them working. Samples load spatial
-  // (ST_AsGeoJSON, opendata_portolan), so read one first: a one-row file, named .png because GitHub Pages gzips a
-  // .parquet, and DuckDB would then look for the footer at the compressed length.
-  const firstRead = new URL(withBase('/duckdb/first-read.png'), location.href).href
-  await conn.query(`SELECT count(*) FROM parquet_file_metadata('${firstRead}')`)
+  // In DuckDB-WASM, once spatial has loaded, looking up the OGC:CRS84 coordinate system for the first time fails
+  // ("stoi: no conversion"), and so does every read of a GeoParquet file without a CRS of its own, which means
+  // OGC:CRS84. Samples load spatial (ST_AsGeoJSON, opendata_portolan), so look it up once before: DuckDB keeps it.
+  await conn.query(`SELECT typeof(NULL::GEOMETRY('OGC:CRS84'))`)
   onStep('Loading the opendata extension')
   const platform = String((await conn.query('SELECT platform FROM pragma_platform()')).toArray()[0].toJSON().platform)
   const url = new URL(withBase(`/wasm/${platform}/opendata.duckdb_extension.wasm`), location.href).href
