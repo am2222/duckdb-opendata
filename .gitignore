@@ -8,6 +8,9 @@ cmake-build-debug
 duckdb_unittest_tempdir/
 .DS_Store
 testext
+# left by the ArcGIS sync workflow: the latest extension build it tests with, and its report
+ext/
+sync.log
 node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
