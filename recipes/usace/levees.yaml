@@ -818,78 +818,101 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         BOREHOLE_ID:
           type:
           - number
           - 'null'
+          description: Primary Key. A unique, user defined identifier for each record or instance of an entity
         LEVEE_STATION_CODE:
           type:
           - string
           - 'null'
+          description: Code representing a specific station along the levee system.
         START_DATE:
           type:
           - integer
           - 'null'
+          description: The date drilling or construction of the borehole, or boring, was started. (Format MM/DD/YYYY)
         COMPLETION_DATE:
           type:
           - integer
           - 'null'
+          description: The date drilling or construction of the borehole, or boring, was completed. (Format MM/DD/YYYY)
         REFERENCE_PT_ELEVATION:
           type:
           - number
           - 'null'
+          description: The elevation in feet (NGVD88) of the reference point used for measuring sample collection depth measurements
         REFERENCE_PT_DESCRIPTION:
           type:
           - string
           - 'null'
+          description: Descriptive information concerning the elevation reference point
         GROUND_SURF_ELEVATION:
           type:
           - number
           - 'null'
+          description: The ground surface elevation at the top of the borehole or boring in feet (NGVD88)
         TOTAL_DEPTH:
           type:
           - number
           - 'null'
+          description: The total depth in feet of the borehole or boring, measured from the ground surface to the bottom of
+            the borehole or boring
         FEATURE_DESC:
           type:
           - string
           - 'null'
+          description: A description of the boring that includes a local identifier in filing system
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         TYPE:
           type:
           - string
           - 'null'
+          description: A general classification field used to describe the type of feature, structure, or data element.
         BORING_METHOD:
           type:
           - string
           - 'null'
+          description: A description of the type of drilling or excavation method used for construction of the borehole, boring,
+            excavation, etc…
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -909,46 +932,60 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         LEVEE_STATION_ID:
           type:
           - number
           - 'null'
+          description: Unique identifier for a levee station point.
         LEVEE_STATION_CODE:
           type:
           - string
           - 'null'
+          description: Code representing a specific station along the levee system.
         STATION_ELEVATION:
           type:
           - number
           - 'null'
+          description: The elevation at a specific station point along the levee system.
         CAPTURE_STATION_ELEVATION:
           type:
           - string
           - 'null'
+          description: The elevation (in feet or meters) of the location where data was collected or measured, such as a survey
+            station or monitoring point along the levee system
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -968,58 +1005,74 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         PIEZOM_NAME:
           type:
           - string
           - 'null'
+          description: Name or identifier of the piezometer used to measure subsurface water elevation.
         PIEZOM_ID:
           type:
           - number
           - 'null'
+          description: Unique identifier for a piezometer used to monitor groundwater pressure within or near the levee.
         LEVEE_STATION_CODE:
           type:
           - string
           - 'null'
+          description: Code representing a specific station along the levee system.
         TOP_ELEVATION_FEET:
           type:
           - number
           - 'null'
+          description: Elevation of the top or crest of the structure measured in feet.
         TUBE_TIP_ELEVATION_FEET:
           type:
           - number
           - 'null'
+          description: Elevation of the tip of a relief well or piezometer tube.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         LOCATION_OFFSET:
           type:
           - number
           - 'null'
+          description: Distance offset from a reference point or alignment.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -1039,50 +1092,64 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         GATE_ID:
           type:
           - number
           - 'null'
+          description: Unique identifier for a gate structure associated with a pipe or closure.
         PIPE_ID:
           type:
           - number
           - 'null'
+          description: Unique identifier for a pipe structure in the levee system.
         LEVEE_STATION_CODE:
           type:
           - string
           - 'null'
+          description: Code representing a specific station along the levee system.
         GATE_TYPE:
           type:
           - string
           - 'null'
+          description: The type of gate used in the levee system for water control or access.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -1102,60 +1169,74 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         PUMPSTATION_NAME:
           type:
           - string
           - 'null'
-          description: FEATURE_NAME
+          description: Name of the pump station used to remove water from the interior of the levee.
         PUMPSTATION_ID:
           type:
           - number
           - 'null'
-          description: PUMP_ID
+          description: Unique identifier for a pump station associated with the levee system.
         NUMBER_PUMPS:
           type:
           - number
           - 'null'
+          description: Total number of pumps installed in the levee system.
         CONSTRUCTION_YEAR:
           type:
           - integer
           - 'null'
+          description: Year the structure or feature was originally constructed.
         PUMP_CAPACITY:
           type:
           - number
           - 'null'
+          description: Capacity of the pump station typically measured in gallons per minute or cubic feet per second.
         BACKUP_POWER:
           type:
           - string
           - 'null'
+          description: Indicates whether backup power systems are available to maintain operations during outages.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -1175,58 +1256,75 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         WELL_NAME:
           type:
           - string
           - 'null'
+          description: Name or identifier of the relief well feature.
         RELIEF_WELL_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each relief well associated with the levee system.
         CONSTRUCTION_YEAR:
           type:
           - integer
           - 'null'
+          description: Year the structure or feature was originally constructed.
         WELL_DEPTH_FEET:
           type:
           - number
           - 'null'
+          description: The depth of a relief well or piezometer, in feet, installed near the levee system, measured from ground
+            surface to the bottom of the well.
         TOP_ELEVATION_FEET:
           type:
           - number
           - 'null'
+          description: Elevation of the top or crest of the structure measured in feet.
         WELL_DIAMETER_INCHES:
           type:
           - number
           - 'null'
+          description: The internal diameter of a relief well or piezometer casing in inches.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -1246,74 +1344,95 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         CROSSING_ID:
           type:
           - number
           - 'null'
+          description: Primary Key. A unique, user defined identifier for each record or instance of an entity.
         LEVEE_STATION_CODE:
           type:
           - string
           - 'null'
+          description: Code representing a specific station along the levee system.
         DATE_BUILT:
           type:
           - integer
           - 'null'
+          description: The date completed, or first opened. (Format MM/DD/YYYY)
         WIDTH:
           type:
           - number
           - 'null'
+          description: Width of the feature measured in feet.
         CLEARANCE:
           type:
           - number
           - 'null'
+          description: The estimated vertical distance from top of protection for the crossing in feet
         PERMITTED_IND:
           type:
           - number
           - 'null'
+          description: Indicates whether the feature has been permitted by a regulatory authority.
         PERMIT_DATE:
           type:
           - integer
           - 'null'
+          description: The date on which a permit was issued for construction, modification, or operation of a levee-related
+            feature.
         PERMIT_NUM:
           type:
           - string
           - 'null'
+          description: The official number assigned to a permit issued by a regulatory agency.
         CROSSING_TYPE:
           type:
           - string
           - 'null'
+          description: The crossing type.
         CROSSING_PATH:
           type:
           - string
           - 'null'
+          description: The crossing path - through, over, above, or below
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         geometry:
           type: object
           format: geojson
@@ -1333,106 +1452,147 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         ALIGN_ID:
           type:
           - number
           - 'null'
+          description: Primary Key. A unique, user defined identifier for each record or instance of an entity.
         ALIGN_TYPE:
           type:
           - string
           - 'null'
+          description: The type of feature that makes up the levee system alignment.
         NONPROJFEATURE:
           type:
           - string
           - 'null'
+          description: Legacy field indicating non-project status of a feature.
         SYSTEM_TYPE:
           type:
           - string
           - 'null'
+          description: Classifies the levee system based on its primary function or design, such as urban flood protection
+            or agricultural levee.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         SYSTEM_IS_USACE:
           type:
           - string
           - 'null'
+          description: Indicates whether the levee system is operated or maintained by the U.S. Army Corps of Engineers.
         SEGMENT_IS_USACE:
           type:
           - string
           - 'null'
+          description: Indicates whether the segment is under the jurisdiction or responsibility of the U.S. Army Corps of
+            Engineers.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         MRT_PROJECT:
           type:
           - string
           - 'null'
+          description: Indicates association with the Mississippi River and Tributaries project.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -1452,118 +1612,162 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         CLOSURE_ID:
           type:
           - number
           - 'null'
+          description: Primary Key. A unique, user defined identifier for each record or instance of an entity.
         CLOSURE_NAME:
           type:
           - string
           - 'null'
+          description: Name of the closure structure used to seal openings in the flood protection system.
         HEIGHT_FEET:
           type:
           - number
           - 'null'
+          description: Vertical height of the structure measured in feet.
         WIDTH_FEET:
           type:
           - number
           - 'null'
+          description: Width of the feature measured in feet.
         CLOSURE_USE:
           type:
           - string
           - 'null'
+          description: Describes the purpose or operational use of the closure structure.
         CLOSURE_TYPE:
           type:
           - string
           - 'null'
+          description: The specific kind of closure structure used to seal an opening in a levee system during high water
+            events. These structures are designed to maintain the integrity of the flood protection system when roads, railways,
+            or other infrastructure intersect the levee.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         GAGE_CODE:
           type:
           - string
           - 'null'
+          description: A code representing the stream or river gage used to monitor water levels near the levee system.
         GAGE_OWNER:
           type:
           - string
           - 'null'
+          description: The agency or organization responsible for maintaining the gage.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -1583,38 +1787,49 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         CROSS_SEC_ID:
           type:
           - number
           - 'null'
+          description: Primary Key. A unique, user defined identifier for each record or instance of an entity.
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -1634,110 +1849,150 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         EMBANK_ID:
           type:
           - number
           - 'null'
+          description: Unique identifier for an embankment feature in the levee system.
         SLOPE_LANDSIDE:
           type:
           - string
           - 'null'
+          description: The slope ratio of the levee on the landside (non-river side).
         SLOPE_WATERSIDE:
           type:
           - string
           - 'null'
+          description: The slope ratio of the levee on the waterside (river-facing side).
         PRIMARY_MATERIAL:
           type:
           - string
           - 'null'
+          description: The dominant construction material used in the levee or feature.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         GAGE_CODE:
           type:
           - string
           - 'null'
+          description: A code representing the stream or river gage used to monitor water levels near the levee system.
         GAGE_OWNER:
           type:
           - string
           - 'null'
+          description: The agency or organization responsible for maintaining the gage.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -1757,121 +2012,160 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         FLOODWALL_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each floodwall feature in the levee system.
         WALL_HEIGHT_FEET:
           type:
           - number
           - 'null'
-          description: WALL_HEIGHT
+          description: Height of the wall structure measured in feet.
         WALL_DEPTH_FEET:
           type:
           - number
           - 'null'
-          description: WALL_DEPTH
+          description: Depth of the wall structure measured in feet.
         WALL_WIDTH_FEET:
           type:
           - number
           - 'null'
-          description: WALL_WIDTH
+          description: Width of the wall structure measured in feet.
         WALLTYPE:
           type:
           - string
           - 'null'
+          description: A value indicating the type or kind of floodwall.
         PRIMARY_MATERIAL:
           type:
           - string
           - 'null'
+          description: The dominant construction material used in the levee or feature.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         GAGE_CODE:
           type:
           - string
           - 'null'
+          description: A code representing the stream or river gage used to monitor water levels near the levee system.
         GAGE_OWNER:
           type:
           - string
           - 'null'
+          description: The agency or organization responsible for maintaining the gage.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -1891,86 +2185,122 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         FRM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier used in USACE flood risk management systems to track levee-related projects or
+            features.
         STRUCTURE_TYPE:
           type:
           - string
           - 'null'
+          description: Specifies the type of structure associated with the levee system, such as pump stations, gates, culverts,
+            or relief wells.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -1990,75 +2320,94 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         PIPE_ID:
           type:
           - string
           - 'null'
+          description: Unique identifier for a pipe structure in the levee system.
         LEVEE_STATION_CODE:
           type:
           - string
           - 'null'
+          description: Code representing a specific station along the levee system.
         MATERIAL:
           type:
           - string
           - 'null'
+          description: Type of material used in the construction of the feature.
         DIAMETER_INCHES:
           type:
           - number
           - 'null'
+          description: Diameter of a pipe or circular structure measured in inches.
         GRAV_V_PRESS:
           type:
           - string
           - 'null'
+          description: Gravitational vertical pressure measurement related to subsurface water.
         FUNCTION_:
           type:
           - string
           - 'null'
-          description: FUNCTION
+          description: Describes the operational role or purpose of the feature.
         CONSTRUCTION_YEAR:
           type:
           - integer
           - 'null'
+          description: Year the structure or feature was originally constructed.
         INLET_INVERT_ELEVATION_FEET:
           type:
           - number
           - 'null'
+          description: Elevation of the inlet invert measured in feet.
         OUTLET_INVERT_ELEVATION_FEET:
           type:
           - number
           - 'null'
+          description: Elevation of the outlet invert measured in feet.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -2078,114 +2427,157 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         ROUTE_ID:
           type:
           - number
           - 'null'
+          description: Identifier for the system route line representing the levee alignment.
         SYSTEM_TYPE:
           type:
           - string
           - 'null'
+          description: Classifies the levee system based on its primary function or design, such as urban flood protection
+            or agricultural levee.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         SYSTEM_AUTHORIZATION:
           type:
           - string
           - 'null'
+          description: Describes the legislative or programmatic authorization under which the levee system was established.
         SYSTEM_IS_USACE:
           type:
           - string
           - 'null'
+          description: Indicates whether the levee system is operated or maintained by the U.S. Army Corps of Engineers.
         OVERTOPPING_ACE:
           type:
           - string
           - 'null'
+          description: The annual probability that water will overtop the levee system due to flood events.
         REHAB_PROGRAM_STATUS:
           type:
           - string
           - 'null'
+          description: Status of the rehabilitation program for the levee system or feature.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         FEMA_ACCREDITATION_RATING:
           type:
           - string
           - 'null'
+          description: Indicates the accreditation status of the levee system by FEMA for floodplain mapping purposes.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         MIN_HEIGHT:
           type:
           - number
           - 'null'
+          description: Minimum height of the levee structure above ground level.
         MAX_HEIGHT:
           type:
           - number
           - 'null'
+          description: Maximum height of the levee structure above ground level.
         AVERAGE_HEIGHT:
           type:
           - number
           - 'null'
+          description: The mean vertical distance between the base (or ground level) and the crest (top) of the levee structure,
+            measured along its length
         SEG_COUNT:
           type:
           - number
           - 'null'
+          description: The total number of segments that make up the levee system.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -2205,50 +2597,64 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SEGMENT_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for each segment within the levee system.
         SEGMENT_NAME:
           type:
           - string
           - 'null'
+          description: The name or label assigned to a specific levee segment.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         TOE_DRAIN_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier for a toe drain feature associated with the levee system.
         DRAIN_LENGTH_FEET:
           type:
           - number
           - 'null'
+          description: Length of the drain feature measured in feet.
         CONSTRUCTION_YEAR:
           type:
           - integer
           - 'null'
+          description: Year the structure or feature was originally constructed.
         SURVEY_DATE:
           type:
           - integer
           - 'null'
+          description: Date of the survey (Format MM/DD/YYYY)
         DATA_SOURCE:
           type:
           - string
           - 'null'
+          description: Origin of the data used to populate the field, such as survey or inspection.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -2268,63 +2674,90 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         BERM_ID:
           type:
           - string
           - 'null'
+          description: Stores the user-defined identifier for an individual berm record in the National Levee Database. It
+            serves as the berm-level reference used to distinguish the feature from other berms and support record linking.
         FC_SEGMENT_ID:
           type:
           - string
           - 'null'
+          description: Stores the foreign-key identifier of the flood-control segment associated with the berm. USACE uses
+            this value to link the berm record to the corresponding FC_SEGMENT table record.
         SLOPE:
           type:
           - string
           - 'null'
+          description: Stores the recorded slope ratio for the feature, commonly represented as a horizontal-to-vertical relationship
+            such as 3:1. The value characterizes feature side geometry and supports engineering review and comparison.
         WIDTH:
           type:
           - number
           - 'null'
+          description: Width of the feature measured in feet.
         DEPTH:
           type:
           - number
           - 'null'
+          description: Stores the recorded depth of the feature in international feet, consistent with the NLD unit convention.
         BERMMAT:
           type:
           - number
           - 'null'
-          description: BERM MATERIAL
+          description: Stores the coded classification of material used to construct the berm. The service domain includes
+            impervious fill categories distinguished by compaction condition and other allowable material classifications,
+            enabling consistent filtering and interpretation.
         COMMENTS:
           type:
           - string
           - 'null'
+          description: Stores descriptive notes or other unique information.
         STATUS_IND:
           type:
           - number
           - 'null'
+          description: Stores the coded status assigned to the berm feature. Published domain values include Decommissioned,
+            De-authorized, and Abandoned, with additional categories available in the service domain for lifecycle tracking.
         LAST_EDITED_DATE:
           type:
           - integer
           - 'null'
+          description: Stores the date and time when the feature record was most recently edited. The value supports data
+            currency review, change tracking, and maintenance workflows.
         CREATED_USER:
           type:
           - string
           - 'null'
+          description: Stores the account name of the user or process that created the feature record. The value supports
+            provenance and administrative auditing of record creation.
         CREATED_DATE:
           type:
           - integer
           - 'null'
+          description: Stores the date and time when the feature record was created. The value supports provenance, record-age
+            assessment, and administrative auditing.
         LAST_EDITED_USER:
           type:
           - string
           - 'null'
+          description: Stores the account name of the user or process that most recently edited the feature record. The value
+            supports change attribution and administrative auditing.
         BERM_TYPE:
           type:
           - string
           - 'null'
+          description: Stores the category assigned to describe the berm's type or intended function. The text value supports
+            grouping and comparison of berms by their engineering or operational role.
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
@@ -2344,122 +2777,165 @@ streams:
           type:
           - integer
           - 'null'
+          description: The ObjectID is a system-generated unique identifier for each record in an ArcGIS Online feature layer
+            or table. It ensures that every feature has a distinct reference, which is essential for editing, querying, and
+            managing data.
         SYSTEM_ID:
           type:
           - number
           - 'null'
+          description: A unique identifier assigned to each levee system in the National Levee Database.
         SYSTEM_NAME:
           type:
           - string
           - 'null'
+          description: The official name of the levee system as recorded in the National Levee Database.
         LEVEED_ID:
           type:
           - number
           - 'null'
+          description: Unique identifier for the leveed area associated with the levee system.
         STATES:
           type:
           - string
           - 'null'
+          description: U.S. states in which the levee system is located.
         COUNTIES:
           type:
           - string
           - 'null'
+          description: The name(s) of county-level jurisdictions in which the levee system or its components are located.
+            This field identifies the administrative areas that may be responsible for or affected by the levee’s presence
+            and performance.
         COMMUNITY_NAMES:
           type:
           - string
           - 'null'
+          description: A list of communities (cities, towns, or jurisdictions) that are located within or near the levee system’s
+            area of influence. These are the places that may benefit from the flood protection provided by the levee or may
+            be affected by its performance.
         DIVISIONS:
           type:
           - string
           - 'null'
+          description: The USACE Division responsible for overseeing the levee system. USACE is divided into geographic divisions
+            that manage regional water resources and infrastructure.
         DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Army Corps of Engineers District(s) responsible for the levee system’s oversight, including
+            design, construction, inspection, maintenance coordination, and emergency response. Each district is part of a
+            larger USACE Division and covers a specific geographic area.
         FEMA_REGION_NAMES:
           type:
           - string
           - 'null'
+          description: The FEMA region in which the levee system is located.
         CONGRESSIONAL_DISTRICTS:
           type:
           - string
           - 'null'
+          description: The U.S. Congressional District(s) in which the levee system is located or has influence. This field
+            identifies the federal legislative districts that may be affected by or responsible for oversight, funding, or
+            policy decisions related to the levee system.
         AIANNH_NAMES:
           type:
           - string
           - 'null'
+          description: A field that lists the names of tribal entities or communities—including federally recognized tribes,
+            Alaska Native villages, and Native Hawaiian organizations—that are associated with or located near the levee system
+            or geographic feature.
         SPONSORS:
           type:
           - string
           - 'null'
+          description: Organizations or entities that sponsor or support the levee system.
         SPONSOR_ROLE:
           type:
           - string
           - 'null'
+          description: Role of the sponsor in the levee system such as maintenance or ownership.
         SPONSOR_TYPE:
           type:
           - string
           - 'null'
+          description: Type of sponsor organization such as federal, state, or local.
         LEVEED_AREA_METHOD:
           type:
           - string
           - 'null'
+          description: Method used to delineate the leveed area protected by the system.
         COMPUTED_TERRAIN_SOURCE:
           type:
           - string
           - 'null'
+          description: Source of terrain data used in elevation and geospatial computations.
         TERRAIN_SOURCE_YEAR:
           type:
           - integer
           - 'null'
+          description: Year the terrain data was sourced or collected.
         EGRESS_NUMBER:
           type:
           - integer
           - 'null'
+          description: The number of designated egress points within the levee system for evacuation or access.
         WARNING_SYSTEM:
           type:
           - string
           - 'null'
+          description: Indicates presence of a warning or alert system for flood events.
         OVERTOPPING_ACE:
           type:
           - string
           - 'null'
+          description: The annual probability that water will overtop the levee system due to flood events.
         REHAB_PROGRAM_STATUS:
           type:
           - string
           - 'null'
+          description: Status of the rehabilitation program for the levee system or feature.
         RESPONSIBLE_ORGANIZATION:
           type:
           - string
           - 'null'
+          description: The organization responsible for the operation, maintenance, or oversight of the levee system or feature.
         LEVEED_AREA_SQ_MI:
           type:
           - number
           - 'null'
+          description: Area protected by the levee system expressed in square miles.
         FEMA_ACCREDITATION_RATING:
           type:
           - string
           - 'null'
+          description: Indicates the accreditation status of the levee system by FEMA for floodplain mapping purposes.
         FLOOD_SOURCES:
           type:
           - string
           - 'null'
+          description: Identifies the sources of flooding that the levee system is designed to protect against.
         SEG_COUNT:
           type:
           - number
           - 'null'
+          description: The total number of segments that make up the levee system.
         MRT_PROJECT:
           type:
           - string
           - 'null'
+          description: Indicates association with the Mississippi River and Tributaries project.
         Shape__Area:
           type:
           - number
           - 'null'
+          description: Shape Area
         Shape__Length:
           type:
           - number
           - 'null'
+          description: Shape Length
         geometry:
           type: object
           format: geojson
