@@ -32,12 +32,20 @@ let tick: ReturnType<typeof setInterval> | undefined
 const mapEl = ref<HTMLElement | null>(null)
 let map: { remove(): void } | null = null
 
-const described = ref<string | null>(null) // the geometry column DESCRIBE found, when no columns were given
-const geometry = computed(() => props.columns.find((c) => c.type === 'GEOMETRY')?.name ?? described.value)
+// the geometry columns DESCRIBE found, when no columns were given: GEOMETRY, or GEOMETRY('EPSG:3310') with a CRS
+const described = ref<string[]>([])
+const geometries = computed(() => {
+  const given = props.columns.filter((c) => c.type.startsWith('GEOMETRY')).map((c) => c.name)
+  return given.length ? given : described.value
+})
+const geometry = computed(() => geometries.value[0] ?? null) // the one on the map
+// every geometry as GeoJSON text: DuckDB-WASM can't hand a geometry with a CRS to the page as it is
 const sql = computed(() => {
   const from = props.call.replace(/^FROM\s+/i, '')
-  const g = geometry.value
-  return g ? `SELECT * REPLACE (ST_AsGeoJSON("${g}")::VARCHAR AS "${g}") FROM ${from} LIMIT ${LIMIT}` : `${props.call} LIMIT ${LIMIT}`
+  const g = geometries.value
+  return g.length
+    ? `SELECT * REPLACE (${g.map((c) => `ST_AsGeoJSON("${c}")::VARCHAR AS "${c}"`).join(', ')}) FROM ${from} LIMIT ${LIMIT}`
+    : `${props.call} LIMIT ${LIMIT}`
 })
 // the call's bbox, drawn on the map so the reader sees the area asked for
 const bbox = computed(() => {
@@ -59,7 +67,7 @@ async function run() {
     if (!props.columns.length) {
       step.value = 'Reading its fields'
       const fields = await query(conn, `DESCRIBE SELECT * FROM ${props.call.replace(/^FROM\s+/i, '').replace(/;\s*$/, '')}`)
-      described.value = (fields.find((f) => f.column_type === 'GEOMETRY')?.column_name as string | undefined) ?? null
+      described.value = fields.filter((f) => String(f.column_type).startsWith('GEOMETRY')).map((f) => f.column_name as string)
     }
     step.value = `Querying ${props.fn}`
     result.value = await query(conn, sql.value)
