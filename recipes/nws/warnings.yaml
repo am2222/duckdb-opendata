@@ -39,8 +39,6 @@ metadata:
       config:
         bbox: -125.0,24.0,-66.0,50.0
       min_rows: 0
-      columns:
-        geometry: GEOMETRY
     tags:
     - hazards
     - weather
