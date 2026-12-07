@@ -42,8 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: docs/scripts/wasm.sh || echo "::warning::No WASM build on the latest release; the catalog's Load sample button will say so"
-      # catalog.parquet's ArcGIS services: the snapshot `opendata arcgis snapshot` builds, published as a release asset
-      - name: The ArcGIS services snapshot
+      # catalog.parquet's ArcGIS services and Portolan collections: the snapshots `opendata arcgis snapshot` and
+      # `opendata portolan snapshot` build, published as release assets
+      - name: The ArcGIS and Portolan snapshots
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -51,6 +52,9 @@ jobs:
           gh release download arcgis-catalog --repo "${{ github.repository }}" -p arcgis-services.parquet \
             -O .cache/arcgis-services.parquet \
             || echo "::warning::No arcgis-catalog release asset: catalog.parquet has the functions only"
+          gh release download portolan-catalog --repo "${{ github.repository }}" -p portolan-collections.parquet \
+            -O .cache/portolan-collections.parquet \
+            || echo "::warning::No portolan-catalog release asset: catalog.parquet has no Portolan collections"
       - name: Build docs   # `npm run build` first writes docs/sources/, the catalog and catalog.parquet from recipes/
         working-directory: docs
         run: npm run build

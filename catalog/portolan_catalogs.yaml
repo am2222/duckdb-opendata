@@ -1,0 +1,15 @@
+# Portolan catalogs (https://spec.portolan-sdi.org/) whose GeoParquet collections are in the catalog
+# (catalog.parquet, opendata_search) beside the Portolan registry's (https://registry.portolan-sdi.org/).
+#
+# An entry is a catalog we add (it has a `url`: its root catalog.json), or the registry id of one of the registry's
+# catalogs, to change how it is listed. Each entry may set:
+#   url:          the root catalog.json, for a catalog the registry doesn't list
+#   name:         who publishes, as the catalog shows it (else the collections' producer, or the catalog's title)
+#   exclude:      true leaves the catalog out
+#   license:      the license of every collection, where a collection doesn't say
+#   skip:         collection URLs (collection.json) to leave out
+
+catalogs:
+  210maps:
+    url: https://data.source.coop/isaaccorley/210maps/catalog.json
+    name: 210maps (San Antonio and Bexar County)

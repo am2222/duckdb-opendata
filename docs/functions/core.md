@@ -7,39 +7,43 @@ These come with every build, whatever the recipes are.
 ### Signature
 
 ```sql
-TABLE opendata_search(query VARCHAR, bbox := 'west,south,east,north', kind := 'function' | 'arcgis', k BIGINT := 10)
+TABLE opendata_search(query VARCHAR, bbox := 'west,south,east,north', kind := 'function' | 'arcgis' | 'portolan',
+                       k BIGINT := 10)
 ```
 
 ### Description
 
-What can answer a question, best first: the functions the recipes define (`kind` `function`), and the open data
-ArcGIS services of the catalog (`kind` `arcgis`), which `opendata_arcgis` reads. Each row has:
+What can answer a question, best first: the functions the recipes define (`kind` `function`), the open data
+ArcGIS services of the catalog (`kind` `arcgis`), which `opendata_arcgis` reads, and the GeoParquet collections of
+[Portolan catalogs](/guide/portolan) (`kind` `portolan`), which `opendata_portolan` reads. Each row has:
 
-- `kind`, `macro` (the function's name; NULL for a service), `title` and `publisher`
+- `kind`, `macro` (the function's name; NULL for a service or a collection), `title` and `publisher`
 - `score` and `matched`, the words that matched
-- `usage`, and `example`: a query that runs (a function's nightly live test, or a service's first 100 features)
-- `tags`, `description`, `license`, `attribution`, `url` and `docs` (a function's reference page, or a service's
-  ArcGIS Online page)
+- `usage`, and `example`: a query that runs (a function's nightly live test, or the first 100 features of a service
+  or a collection)
+- `tags`, `description`, `license`, `attribution`, `url` and `docs` (a function's reference page, a service's
+  ArcGIS Online page, or a collection's page in the Portolan browser)
 - `needs_key` and `auth_secret`, for a source that needs a credential
-- `bbox`, a service's extent (NULL for a function)
+- `bbox`, a service's or a collection's extent (NULL for a function)
 
 Words are matched with BM25: in a function's name, title and tags (which count most), its source's description and
-its columns; in a service's title, tags, description and publisher. Plurals match singulars (`bridges`, `bridge`),
+its columns; in a service's or a collection's title, tags (keywords), description and publisher. Plurals match singulars (`bridges`, `bridge`),
 and a word matches longer words it starts (`flood` finds `flooding`). It matches words, not meanings: `train`
 doesn't find `bts_amtrak_stations`, so try the words a source would use (`rail`, `amtrak`).
 
 Results that match more of the words come first, then those that match in a name, title or tags. Among results that
-match as well, a function comes before a service: functions are tested every night and their columns are described.
-Then the higher score.
+match as well, a function comes before a service or a collection: functions are tested every night and their columns
+are described. Then the higher score. Services and collections are ranked together.
 
-`bbox` (EPSG:4326) keeps the services whose extent overlaps it, and ranks a service whose extent is much larger than
-the bbox (a state's layer, or one that claims the whole world) below a local one. Functions are kept: most of them
-take a `bbox`. With a bbox and an empty `query`, it lists the services there, the smallest extent first.
+`bbox` (EPSG:4326) keeps the services and collections whose extent overlaps it, and ranks one whose extent is much
+larger than the bbox (a state's layer, or one that claims the whole world) below a local one. Functions are kept:
+most of them take a `bbox`. With a bbox and an empty `query`, it lists the services and collections there, the
+smallest extent first.
 
-`kind := 'function'` searches the functions only, without the network. The services come from the catalog,
-`catalog.parquet` on the docs site, which the `opendata_catalog_url` setting names: when it can't be read (offline),
-the search has the functions only, and `kind := 'arcgis'` is an error. Point the setting at a local copy to search
-services offline.
+`kind := 'function'` searches the functions only, without the network. The services and collections come from the
+catalog, `catalog.parquet` on the docs site, which the `opendata_catalog_url` setting names: when it can't be read
+(offline), the search has the functions only, and `kind := 'arcgis'` or `'portolan'` is an error. Point the setting
+at a local copy to search them offline.
 
 ### Example
 
@@ -252,6 +256,44 @@ FROM opendata_arcgis('https://maps.wake.gov/arcgis/rest/services/Property/Parcel
 
 FROM opendata_arcgis('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0',
                      "where" := 'STATE_CODE = ''TX'' AND SITE_TYPE_CODE = ''H''');
+```
+
+## opendata_portolan
+
+Extension only. A file with geometry needs `spatial`, which is autoloaded when autoloading is on.
+
+### Signature
+
+```sql
+TABLE opendata_portolan(url VARCHAR, bbox := 'west,south,east,north', "where" := '...', max_features := n)
+```
+
+### Description
+
+The GeoParquet of a [Portolan](/guide/portolan) collection as a table, read where its publisher keeps it. `url` is
+the collection's `collection.json`, a `catalog.json` with a single collection (otherwise the error lists its
+children), or the `.parquet` itself. The collection's data is its asset called `data`, else its one GeoParquet with
+the `data` role, else its one GeoParquet; a collection with several lists them in the error, and one whose data is in
+items or rasters only says so.
+
+The columns are the file's own. The geometry comes back in longitude and latitude (EPSG:4326, x the longitude)
+whatever the file's CRS: DuckDB reads the CRS from the file. `bbox` (EPSG:4326) keeps the rows whose geometry
+intersects it; it is converted to the file's CRS first, and with the file's bbox column (GeoParquet 1.1) only the
+parts of the file that can hold it are downloaded. `where` is DuckDB SQL over the file's columns; write `"where"` in
+double quotes: `where` is an SQL keyword. `max_features` reads at most that many rows.
+
+### Example
+
+```sql
+-- the public schools in Mississippi, from the NCES file of every US public school
+SELECT NAME, CITY, ENROLLMENT, geometry
+FROM opendata_portolan('https://parquetry.geomermaids.com/schools/catalog/public/collection.json',
+                       bbox := '-91.66,30.17,-88.10,35.00')
+WHERE STATE = 'MS';
+
+-- California's schools are in EPSG:3310: the bbox is converted, and the geometry comes back in longitude/latitude
+FROM opendata_portolan('https://parquetry.geomermaids.com/ca/catalog/community/public_schools_2025_26/collection.json',
+                       bbox := '-122.52,37.70,-122.35,37.81');
 ```
 
 ## opendata_update

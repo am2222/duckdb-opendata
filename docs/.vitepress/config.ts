@@ -33,6 +33,7 @@ export default defineConfig({
           { text: 'AI Agents', link: '/guide/agents' },
           { text: 'Writing Recipes', link: '/guide/writing-recipes' },
           { text: 'ArcGIS Services', link: '/guide/arcgis' },
+          { text: 'Portolan Catalogs', link: '/guide/portolan' },
           { text: 'How It Works', link: '/guide/how-it-works' },
         ],
       },

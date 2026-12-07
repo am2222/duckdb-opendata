@@ -1,0 +1,56 @@
+# Weekly: walk the Portolan registry's catalogs and those in catalog/portolan_catalogs.yaml to their GeoParquet
+# collections (`opendata portolan snapshot`), publish the snapshot, and redeploy the docs: the catalog then lists the
+# collections as they are this week. Reads each catalog.json and collection.json once, a few at a time per server.
+name: Portolan catalog snapshot
+
+on:
+  schedule:
+    - cron: "23 8 * * 2"  # Tuesdays 08:23 UTC, after the ArcGIS check
+  workflow_dispatch:
+
+permissions:
+  contents: write   # creates the portolan-catalog release, or replaces its asset
+  actions: write    # starts Deploy Docs
+
+concurrency:
+  group: portolan-catalog
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+
+      - name: Walk the catalogs
+        # fails only when no collection was found: the runner's network or the registry, not the catalogs
+        run: uv run opendata portolan snapshot
+
+      - name: Summary
+        run: |
+          uv run python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import duckdb
+          rows = duckdb.connect().execute("""
+              SELECT catalog_id, any_value(publisher), count(*) FROM read_parquet('.cache/portolan-collections.parquet')
+              GROUP BY 1 ORDER BY 3 DESC""").fetchall()
+          print(f"{sum(r[2] for r in rows):,} collections with a GeoParquet in {len(rows)} catalogs\n")
+          print("| Catalog | Publisher | Collections |\n|---|---|---:|")
+          for cid, publisher, n in rows:
+              print(f"| {cid} | {publisher} | {n:,} |")
+          PY
+
+      - name: Publish the snapshot
+        run: |
+          gh release view portolan-catalog --repo "${{ github.repository }}" >/dev/null 2>&1 \
+            || gh release create portolan-catalog --repo "${{ github.repository }}" --prerelease \
+                 --title "Portolan catalog snapshot" \
+                 --notes "The Portolan collections the catalog lists (opendata portolan snapshot), rebuilt weekly."
+          gh release upload portolan-catalog .cache/portolan-collections.parquet --clobber --repo "${{ github.repository }}"
+
+      - name: Redeploy the docs
+        run: gh workflow run docs.yml --ref main --repo "${{ github.repository }}"

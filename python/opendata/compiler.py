@@ -906,21 +906,22 @@ def _search_sql(recipes: list[Recipe], compiled: list[CompiledStream]) -> str:
     )
 
 
-def _arcgis_search_sql() -> str:
-    """_opendata_search_arcgis(catalog, query, bbox): the ArcGIS services' half of opendata_search (C++), which passes
+def _catalog_search_sql() -> str:
+    """_opendata_search_catalog(catalog, query, bbox, kinds): the catalog's half of opendata_search (C++), which passes
     the opendata_catalog_url setting (a macro that read the setting itself would read the catalog when it is created).
-    BM25, as for the functions, over the ArcGIS services of catalog.parquet. With a bbox, only services whose extent overlaps it, and the larger a
+    BM25, as for the functions, over the rows of catalog.parquet of the kinds asked for: 'arcgis' (ArcGIS services) and
+    'portolan' (GeoParquet collections), ranked together. With a bbox, only services whose extent overlaps it, and the larger a
     service's extent is than the bbox, the lower it ranks (a state's or the world's layer overlaps every city);
     with a bbox and no words, the most local services first."""
     stop = ", ".join(sql_literal(w) for w in sorted(_STOPWORDS))
     return (
-        "CREATE OR REPLACE MACRO _opendata_search_arcgis(catalog, query, bbox) AS TABLE\n"
+        "CREATE OR REPLACE MACRO _opendata_search_catalog(catalog, query, bbox, kinds) AS TABLE\n"
         "WITH box AS (\n"
         "  SELECT CASE WHEN bbox IS NULL THEN NULL\n"
         "         ELSE list_transform(string_split(CAST(bbox AS VARCHAR), ','), lambda x: trim(x)::DOUBLE) END AS b\n"
         "), d AS (\n"
         "  SELECT c.* FROM read_parquet(catalog) c, box\n"
-        "  WHERE c.kind = 'arcgis' AND (box.b IS NULL OR\n"
+        "  WHERE list_contains(kinds, c.kind) AND (box.b IS NULL OR\n"
         "        (c.xmin <= box.b[3] AND c.xmax >= box.b[1] AND c.ymin <= box.b[4] AND c.ymax >= box.b[2]))\n"
         "), q AS (\n"
         "  SELECT DISTINCT term FROM (\n"
@@ -951,7 +952,7 @@ def _arcgis_search_sql() -> str:
         "  UNION ALL\n"  # no words, a bbox: every service there, the smallest extent first
         "  SELECT url, NULL, []::VARCHAR[], 0 FROM d WHERE NOT EXISTS (FROM q) AND (SELECT b FROM box) IS NOT NULL\n"
         ")\n"
-        + _search_select(kind="'arcgis'", macro="NULL::VARCHAR", title="d.title", publisher="d.publisher",
+        + _search_select(kind="d.kind", macro="NULL::VARCHAR", title="d.title", publisher="d.publisher",
                          score="round(r.score, 3)", matched="r.matched", usage="d.usage", example="d.example",
                          tags="d.tags", needs_key="false", auth_secret="NULL::VARCHAR", docs="d.docs", url="d.url",
                          description="d.description", license="d.license", attribution="d.attribution",
@@ -1009,7 +1010,7 @@ def build_bundle(recipe_paths: list[Path], runtime: int | None = None) -> str:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
     macros = (runtime_sql(RUNTIME if runtime is None else runtime) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
-              + "\n" + _search_sql(recipes, compiled) + "\n" + _arcgis_search_sql())
+              + "\n" + _search_sql(recipes, compiled) + "\n" + _catalog_search_sql())
     if runtime is None:  # embedded in the extension, which loads spatial itself when a function needs it
         return macros
     # a file for opendata_load

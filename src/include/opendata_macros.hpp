@@ -13635,13 +13635,13 @@ scored AS (
 )
 SELECT 'function' AS kind, s.macro AS macro, c.title AS title, i.publisher AS publisher, round(s.score, 3) AS score, s.matched AS matched, c.usage AS usage, i.example AS example, c.tags AS tags, c.auth IS NOT NULL AS needs_key, c.auth_secret AS auth_secret, i.docs AS docs, nullif(c.homepage, '') AS url, i.description AS description, c.license AS license, c.attribution AS attribution, NULL::DOUBLE[] AS bbox, s.rank AS _rank
 FROM scored s JOIN opendata_catalog() c USING (macro) JOIN _opendata_search_info() i USING (macro);)__opendata__",
-    R"__opendata__(CREATE OR REPLACE MACRO _opendata_search_arcgis(catalog, query, bbox) AS TABLE
+    R"__opendata__(CREATE OR REPLACE MACRO _opendata_search_catalog(catalog, query, bbox, kinds) AS TABLE
 WITH box AS (
   SELECT CASE WHEN bbox IS NULL THEN NULL
          ELSE list_transform(string_split(CAST(bbox AS VARCHAR), ','), lambda x: trim(x)::DOUBLE) END AS b
 ), d AS (
   SELECT c.* FROM read_parquet(catalog) c, box
-  WHERE c.kind = 'arcgis' AND (box.b IS NULL OR
+  WHERE list_contains(kinds, c.kind) AND (box.b IS NULL OR
         (c.xmin <= box.b[3] AND c.xmax >= box.b[1] AND c.ymin <= box.b[4] AND c.ymax >= box.b[2]))
 ), q AS (
   SELECT DISTINCT term FROM (
@@ -13672,7 +13672,7 @@ scored AS (
   UNION ALL
   SELECT url, NULL, []::VARCHAR[], 0 FROM d WHERE NOT EXISTS (FROM q) AND (SELECT b FROM box) IS NOT NULL
 )
-SELECT 'arcgis' AS kind, NULL::VARCHAR AS macro, d.title AS title, d.publisher AS publisher, round(r.score, 3) AS score, r.matched AS matched, d.usage AS usage, d.example AS example, d.tags AS tags, false AS needs_key, NULL::VARCHAR AS auth_secret, d.docs AS docs, d.url AS url, d.description AS description, d.license AS license, d.attribution AS attribution, CASE WHEN d.xmin IS NOT NULL THEN [d.xmin, d.ymin, d.xmax, d.ymax] END AS bbox, r.rank AS _rank
+SELECT d.kind AS kind, NULL::VARCHAR AS macro, d.title AS title, d.publisher AS publisher, round(r.score, 3) AS score, r.matched AS matched, d.usage AS usage, d.example AS example, d.tags AS tags, false AS needs_key, NULL::VARCHAR AS auth_secret, d.docs AS docs, d.url AS url, d.description AS description, d.license AS license, d.attribution AS attribution, CASE WHEN d.xmin IS NOT NULL THEN [d.xmin, d.ymin, d.xmax, d.ymax] END AS bbox, r.rank AS _rank
 FROM ranked r JOIN d USING (url);)__opendata__",
     nullptr};
 // clang-format on

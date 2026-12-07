@@ -9,6 +9,7 @@ import summary from '../catalog-arcgis.json'
 type Row = { function: string; title: string; source: string; license: string; tags: string[]; columns: string[] }
 
 const EXAMPLES = ['parcels', 'bridges', 'flood zones', 'hospitals']
+const collections = (summary as { collections?: number }).collections ?? 0
 const SHOWN = 5
 const query = ref('')
 const rows = ref<Row[] | null>(null)
@@ -67,7 +68,7 @@ function onInput() {
 <template>
   <form class="home-search" role="search" @submit.prevent="submit">
     <label for="home-search-input" class="label">
-      Search {{ summary.services ? 'the functions and the open data ArcGIS services' : 'the functions' }}
+      Search {{ summary.services ? `the functions, the open data ArcGIS services${collections ? ' and GeoParquet collections' : ''}` : 'the functions' }}
     </label>
     <div class="row">
       <div class="field">
@@ -110,7 +111,7 @@ function onInput() {
             @mousedown.prevent="go(catalogHref(query))"
             @mousemove="active = matches.length"
           >
-            <template v-if="summary.services">Search the ArcGIS services too, in the catalog</template>
+            <template v-if="summary.services">Search the ArcGIS services{{ collections ? ' and GeoParquet' : '' }} too, in the catalog</template>
             <template v-else>See every match in the catalog</template>
           </li>
         </ul>

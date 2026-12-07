@@ -1,4 +1,5 @@
-"""catalog.parquet: every function the recipes define, and every open data ArcGIS service of the listed publishers.
+"""catalog.parquet: every function the recipes define, every open data ArcGIS service of the listed publishers, and
+every GeoParquet collection of the Portolan catalogs (opendata.portolan).
 
 The recipes are the functions' source of truth. The ArcGIS part has two inputs: catalog/arcgis_publishers.yaml
 (committed: which publishers are in the catalog, and any overrides) and a snapshot of their open data services
@@ -401,17 +402,56 @@ def arcgis_rows(services: Path, publishers: dict[str, dict[str, Any]]) -> list[d
     return rows
 
 
+def portolan_rows(collections_file: Path, catalogs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """The Portolan snapshot's collections, less those of excluded catalogs and skipped collections."""
+    import duckdb
+
+    from opendata.portolan import browser_link
+
+    cur = duckdb.connect().execute("SELECT * FROM read_parquet(?) ORDER BY publisher, title, collection_url",
+                                   [str(collections_file)])
+    cols = [d[0] for d in cur.description]
+    rows = []
+    for values in cur.fetchall():
+        c = dict(zip(cols, values))
+        entry = catalogs.get(c["catalog_id"]) or {}
+        if entry.get("exclude") or c["collection_url"] in (entry.get("skip") or []):
+            continue
+        url = c["collection_url"]
+        tags = [t for t in (c["keywords"] or []) if t]
+        extent = c["extent"]
+        bbox = extent if extent and len(extent) == 4 else None
+        publisher = entry.get("name") or c["publisher"]
+        license_ = c["license"] if c["license"] not in (None, "", "other", "proprietary") else None
+        rows.append({
+            "kind": "portolan", "name": None, "title": c["title"], "description": c["description"],
+            "publisher": publisher, "url": url, "usage": f"opendata_portolan({_sql_text(url)})",
+            "example": f"FROM opendata_portolan({_sql_text(url)}, max_features := 100);", "tags": tags, "bbox": bbox,
+            "license": license_ or entry.get("license") or c["license_url"] or c["license"],
+            "attribution": c["producer"] if c["producer"] and c["producer"] != publisher else None,
+            "docs": browser_link(url), "item": None, "service_type": "GeoParquet", "modified": c["updated"],
+            "terms": search_terms("", c["title"] or "", tags,
+                                  " ".join(x for x in (c["description"], publisher, c["catalog_title"]) if x), []),
+        })
+    return rows
+
+
 def build_catalog(recipe_paths: list[Path], out: Path, services: Path | None = None,
-                  publishers: Path | None = None) -> dict[str, int]:
-    """Write catalog.parquet; returns its row count by kind. Without a services snapshot, the functions only."""
+                  publishers: Path | None = None, collections_file: Path | None = None,
+                  portolan_catalogs: Path | None = None) -> dict[str, int]:
+    """Write catalog.parquet; returns its row count by kind. Without the snapshots, the functions only."""
     import json
     import tempfile
 
     import duckdb
 
+    from opendata.portolan import load_catalogs
+
     rows = function_rows(recipe_paths)
     if services is not None and services.exists():
         rows += arcgis_rows(services, load_publishers(publishers) if publishers else {})
+    if collections_file is not None and collections_file.exists():
+        rows += portolan_rows(collections_file, load_catalogs(portolan_catalogs) if portolan_catalogs else {})
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         lines = Path(tmp) / "rows.jsonl"
@@ -435,4 +475,5 @@ def build_catalog(recipe_paths: list[Path], out: Path, services: Path | None = N
             f"TO '{out}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 10000)", [str(lines)])
     counts = collections.Counter(r["kind"] for r in rows)
     counts["publishers"] = len({r["publisher"] for r in rows if r["kind"] == "arcgis"})
+    counts["portolan_publishers"] = len({r["publisher"] for r in rows if r["kind"] == "portolan"})
     return dict(counts)
