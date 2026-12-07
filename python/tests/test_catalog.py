@@ -53,8 +53,14 @@ PORTOLAN_DOCS = {
         "links": [{"rel": "license", "href": "https://data.example.org/terms"}],
         "assets": {"wells": {"href": "wells.parquet", "type": "application/vnd.apache.parquet"}}},
     f"{STATE}/rasters/collection.json": {
-        "type": "Collection", "id": "rasters", "title": "Elevation", "extent": {}, "links": [],
+        "type": "Collection", "id": "rasters", "title": "Elevation", "extent": {},
+        "links": [{"rel": "child", "href": "./2018/catalog.json"}],  # its partitions: not followed
         "assets": {"dem": {"href": "dem.tif", "type": "image/tiff; application=geotiff"}}},
+    f"{STATE}/rasters/2018/catalog.json": {"type": "Catalog", "id": "2018", "links": [
+        {"rel": "child", "href": "./tile/collection.json"}]},
+    f"{STATE}/rasters/2018/tile/collection.json": {
+        "type": "Collection", "id": "tile", "extent": {}, "links": [],
+        "assets": {"data": {"href": "tile.parquet", "type": "application/vnd.apache.parquet"}}},
     "https://left.example.org/catalog.json": {"type": "Catalog", "id": "left", "links": [
         {"rel": "child", "href": "./x/collection.json"}]},
 }
@@ -135,6 +141,7 @@ def test_the_portolan_snapshot(built):
     wells = rows[f"{STATE}/sub/wells/collection.json"]
     assert wells["data_url"] == f"{STATE}/sub/wells/wells.parquet"  # the one GeoParquet, not called `data`
     assert wells["license_url"] == "https://data.example.org/terms"
+    assert f"{STATE}/rasters/2018/tile/collection.json" not in rows  # a collection's children are not walked
 
 
 def test_the_portolan_rows(built):

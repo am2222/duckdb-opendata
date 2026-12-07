@@ -197,7 +197,9 @@ def crawl(roots: list[dict[str, Any]], workers: int = 32, per_host: int = 8, tim
                                  "publisher": root.get("name") or root.get("producer") or row["producer"]
                                  or root.get("title") or root["id"]})
                     counts["geoparquet"] += 1
-            # a collection may hold collections too
+            # A collection is a leaf: what it links to as children are its partitions (catalogs of raster items, one
+            # per tile or year), thousands of documents with no collection under them
+            return []
         if depth == 0 and doc.get("title") and not root.get("title"):
             root["title"] = doc["title"]
         children = []
