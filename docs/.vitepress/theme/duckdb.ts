@@ -34,8 +34,10 @@ async function start(onStep: (step: string) => void): Promise<Conn> {
   await db.open({ allowUnsignedExtensions: true })
   database = db
   const conn: Conn = await db.connect()
-  // the browser's cache can answer a second read of a Parquet file with another ETag than the first
-  await conn.query('SET unsafe_disable_etag_checks = true')
+  // the browser's cache can answer a second read of a Parquet file with another ETag than the first, and DuckDB-WASM
+  // sends the ETag back percent-encoded (If-Match: %22…%22), which servers reject. GLOBAL: opendata_portolan reads a
+  // file's schema on a connection of its own, which a session setting doesn't reach.
+  await conn.query('SET GLOBAL unsafe_disable_etag_checks = true')
   onStep('Loading the opendata extension')
   const platform = String((await conn.query('SELECT platform FROM pragma_platform()')).toArray()[0].toJSON().platform)
   const url = new URL(withBase(`/wasm/${platform}/opendata.duckdb_extension.wasm`), location.href).href
