@@ -68,7 +68,7 @@ function onInput() {
 <template>
   <form class="home-search" role="search" @submit.prevent="submit">
     <label for="home-search-input" class="label">
-      Search {{ summary.services ? `the functions, the open data ArcGIS services${collections ? ' and GeoParquet collections' : ''}` : 'the functions' }}
+      Search {{ summary.services ? `the functions, the open data ArcGIS services${collections ? ' and Portolan collections' : ''}` : 'the functions' }}
     </label>
     <div class="row">
       <div class="field">
@@ -111,7 +111,7 @@ function onInput() {
             @mousedown.prevent="go(catalogHref(query))"
             @mousemove="active = matches.length"
           >
-            <template v-if="summary.services">Search the ArcGIS services{{ collections ? ' and GeoParquet' : '' }} too, in the catalog</template>
+            <template v-if="summary.services">Search the ArcGIS services{{ collections ? ' and Portolan collections' : '' }} too, in the catalog</template>
             <template v-else>See every match in the catalog</template>
           </li>
         </ul>

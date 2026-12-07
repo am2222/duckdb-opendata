@@ -148,7 +148,7 @@ const statusText = (fn: string) => {
 // downloads the catalog.
 type Kind = 'all' | 'function' | 'service' | 'collection'
 const KIND_PARAM: Record<Kind, string> = { all: '', function: 'recipes', service: 'services', collection: 'collections' }
-const KIND_NAME: Record<ServiceKind, string> = { arcgis: 'ArcGIS service', portolan: 'GeoParquet' }
+const KIND_NAME: Record<ServiceKind, string> = { arcgis: 'ArcGIS service', portolan: 'Portolan' }
 const kind = ref<Kind>('all')
 const view = ref<'function' | 'service'>('function')
 const abox = ref<number[] | null>(null)
@@ -167,7 +167,7 @@ const showServices = computed(() => !!summary.services && kind.value !== 'functi
 const serviceKinds = computed<ServiceKind[]>(() =>
   kind.value === 'service' ? ['arcgis'] : kind.value === 'collection' ? ['portolan'] : hasCollections ? ['arcgis', 'portolan'] : ['arcgis'])
 const servicesTitle = computed(() =>
-  serviceKinds.value.length > 1 ? 'ArcGIS services and GeoParquet' : serviceKinds.value[0] === 'portolan' ? 'GeoParquet collections' : 'ArcGIS services')
+  serviceKinds.value.length > 1 ? 'ArcGIS services and Portolan collections' : serviceKinds.value[0] === 'portolan' ? 'Portolan collections' : 'ArcGIS services')
 const searching = computed(() => words.value.length > 0)
 
 async function runSearch() {
@@ -308,7 +308,7 @@ watch(order, (fns) => {
         <template v-if="summary.services">
           {{ rows.length }} functions written as recipes, each tested every night, {{ n(summary.services) }} open data
           ArcGIS services from {{ n(summary.publishers) }} cities, counties, states and agencies<template v-if="hasCollections">,
-          and {{ n(summary.collections) }} GeoParquet collections from {{ n(summary.collection_publishers) }} publishers
+          and {{ n(summary.collections) }} collections from {{ n(summary.collection_publishers) }} publishers
           in <a href="https://portolan-sdi.org/" target="_blank" rel="noopener">Portolan</a> catalogs</template>. All of them run in DuckDB.
         </template>
         <template v-else>{{ rows.length }} functions written as recipes, each tested every night.</template>
@@ -317,7 +317,7 @@ watch(order, (fns) => {
         <input
           v-model="query"
           type="search"
-          :placeholder="summary.services ? `Search functions, ArcGIS services${hasCollections ? ' and GeoParquet' : ''}, e.g. parcels, bridges, flood zones` : 'Search names, sources, columns…'"
+          :placeholder="summary.services ? `Search functions, ArcGIS services${hasCollections ? ' and Portolan collections' : ''}, e.g. parcels, bridges, flood zones` : 'Search names, sources, columns…'"
           aria-label="Search the catalog"
         />
         <div v-if="summary.services" class="kinds" role="group" aria-label="Show">
@@ -329,7 +329,7 @@ watch(order, (fns) => {
             <span class="swatch arcgis" />ArcGIS services <span class="n">{{ n(summary.services) }}</span>
           </button>
           <button v-if="hasCollections" type="button" :aria-pressed="kind === 'collection'" @click="kind = 'collection'">
-            <span class="swatch portolan" />GeoParquet <span class="n">{{ n(summary.collections) }}</span>
+            <span class="swatch portolan" />Portolan <span class="n">{{ n(summary.collections) }}</span>
           </button>
         </div>
       </div>
@@ -394,7 +394,7 @@ watch(order, (fns) => {
             @click="openService(s, true)"
           >
             <span class="name">{{ s.title }}</span>
-            <span class="badges"><span :class="['badge', s.kind]">{{ KIND_NAME[s.kind] }}</span><span class="pub">{{ s.publisher }}</span></span>
+            <span class="badges"><span :class="['badge', s.kind]">{{ KIND_NAME[s.kind] }}</span><span v-if="s.service_type === 'Table'" class="badge table">Table</span><span class="pub">{{ s.publisher }}</span></span>
           </button>
         </section>
       </nav>
@@ -404,7 +404,7 @@ watch(order, (fns) => {
       <template v-if="view === 'service' && service">
         <article>
           <header>
-            <p class="badges"><span :class="['badge', service.kind]">{{ KIND_NAME[service.kind] }}</span></p>
+            <p class="badges"><span :class="['badge', service.kind]">{{ KIND_NAME[service.kind] }}</span><span v-if="service.service_type === 'Table'" class="badge table" title="A table without geometry: no map, and a bbox can't select its rows">Table</span></p>
             <h1>{{ service.title }}</h1>
             <p class="source">{{ service.publisher }}</p>
           </header>
@@ -600,6 +600,7 @@ watch(order, (fns) => {
 .badge.recipe { color: var(--recipe); background: var(--recipe-soft); }
 .badge.arcgis { color: var(--arcgis); background: var(--arcgis-soft); }
 .badge.portolan { color: var(--portolan); background: var(--portolan-soft); }
+.badge.table { color: var(--vp-c-text-2); background: var(--vp-c-default-soft); margin-left: 4px; }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; vertical-align: 0; }
 .swatch.recipe { background: var(--recipe); }
 .swatch.arcgis { background: var(--arcgis); }

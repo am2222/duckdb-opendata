@@ -36,7 +36,7 @@ COLUMNS = {
     "keywords": "VARCHAR[]", "license": "VARCHAR", "license_url": "VARCHAR", "producer": "VARCHAR",
     "publisher": "VARCHAR", "catalog_id": "VARCHAR", "catalog_title": "VARCHAR", "catalog_url": "VARCHAR",
     "catalog_kind": "VARCHAR", "extent": "DOUBLE[]", "crs": "VARCHAR", "size": "BIGINT", "pmtiles_url": "VARCHAR",
-    "thumbnail_url": "VARCHAR", "updated": "TIMESTAMP",
+    "thumbnail_url": "VARCHAR", "updated": "TIMESTAMP", "geometry": "BOOLEAN",
 }
 
 _HEADER = """\
@@ -94,6 +94,24 @@ def _producer(collection: dict[str, Any]) -> str | None:
     return str(providers[0]["name"]) if providers else None
 
 
+WORLD = [-180.0, -90.0, 180.0, 90.0]
+
+
+def has_geometry(collection: dict[str, Any]) -> bool:
+    """False for a table: its columns listed (the table extension), none of them a geometry, and the whole world for
+    an extent. A collection that lists its columns but has a real extent keeps its geometry: some leave it out."""
+    columns = collection.get("table:columns")
+    if not isinstance(columns, list) or not columns:
+        return True
+    for c in columns:
+        if isinstance(c, dict) and any("geom" in str(c.get(k) or "").lower() for k in ("name", "type")):
+            return True
+    try:
+        return [float(v) for v in collection["extent"]["spatial"]["bbox"][0][:4]] != WORLD
+    except (KeyError, IndexError, TypeError, ValueError):
+        return True
+
+
 def collection_row(url: str, collection: dict[str, Any]) -> dict[str, Any] | None:
     """A snapshot row for a collection with a GeoParquet, or None."""
     found = data_asset(collection)
@@ -108,18 +126,21 @@ def collection_row(url: str, collection: dict[str, Any]) -> dict[str, Any] | Non
     keywords = [str(k) for k in collection.get("keywords") or [] if isinstance(k, str)]
     keywords = list(dict.fromkeys(k for k in keywords if k.lower() not in FORMAT_WORDS))
     size = data.get("file:size")
+    geometry = has_geometry(collection)
     return {
         "collection_url": url, "data_url": resolve(url, str(data["href"])),
         "title": str(collection.get("title") or collection.get("id") or ""),
         "description": (str(collection.get("description") or "")[:2000] or None),
         "keywords": keywords, "license": collection.get("license") or None,
         "license_url": resolve(url, license_link["href"]) if license_link and license_link.get("href") else None,
-        "producer": _producer(collection), "extent": _lonlat_bbox(collection),
+        # a table has no area: the whole world it gives would put it in every search by bbox
+        "producer": _producer(collection), "extent": _lonlat_bbox(collection) if geometry else None,
         "crs": data.get("proj:code") or collection.get("proj:code") or None,
         "size": int(size) if isinstance(size, (int, float)) else None,
         "pmtiles_url": resolve(url, pmtiles["href"]) if pmtiles and pmtiles.get("href") else None,
         "thumbnail_url": resolve(url, thumbnail["href"]) if thumbnail and thumbnail.get("href") else None,
         "updated": data.get("updated") or collection.get("updated") or None,
+        "geometry": geometry,
     }
 
 

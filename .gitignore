@@ -28,3 +28,6 @@ docs/.vitepress/catalog-arcgis.json
 
 # browser screenshots from local docs checks
 .playwright-mcp/
+
+# written by `opendata catalog` from the Portolan snapshot
+docs/public/globe/collections.json

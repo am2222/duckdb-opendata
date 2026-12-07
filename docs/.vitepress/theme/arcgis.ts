@@ -24,6 +24,8 @@ export type Service = {
   bbox: (number | null)[] | null
   tags: string[]
   score: number | null
+  /** what the data is: an ArcGIS service's type, or GeoParquet, or Table for a Portolan collection without geometry */
+  service_type: string | null
 }
 
 export const RESULTS = 60
@@ -53,8 +55,17 @@ export async function searchServices(query: string, bbox: number[] | null, kinds
   const call = kinds.length === 1
     ? `opendata_search(${literal(query)}, bbox := ${box}, kind := ${literal(kinds[0])}, k := ${RESULTS})`
     : `opendata_search(${literal(query)}, bbox := ${box}, k := 1000000)`
-  return (await rows(conn, `SELECT kind, title, publisher, url, example, description, license, attribution, docs, bbox, tags, score
+  const found = (await rows(conn, `SELECT kind, title, publisher, url, example, description, license, attribution, docs, bbox, tags, score
     FROM ${call} WHERE kind <> 'function' LIMIT ${RESULTS}`)) as Service[]
+  // the kind of data (an ArcGIS service's type, GeoParquet, or Table) is the catalog's, not the search's. A query of
+  // its own: DuckDB-WASM fails one that joins the search with the catalog ("called without active transaction")
+  const urls = found.filter((s) => s.kind === 'portolan').map((s) => literal(s.url))
+  if (urls.length) {
+    const types = new Map((await rows(conn, `SELECT url, service_type FROM 'catalog.parquet' WHERE url IN (${urls.join(', ')})`))
+      .map((r) => [r.url as string, r.service_type as string]))
+    for (const s of found) s.service_type = types.get(s.url) ?? null
+  }
+  return found
 }
 
 /** The `bbox` a link gives (?bbox=w,s,e,n), when it is a valid one. */

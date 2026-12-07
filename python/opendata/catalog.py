@@ -10,6 +10,7 @@ serves the result, which opendata_search() and the docs' catalog page read.
 from __future__ import annotations
 
 import collections
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -429,11 +430,35 @@ def portolan_rows(collections_file: Path, catalogs: dict[str, dict[str, Any]]) -
             "example": f"FROM opendata_portolan({_sql_text(url)}, max_features := 100);", "tags": tags, "bbox": bbox,
             "license": license_ or entry.get("license") or c["license_url"] or c["license"],
             "attribution": c["producer"] if c["producer"] and c["producer"] != publisher else None,
-            "docs": browser_link(url), "item": None, "service_type": "GeoParquet", "modified": c["updated"],
+            # a table (no geometry: statistics, registers) or geometry; snapshots before the flag hold geometry
+            "docs": browser_link(url), "item": None,
+            "service_type": "GeoParquet" if c.get("geometry", True) is not False else "Table", "modified": c["updated"],
             "terms": search_terms("", c["title"] or "", tags,
                                   " ".join(x for x in (c["description"], publisher, c["catalog_title"]) if x), []),
         })
     return rows
+
+
+GLOBE_CELL = 0.2  # degrees, as docs/scripts/globe_points.py grids the ArcGIS services
+GLOBE_MAX_SPAN = 5  # degrees: a wider extent is a state or a country, with no place to put a dot
+
+
+def globe_collections(collections_file: Path, catalogs: dict[str, dict[str, Any]], out: Path) -> int:
+    """The home page globe's Portolan dots: each cell (GLOBE_CELL degrees) holding the centre of a collection's extent,
+    weighted by how many. Tables, and collections as wide as a state or a country, have no place on it."""
+    cells: dict[tuple[int, int], int] = {}
+    placed = 0
+    for row in portolan_rows(collections_file, catalogs):
+        b = row["bbox"]
+        if row["service_type"] == "Table" or not b or b[2] - b[0] >= GLOBE_MAX_SPAN or b[3] - b[1] >= GLOBE_MAX_SPAN:
+            continue
+        key = (round((b[0] + b[2]) / 2 / GLOBE_CELL), round((b[1] + b[3]) / 2 / GLOBE_CELL))
+        cells[key] = cells.get(key, 0) + 1
+        placed += 1
+    flat = [v for (x, y), n in sorted(cells.items(), key=lambda c: -c[1]) for v in (x, y, n)]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"cell": GLOBE_CELL, "collections": placed, "points": flat}, separators=(",", ":")))
+    return placed
 
 
 def build_catalog(recipe_paths: list[Path], out: Path, services: Path | None = None,

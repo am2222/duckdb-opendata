@@ -72,5 +72,6 @@ to date is better added to the registry itself, where every Portolan tool finds 
   has it.
 - **Licenses.** A collection's `license` is often `other`, with a link to the terms: the catalog shows the link.
   Mirrors (copies of another portal's data) keep the original publisher's terms: read them before using the data.
-- **Tables without geometry.** Some collections are plain tables (statistics, inspections). `opendata_portolan`
-  reads them too; a `bbox` on one is an error.
+- **Tables without geometry.** Some collections are plain tables (statistics, inspections): the catalog marks them
+  Table, from the columns their collection lists and its whole-world extent, and gives them no area, so a search by
+  `bbox` doesn't find them everywhere. `opendata_portolan` reads them too; a `bbox` on one is an error.
