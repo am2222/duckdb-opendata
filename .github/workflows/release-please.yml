@@ -4,10 +4,16 @@ on:
   push:
     branches:
       - main
+  # Opens (or updates) the community-extensions PR for a release that already exists, e.g. one whose run was stopped
+  # before it got there.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, e.g. v0.2.0"
+        required: true
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: one would cancel (or drop) the run of the release commit when another push lands right after
+# it, and that run is the only one that knows it created the release. That happened to v0.2.0.
 
 permissions:
   contents: write
@@ -25,6 +31,7 @@ permissions:
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -45,7 +52,10 @@ jobs:
   community-extensions-pr:
     name: Open community-extensions PR
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    # always(): when started by hand, release-please is skipped, which would otherwise skip this job too
+    if: >-
+      always() && (needs.release-please.outputs.release_created == 'true'
+      || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -54,10 +64,26 @@ jobs:
       UPSTREAM: duckdb/community-extensions
       FORK: am2222/community-extensions
       EXT_NAME: opendata
-      VERSION: ${{ needs.release-please.outputs.version }}
-      TAG: ${{ needs.release-please.outputs.tag_name }}
-      SHA: ${{ needs.release-please.outputs.sha }}
     steps:
+      # TAG, VERSION and SHA for the steps below: release-please's, or those of the tag given by hand
+      - name: The release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          NEW_TAG: ${{ needs.release-please.outputs.tag_name }}
+          NEW_VERSION: ${{ needs.release-please.outputs.version }}
+          NEW_SHA: ${{ needs.release-please.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            gh release view "$INPUT_TAG" --repo "${{ github.repository }}" --json tagName --jq .tagName
+            tag=$INPUT_TAG version=${INPUT_TAG#v}
+            sha=$(gh api "repos/${{ github.repository }}/commits/$INPUT_TAG" --jq .sha)
+          else
+            tag=$NEW_TAG version=$NEW_VERSION sha=$NEW_SHA
+          fi
+          printf 'TAG=%s\nVERSION=%s\nSHA=%s\n' "$tag" "$version" "$sha" >> "$GITHUB_ENV"
+          echo "$tag ($version) is $sha"
+
       - name: Check for RELEASE_PAT
         run: |
           if [ -z "$GH_TOKEN" ]; then
