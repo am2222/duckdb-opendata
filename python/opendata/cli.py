@@ -171,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
         counts = catalog.build_catalog(recipe_paths(), Path(args.out), services, PUBLISHERS, collections,
                                        PORTOLAN_CATALOGS)
         print(f"wrote {_rel(Path(args.out))}: " + ", ".join(f"{n} {kind}" for kind, n in sorted(counts.items())))
+        if collections.exists():
+            from opendata.portolan import load_catalogs
+
+            globe = DOCS / "public" / "globe" / "collections.json"
+            placed = catalog.globe_collections(collections, load_catalogs(PORTOLAN_CATALOGS), globe)
+            print(f"wrote {_rel(globe)}: {placed} collections on the globe")
         # what the catalog page says before it opens catalog.parquet
         summary = DOCS / ".vitepress" / "catalog-arcgis.json"
         summary.write_text(json.dumps({"services": counts.get("arcgis", 0), "publishers": counts.get("publishers", 0),

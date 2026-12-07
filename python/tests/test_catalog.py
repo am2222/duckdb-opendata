@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 from pathlib import Path
 
 import duckdb
@@ -35,7 +36,8 @@ PORTOLAN_DOCS = {
         {"rel": "child", "href": "./schools/collection.json"}, {"rel": "child", "href": "./sub/catalog.json"},
         {"rel": "child", "href": "./rasters/collection.json"}]},
     f"{STATE}/sub/catalog.json": {"type": "Catalog", "id": "sub", "links": [
-        {"rel": "child", "href": "../schools/collection.json"}, {"rel": "child", "href": "./wells/collection.json"}]},
+        {"rel": "child", "href": "../schools/collection.json"}, {"rel": "child", "href": "./wells/collection.json"},
+        {"rel": "child", "href": "./visits/collection.json"}]},
     f"{STATE}/schools/collection.json": {
         "type": "Collection", "id": "schools", "title": "Public schools", "description": "Every public school",
         "keywords": ["Education", "GeoParquet", "PMTiles"], "license": "CC-BY-4.0",
@@ -52,6 +54,12 @@ PORTOLAN_DOCS = {
         "extent": {"spatial": {"bbox": [[-80.0, 35.0, -77.0, 36.5]]}},
         "links": [{"rel": "license", "href": "https://data.example.org/terms"}],
         "assets": {"wells": {"href": "wells.parquet", "type": "application/vnd.apache.parquet"}}},
+    # a table: its columns listed, none a geometry, and the whole world for an extent
+    f"{STATE}/sub/visits/collection.json": {
+        "type": "Collection", "id": "visits", "title": "Park visitors", "license": "CC0-1.0",
+        "extent": {"spatial": {"bbox": [[-180, -90, 180, 90]]}}, "links": [],
+        "table:columns": [{"name": "year", "type": "int32"}, {"name": "visitors", "type": "int64"}],
+        "assets": {"data": {"href": "visits.parquet", "type": "application/vnd.apache.parquet"}}},
     f"{STATE}/rasters/collection.json": {
         "type": "Collection", "id": "rasters", "title": "Elevation", "extent": {},
         "links": [{"rel": "child", "href": "./2018/catalog.json"}],  # its partitions: not followed
@@ -117,13 +125,13 @@ def built(tmp_path_factory) -> Path:
         "down": {"url": "https://down.example.org/catalog.json"},
     }}))
     logged: list[str] = []
-    assert portolan.snapshot(collections, catalogs, registry=None, get=fake_get, log=logged.append) == 2
+    assert portolan.snapshot(collections, catalogs, registry=None, get=fake_get, log=logged.append) == 3
     assert any("down: https://down.example.org/catalog.json can't be read" in line for line in logged)
 
     out = tmp / "catalog.parquet"
     counts = catalog.build_catalog(recipe_paths(), out, services, publishers, collections, catalogs)
     assert counts["arcgis"] == 4 and counts["publishers"] == 3 and counts["function"] > 20
-    assert counts["portolan"] == 2 and counts["portolan_publishers"] == 1
+    assert counts["portolan"] == 3 and counts["portolan_publishers"] == 1
     return out
 
 
@@ -153,8 +161,30 @@ def test_the_portolan_rows(built):
         "Public schools", "Example State", "CC-BY-4.0", "State Department of Education",
         f"opendata_portolan('{url}')", f"FROM opendata_portolan('{url}', max_features := 100);",
         "https://browser.portolan-sdi.org/#/external/data.example.org/state/schools/collection.json", "GeoParquet")
+    # a table: no area, so a search by bbox doesn't find it everywhere
+    assert rows[f"{STATE}/sub/visits/collection.json"][-1] == "Table"
+    assert duckdb.connect().execute("SELECT xmin FROM read_parquet(?) WHERE url = ?",
+                                    [str(built), f"{STATE}/sub/visits/collection.json"]).fetchone()[0] is None
     # a license of `other` gives the license link instead
     assert rows[f"{STATE}/sub/wells/collection.json"][2] == "https://data.example.org/terms"
+
+
+def test_a_table_is_told_from_geometry():
+    world = {"extent": {"spatial": {"bbox": [[-180, -90, 180, 90]]}}}
+    columns = {"table:columns": [{"name": "year", "type": "int32"}]}
+    assert portolan.has_geometry({**world, **columns}) is False
+    assert portolan.has_geometry(world)  # columns not listed: no way to tell
+    # its columns listed without the geometry (210maps does), but a real extent: it has one
+    assert portolan.has_geometry({**columns, "extent": {"spatial": {"bbox": [[-98.8, 29.1, -98.0, 29.7]]}}})
+    assert portolan.has_geometry({**world, "table:columns": [{"name": "geom", "type": "binary"}]})
+
+
+def test_the_globe_has_the_collections_with_a_place(built, tmp_path):
+    out = tmp_path / "collections.json"
+    placed = catalog.globe_collections(built.parent / "portolan.parquet", {}, out)
+    doc = json.loads(out.read_text())
+    # schools and wells, each in its cell; the table has no place
+    assert placed == 2 and doc["collections"] == 2 and sum(doc["points"][2::3]) == 2
 
 
 def test_the_catalog_rows(built):

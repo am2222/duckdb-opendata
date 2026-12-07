@@ -2,27 +2,31 @@
 // The home page globe: every place with a public ArcGIS service (public/globe/services.json, written by
 // docs/scripts/globe_points.py from a harvest of ArcGIS Online), one dot per 0.2° cell, larger where there are more.
 // It turns slowly until it is touched; with reduced motion it stays still. MapLibre loads only on the home page.
-// Clicking a dot opens the catalog's ArcGIS services in that cell.
+// Clicking a dot opens the catalog's ArcGIS services in that cell. The Portolan collections are a second set of dots
+// (public/globe/collections.json, written by `opendata catalog` from the Portolan snapshot), in their own colour.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
 
 type Points = { cell: number; services: number; harvested: string; points: number[] }
+type CollectionPoints = { cell: number; collections: number; points: number[] }
 
 const { isDark } = useData()
 const el = ref<HTMLElement | null>(null)
 const services = ref(0)
+const collections = ref(0)
 const failed = ref(false)
-const hover = ref<{ x: number; y: number; n: number } | null>(null)
+const hover = ref<{ x: number; y: number; n: number; what: 'service' | 'collection' } | null>(null)
 
 // the busiest places (3,000 services or more, about 60 cities) in DuckDB yellow
 // OpenFreeMap's vector tiles drawn as land, water and borders only: the dots are the subject
 const THEME = {
-  light: { land: '#f6f7f4', water: '#d5dee6', border: '#b9c2c9', dot: '#1d1d1b', hot: '#fff100' },
-  dark: { land: '#24272b', water: '#15181b', border: '#3b4046', dot: '#fff100', hot: '#fff100' },
+  light: { land: '#f6f7f4', water: '#d5dee6', border: '#b9c2c9', dot: '#1d1d1b', hot: '#fff100', portolan: '#c2410c' },
+  dark: { land: '#24272b', water: '#15181b', border: '#3b4046', dot: '#fff100', hot: '#fff100', portolan: '#ff8a3d' },
 }
 
 let map: any = null
 let data: GeoJSON.FeatureCollection | null = null
+let collectionData: GeoJSON.FeatureCollection | null = null
 let cell = 0.2
 let spin = 0
 let spinning = false
@@ -66,6 +70,26 @@ function addDots(theme: keyof typeof THEME) {
       'circle-pitch-alignment': 'map',
     },
   })
+  if (!collectionData) return
+  map.addSource('collections', { type: 'geojson', data: collectionData })
+  map.addLayer({
+    id: 'collections', type: 'circle', source: 'collections',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['interpolate', ['linear'], ['sqrt', n], 1, 1.2, 30, 3.5, 120, 6],
+        5, ['interpolate', ['linear'], ['sqrt', n], 1, 3, 30, 9, 120, 16]],
+      'circle-color': c.portolan,
+      'circle-opacity': 0.85,
+      'circle-pitch-alignment': 'map',
+    },
+  })
+}
+
+// [x, y, n, x, y, n, ...] in grid cells, as points; the biggest last, so they are drawn on top
+function dots(points: number[], size: number): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = []
+  for (let i = 0; i < points.length; i += 3)
+    features.push({ type: 'Feature', properties: { n: points[i + 2] }, geometry: { type: 'Point', coordinates: [points[i] * size, points[i + 1] * size] } })
+  return { type: 'FeatureCollection', features: features.reverse() }
 }
 
 async function draw() {
@@ -75,21 +99,28 @@ async function draw() {
     map.once('style.load', () => addDots(theme))
     return
   }
-  const [maplibre, { default: workerUrl }, res] = await Promise.all([
+  const [maplibre, { default: workerUrl }, res, cres] = await Promise.all([
     import('maplibre-gl'),
     import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
     fetch(withBase('/globe/services.json')),
+    // the collections are a build's: a site without the Portolan snapshot has none
+    fetch(withBase('/globe/collections.json')).catch(() => null),
     import('maplibre-gl/dist/maplibre-gl.css'),
   ])
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const p = (await res.json()) as Points
   services.value = p.services
   cell = p.cell
-  const features: GeoJSON.Feature[] = []
-  for (let i = 0; i < p.points.length; i += 3)
-    features.push({ type: 'Feature', properties: { n: p.points[i + 2] }, geometry: { type: 'Point', coordinates: [p.points[i] * p.cell, p.points[i + 1] * p.cell] } })
-  // the biggest last, so they are drawn on top
-  data = { type: 'FeatureCollection', features: features.reverse() }
+  data = dots(p.points, p.cell)
+  if (cres?.ok) {
+    try {
+      const cp = (await cres.json()) as CollectionPoints
+      collections.value = cp.collections
+      collectionData = dots(cp.points, cp.cell)
+    } catch {
+      // no collections file: the services alone
+    }
+  }
 
   maplibre.setWorkerUrl(workerUrl)
   map = new maplibre.Map({
@@ -102,7 +133,7 @@ async function draw() {
     // the page scrolls past the globe: a wheel never zooms it
     scrollZoom: false,
     cooperativeGestures: matchMedia('(pointer: coarse)').matches,
-    attributionControl: { compact: true, customAttribution: 'Services: ArcGIS Online' },
+    attributionControl: { compact: true, customAttribution: 'Services: ArcGIS Online; collections: Portolan' },
     renderWorldCopies: false,
   })
   // a resized page refits the globe, unless someone has zoomed in on it
@@ -116,23 +147,25 @@ async function draw() {
     addDots(theme)
     map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
   })
-  map.on('mousemove', 'services', (e: any) => {
-    const f = e.features?.[0]
-    if (f) hover.value = { x: e.point.x, y: e.point.y, n: f.properties.n }
-    map.getCanvas().style.cursor = 'pointer'
-  })
-  // a dot is a cell centred on its point: the catalog lists the open data services there
-  map.on('click', 'services', (e: any) => {
-    const [x, y] = e.features?.[0]?.geometry?.coordinates ?? []
-    if (typeof x !== 'number') return
-    const h = cell / 2
-    const bbox = [x - h, y - h, x + h, y + h].map((v) => +v.toFixed(4)).join(',')
-    location.href = withBase(`/catalog?bbox=${bbox}`)
-  })
-  map.on('mouseleave', 'services', () => {
-    hover.value = null
-    map.getCanvas().style.cursor = ''
-  })
+  // a dot is a cell centred on its point: the catalog lists the open data services, or the collections, there
+  for (const [layer, what, type] of [['services', 'service', ''], ['collections', 'collection', '&type=collections']] as const) {
+    map.on('mousemove', layer, (e: any) => {
+      const f = e.features?.[0]
+      if (f) hover.value = { x: e.point.x, y: e.point.y, n: f.properties.n, what }
+      map.getCanvas().style.cursor = 'pointer'
+    })
+    map.on('click', layer, (e: any) => {
+      const [x, y] = e.features?.[0]?.geometry?.coordinates ?? []
+      if (typeof x !== 'number') return
+      const h = cell / 2
+      const bbox = [x - h, y - h, x + h, y + h].map((v) => +v.toFixed(4)).join(',')
+      location.href = withBase(`/catalog?bbox=${bbox}${type}`)
+    })
+    map.on('mouseleave', layer, () => {
+      hover.value = null
+      map.getCanvas().style.cursor = ''
+    })
+  }
   for (const ev of ['mousedown', 'touchstart', 'dblclick']) map.on(ev, stop)
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start()
 }
@@ -182,11 +215,13 @@ onBeforeUnmount(() => {
   <figure class="globe">
     <div ref="el" class="map" role="img" :aria-label="services ? `A globe of North America dotted with ${services.toLocaleString('en-US')} public ArcGIS services` : 'A globe of public ArcGIS services'">
       <p v-if="hover" class="tip" :style="{ left: `${hover.x}px`, top: `${hover.y}px` }">
-        {{ hover.n.toLocaleString('en-US') }} service{{ hover.n === 1 ? '' : 's' }}. Click to see the open data ones
+        <template v-if="hover.what === 'service'">{{ hover.n.toLocaleString('en-US') }} service{{ hover.n === 1 ? '' : 's' }}. Click to see the open data ones</template>
+        <template v-else>{{ hover.n.toLocaleString('en-US') }} Portolan collection{{ hover.n === 1 ? '' : 's' }}. Click to see them</template>
       </p>
     </div>
     <figcaption v-if="services">
-      {{ services.toLocaleString('en-US') }} public ArcGIS services, one dot per place.
+      {{ services.toLocaleString('en-US') }} public ArcGIS services, one dot per place<template v-if="collections">,
+      and <span class="key portolan" />{{ collections.toLocaleString('en-US') }} <a :href="withBase('/guide/portolan')">Portolan collections</a></template>.
       <a :href="withBase('/guide/arcgis')">Any of them becomes a function</a>.
     </figcaption>
     <figcaption v-else-if="failed">The globe couldn't load its map. The rest of the page works without it.</figcaption>
@@ -226,6 +261,8 @@ figcaption {
   color: var(--vp-c-text-2);
 }
 figcaption a { color: var(--vp-c-brand-1); text-decoration: underline; text-underline-offset: 2px; }
+.key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; background: #c2410c; vertical-align: 0; }
+:root.dark .key { background: #ff8a3d; }
 .tip {
   position: absolute;
   z-index: 2;
