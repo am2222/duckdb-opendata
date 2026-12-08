@@ -262,10 +262,9 @@ def test_for(service: str, layer: Layer, bbox: list[float], volatile: bool = Fal
         bbox = _shrink(bbox, 0.5)
         count = _count(service, layer.id, bbox)
     test: dict[str, Any] = {"stream": layer.stream, "config": {"bbox": ",".join(map(str, bbox))}}
-    if count == 0:
-        test["min_rows"] = 0  # no features here: the test still proves the query and its columns bind
-        return test
-    test["min_rows"] = 0 if volatile else max(1, count // 2)  # half of today's count catches a broken query
+    # no features here today: the test still proves the query runs. Half of today's count catches a broken query.
+    test["min_rows"] = 0 if volatile or count == 0 else max(1, count // 2)
+    # the column's type holds for an empty result too, so a layer with no features today keeps the check
     test["columns"] = {"geometry": "GEOMETRY"}
     return test
 

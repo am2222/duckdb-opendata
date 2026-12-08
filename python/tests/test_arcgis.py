@@ -166,6 +166,13 @@ def test_volatile_layers_are_tested_without_a_row_floor(monkeypatch):
     assert again["generator"]["volatile"] is True
 
 
+def test_a_layer_without_features_today_keeps_its_geometry_check(monkeypatch):
+    """No warnings today must not drop the check from the recipe, only for the next sync to put it back."""
+    monkeypatch.setattr(arcgis, "_count", lambda *a: 0)
+    test = arcgis.test_for(SERVICE, arcgis.Layer(0, "Warnings", "warnings", "Warnings", "", "esriGeometryPolygon", 1000, "OBJECTID", []), [-1.0, -1.0, 1.0, 1.0])
+    assert test["min_rows"] == 0 and test["columns"] == {"geometry": "GEOMETRY"}
+
+
 def test_a_layer_keeps_its_function_name_across_syncs(monkeypatch, tmp_path, recipe):
     recipe["metadata"]["opendata"]["streams"]["parcels"]["function"] = "demo_lots"
     path = tmp_path / "demo.yaml"

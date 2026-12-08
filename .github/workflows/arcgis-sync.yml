@@ -56,6 +56,10 @@ jobs:
       - uses: peter-evans/create-pull-request@v7
         with:
           branch: bot/arcgis-sync
+          # only the recipes and the header built from them: not the extension build or the sync log the job leaves
+          add-paths: |
+            recipes/**
+            src/include/opendata_macros.hpp
           commit-message: "chore(recipes): sync ArcGIS services"
           title: "chore(recipes): sync ArcGIS services"
           body: |
