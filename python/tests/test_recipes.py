@@ -93,7 +93,7 @@ for path in RECIPES:
 # 60 sec"), gets two more tries a minute apart. Only these errors: anything else fails at once, and a source still
 # failing after the retries fails the run. CI runners share IPs, so they meet quotas a laptop does not.
 TRANSIENT = [
-    r"HTTP -1 ",  # no response: connection, TLS or DNS failure
+    r"opendata: no response ",  # connection, TLS or DNS failure
     r"HTTP 5(02|03|04) ",
     r"HTTP 429 ",
     r'"code": ?(429|503)',  # an error document behind HTTP 200
