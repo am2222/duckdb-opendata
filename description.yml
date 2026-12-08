@@ -1,7 +1,7 @@
 extension:
   name: opendata
   description: Public data sources (APIs, GeoParquet files, ArcGIS services) as table functions, compiled from tested declarative recipes.
-  version: 0.2.1 # x-release-please-version
+  version: 0.2.2 # x-release-please-version
   language: C++
   build: cmake
   license: MIT
