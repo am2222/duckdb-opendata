@@ -91,7 +91,9 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
 A query never comes back empty because a source failed:
 
 - An HTTP error, after DuckDB's retries (`SET http_retries`), raises
-  `opendata: HTTP 503 Service Unavailable from <url>`.
+  `opendata: HTTP 503 Service Unavailable from <url>`. A source that doesn't answer at all raises
+  `opendata: no response <reason> from <url>`; in the browser, that includes a request CORS or a content
+  blocker stopped.
 - An API that answers HTTP 200 with an error body (ArcGIS does) raises `API error: {...}` with that body.
 - With the extension, an error body that asks to come back later (`{"error": {"code": 429}}`, ArcGIS
   Online's per-minute quota) is retried with DuckDB's back-off first.

@@ -22,7 +22,8 @@ static const char *const OPENDATA_MACROS[] = {
        ELSE opendata_bbox(b::GEOMETRY) END;)__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO _opendata_body(r, url) AS
   CASE WHEN _opendata_ok(r) THEN _opendata_text(r)::JSON
-       ELSE error('opendata: HTTP ' || _opendata_status(r) || ' ' || _opendata_reason(r)
+       ELSE error('opendata: ' || CASE WHEN _opendata_status(r) < 0 THEN 'no response'
+                  ELSE 'HTTP ' || _opendata_status(r) END || ' ' || _opendata_reason(r)
                   || ' from ' || url || ': ' || left(coalesce(_opendata_text(r), ''), 300)) END;
 )__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO bts_airports("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE

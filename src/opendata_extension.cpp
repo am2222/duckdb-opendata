@@ -139,6 +139,21 @@ static HttpResult HttpRequestOnce(DatabaseInstance &db, HTTPTransportManager::Se
 	return result;
 }
 
+// DuckDB-WASM reports a request the browser got no response to (a network error, or one blocked by CORS or a
+// content blocker) as HTTP 404 with this reason. It is not the server's 404: retry it like a transport failure, and
+// say what it is.
+static constexpr const char *WASM_NO_RESPONSE = "might be potentially a CORS error";
+
+static bool NoBrowserResponse(HttpResult &result) {
+	if (result.status != 404 || !StringUtil::Contains(result.reason, WASM_NO_RESPONSE)) {
+		return false;
+	}
+	result.status = -1;
+	result.reason = "in the browser: the network failed, or CORS or a content blocker stopped the request (the "
+	                "browser console says which)";
+	return true;
+}
+
 static HttpResult HttpRequest(ClientContext &context, const string &method, const string &url,
                               const HeaderList &extra_headers, const string *body = nullptr) {
 	if (method != "GET" && method != "POST") {
@@ -169,6 +184,9 @@ static HttpResult HttpRequest(ClientContext &context, const string &method, cons
 	HttpResult result;
 	budget.Run([&]() {
 		result = HttpRequestOnce(db, session, method, url, headers, body, budget);
+		if (NoBrowserResponse(result)) {
+			return HTTPRetryDecision::Retry();
+		}
 		if (result.status != 200) {
 			return HTTPRetryDecision::Failure();
 		}

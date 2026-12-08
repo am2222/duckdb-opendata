@@ -659,7 +659,8 @@ def runtime_sql(runtime: int = RUNTIME) -> str:
         bbox_sql(runtime),
         "CREATE OR REPLACE MACRO _opendata_body(r, url) AS\n"
         "  CASE WHEN _opendata_ok(r) THEN _opendata_text(r)::JSON\n"
-        "       ELSE error('opendata: HTTP ' || _opendata_status(r) || ' ' || _opendata_reason(r)\n"
+        "       ELSE error('opendata: ' || CASE WHEN _opendata_status(r) < 0 THEN 'no response'\n"
+        "                  ELSE 'HTTP ' || _opendata_status(r) END || ' ' || _opendata_reason(r)\n"
         "                  || ' from ' || url || ': ' || left(coalesce(_opendata_text(r), ''), 300)) END;",
     ]
     return "\n".join(out) + "\n"
