@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.2](https://github.com/am2222/duckdb-opendata/compare/v0.2.1...v0.2.2) (2026-12-08)
+
+
+### Features
+
+* **docs:** show Portolan collections on the home page globe ([8e917c4](https://github.com/am2222/duckdb-opendata/commit/8e917c47dbfa0e8de8f803dce4e854bba8f3dd80))
+* **portolan:** add opendata_portolan and search Portolan collections ([#35](https://github.com/am2222/duckdb-opendata/issues/35)) ([4d3753b](https://github.com/am2222/duckdb-opendata/commit/4d3753b5cc2e5a36fe0fa39a3226e41db6f6f010))
+* **portolan:** mark collections without geometry as tables in the catalog ([8e917c4](https://github.com/am2222/duckdb-opendata/commit/8e917c47dbfa0e8de8f803dce4e854bba8f3dd80))
+* **search:** rank Portolan collections beside functions and ArcGIS services ([4d3753b](https://github.com/am2222/duckdb-opendata/commit/4d3753b5cc2e5a36fe0fa39a3226e41db6f6f010))
+
+
+### Bug Fixes
+
+* **arcgis:** keep geometry check for layers with no features today ([#40](https://github.com/am2222/duckdb-opendata/issues/40)) ([e2e4fd8](https://github.com/am2222/duckdb-opendata/commit/e2e4fd83b686fc43a9873965ef2dc477afe5f81f))
+* catalog layer picker, weekly check on ArcGIS Online, and the community PR for an existing release ([#33](https://github.com/am2222/duckdb-opendata/issues/33)) ([4913d7c](https://github.com/am2222/duckdb-opendata/commit/4913d7c588efe83f2b39507cecf66b16190a283d))
+* **catalog:** never give up on ArcGIS Online servers in the service check ([4913d7c](https://github.com/am2222/duckdb-opendata/commit/4913d7c588efe83f2b39507cecf66b16190a283d))
+* **docs:** disable ETag checks globally for DuckDB-WASM Portolan reads ([#36](https://github.com/am2222/duckdb-opendata/issues/36)) ([50e1ee6](https://github.com/am2222/duckdb-opendata/commit/50e1ee6a79ea9d23b8be93012ae58e999a2ff47e))
+* **docs:** handle geometries with a CRS in DuckDB-WASM samples ([#38](https://github.com/am2222/duckdb-opendata/issues/38)) ([7bd1b73](https://github.com/am2222/duckdb-opendata/commit/7bd1b73ecd73cd57683c438f2e0f2383b53d93a2))
+* **docs:** read Parquet before spatial loads in DuckDB-WASM ([8e917c4](https://github.com/am2222/duckdb-opendata/commit/8e917c47dbfa0e8de8f803dce4e854bba8f3dd80))
+* **wasm:** report and retry requests the browser got no response to ([#41](https://github.com/am2222/duckdb-opendata/issues/41)) ([5252b7c](https://github.com/am2222/duckdb-opendata/commit/5252b7ccebf3364e0ddf67251eb5efd999c14ec5))
+
 ## [0.2.1](https://github.com/am2222/duckdb-opendata/compare/v0.2.0...v0.2.1) (2026-12-06)
 
 
