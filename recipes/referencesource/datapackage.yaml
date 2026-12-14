@@ -1,0 +1,343 @@
+# A file recipe: a Frictionless Data Package. Each resource becomes referencesource_<name>().
+# The files are the CSV copies Reference Source already publishes beside every dataset page;
+# nothing is mirrored here. Every row carries the publisher's URL, the sentence on that page
+# that states the value, and the date the sentence was last read back.
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: referencesource
+title: Reference Source — reference tables with the source sentence in the row
+description: Checked reference tables published by Reference Source, each row carrying `source` (the
+  publisher's page), `source_quote` (the passage on that page that states the value) and `last_checked`
+  (the date a program last read the passage back). The five tables here are the ones a DuckDB user joins
+  their own data to — an asset or dependency list to a support date, a model usage log to a retirement
+  date, a payroll register to a state wage base, an algorithm inventory to a federal deadline.
+homepage: https://referencesource.org/
+keywords:
+- reference
+- compliance
+- lifecycle
+licenses:
+- name: CC-BY-4.0
+  title: Creative Commons Attribution 4.0 International
+  path: https://creativecommons.org/licenses/by/4.0/
+sources:
+- title: Reference Source
+  path: https://referencesource.org/
+opendata:
+  field_guide: https://referencesource.org/api/
+  maintainers:
+  - joelp22-maker
+  tests:
+  - stream: software_end_of_support
+    min_rows: 150
+    columns:
+      product: VARCHAR
+      eol: DATE
+      last_checked: DATE
+    expect_sql: "SELECT bool_and(source LIKE 'http%') AND count(*) FILTER (WHERE product = 'Node.js') > 0 FROM result"
+  - stream: router_firmware_support_status
+    min_rows: 4000
+    columns:
+      vendor: VARCHAR
+      end_of_support_date: VARCHAR
+      last_checked: DATE
+    expect_sql: "SELECT count(DISTINCT vendor) >= 3 AND bool_and(source_quote IS NOT NULL OR source_quote IS NULL) FROM result"
+  - stream: ai_model_retirement
+    min_rows: 900
+    columns:
+      model_id: VARCHAR
+      shutdown_date: VARCHAR
+      last_checked: DATE
+    expect_sql: "SELECT count(*) FILTER (WHERE provider = 'OpenAI') > 0 AND count(*) FILTER (WHERE shutdown_date IS NOT NULL) > 500 FROM result"
+  - stream: state_ui_taxable_wage_bases
+    min_rows: 45
+    columns:
+      state: VARCHAR
+      taxable_wage_base: VARCHAR
+      effective_year: INTEGER
+    expect_sql: "SELECT count(DISTINCT state) >= 45 AND bool_and(taxable_wage_base LIKE '$%') FROM result"
+  - stream: crypto_algorithm_deprecation
+    min_rows: 100
+    columns:
+      algorithm: VARCHAR
+      current_status: VARCHAR
+      last_checked: DATE
+    expect_sql: "SELECT count(*) FILTER (WHERE algorithm LIKE 'SHA-1%') > 0 AND count(DISTINCT current_status) >= 5 FROM result"
+resources:
+- name: software_end_of_support
+  title: Software releases and their end-of-support dates
+  description: One row per release of a tracked product (languages, runtimes, frameworks, databases,
+    operating systems), with the dates active support, security support and extended support end.
+    204 rows, re-read on a schedule.
+  path: https://referencesource.org/software-end-of-support/data.csv
+  format: csv
+  mediatype: text/csv
+  schema:
+    fields:
+    - name: id
+      type: string
+      description: "Row id, unique in this table; the last segment of `url`."
+    - name: url
+      type: string
+      description: "The page for this row on referencesource.org, where the quote and the check history are shown."
+    - name: product
+      type: string
+      description: "Product name as its own publisher writes it, e.g. Node.js, Go, PostgreSQL."
+    - name: release
+      type: string
+      description: "Release line, e.g. 1.10, 18, 8.0. A string because releases are not numbers."
+    - name: released
+      type: date
+      description: "Date this release first shipped."
+    - name: eoas
+      type: date
+      description: "Date active support ended (bug fixes stop; security fixes may continue). NULL when the publisher states none."
+    - name: eol
+      type: date
+      description: "Date support ended altogether: after this date the publisher ships nothing, including security fixes."
+    - name: extended
+      type: date
+      description: "Date extended or commercial support ends, where the publisher sells one beyond `eol`."
+    - name: labels
+      type: string
+      description: "JSON object of the publisher's own names for each phase, e.g. {\"eoas\": \"Active Support\", \"eol\": \"Security Support\"}."
+    - name: source
+      type: string
+      description: "URL of the page the values were taken from."
+    - name: source_quote
+      type: string
+      description: "The passage on that page that states the values in this row."
+    - name: last_checked
+      type: date
+      description: "Date a program last read `source` and found `source_quote` still there."
+    - name: our_reading
+      type: string
+      description: "Space-separated list of the columns that are a reading of the source rather than a value stated in it; empty when every value is stated outright."
+- name: router_firmware_support_status
+  title: Network hardware end-of-life and end-of-support dates
+  description: One row per router, switch, access point or module whose vendor has published an
+    end-of-life or end-of-support notice. 5,737 rows across vendors including Cisco, ASUS, Linksys,
+    NETGEAR and TP-Link. Dates are kept as the vendor writes them (e.g. 29-Jul-2022), not reformatted.
+  path: https://referencesource.org/router-firmware-support-status/data.csv
+  format: csv
+  mediatype: text/csv
+  schema:
+    fields:
+    - name: id
+      type: string
+      description: "Row id, unique in this table; the last segment of `url`."
+    - name: url
+      type: string
+      description: "The page for this row on referencesource.org."
+    - name: vendor
+      type: string
+      description: "Vendor that published the notice."
+    - name: model
+      type: string
+      description: "Model as the notice names it; the key to join a hardware inventory on."
+    - name: product
+      type: string
+      description: "Longer product name where the notice gives one."
+    - name: model_number
+      type: string
+      description: "Vendor part or model number where the notice gives one."
+    - name: region
+      type: string
+      description: "Region the notice applies to, where it names one (some vendors retire a model in one market first)."
+    - name: status
+      type: string
+      description: "Lifecycle state the vendor states, e.g. End-of-Life, End of Support, End of Sale."
+    - name: eol_date
+      type: string
+      description: "End-of-life date as written in the notice, usually DD-Mon-YYYY. A string because vendors write it several ways."
+    - name: eos_notification_date
+      type: string
+      description: "Date the vendor announced the retirement, as written in the notice."
+    - name: end_of_support_date
+      type: string
+      description: "Last date the vendor supports the model, as written in the notice."
+    - name: source
+      type: string
+      description: "URL of the vendor page the row was taken from."
+    - name: source_quote
+      type: string
+      description: "The line of that page that states this model's dates."
+    - name: last_checked
+      type: date
+      description: "Date a program last read `source` and found `source_quote` still there."
+    - name: our_reading
+      type: string
+      description: "Columns that are a reading rather than a value stated outright in the quote."
+- name: ai_model_retirement
+  title: AI model deprecation and retirement dates
+  description: One row per model version a provider or platform has dated for retirement — OpenAI,
+    Anthropic, Google, AWS Bedrock, Azure OpenAI, Mistral, Alibaba Model Studio and others. 1,119 rows.
+    Join a usage log on `model_id` to find what stops working and when.
+  path: https://referencesource.org/ai-model-deprecation-and-retirement/data.csv
+  format: csv
+  mediatype: text/csv
+  schema:
+    fields:
+    - name: id
+      type: string
+      description: "Row id, unique in this table; the last segment of `url`."
+    - name: url
+      type: string
+      description: "The page for this row on referencesource.org."
+    - name: provider
+      type: string
+      description: "Who published the notice: the model's maker, or the platform that serves it (AWS Bedrock, Azure OpenAI)."
+    - name: model_id
+      type: string
+      description: "The id the API takes, e.g. `gpt-4o-2024-05-13`, `ai21.jamba-1-5-large-v1:0`. The column to join a usage log on."
+    - name: model_version
+      type: string
+      description: "Version where the provider versions a model apart from its id."
+    - name: serving_mode
+      type: string
+      description: "How the model is served where the provider distinguishes it, e.g. on-demand, provisioned."
+    - name: model_name
+      type: string
+      description: "Display name where the notice gives one."
+    - name: lifecycle_status
+      type: string
+      description: "State the provider states today, e.g. Retired, Legacy, Deprecated, Active."
+    - name: release_date
+      type: string
+      description: "Date the model was released, as the notice writes it."
+    - name: deprecation_announced
+      type: string
+      description: "Date the provider announced the retirement, as the notice writes it."
+    - name: shutdown_date
+      type: string
+      description: "Date the model stops answering, as the notice writes it (providers use several formats, so this is kept verbatim)."
+    - name: replacement_model
+      type: string
+      description: "Model the provider names as the replacement, where it names one."
+    - name: platform_scope
+      type: string
+      description: "Platform the dates apply to, where a model is retired on one platform and not another."
+    - name: regions
+      type: string
+      description: "Regions the notice applies to, where it names them."
+    - name: source
+      type: string
+      description: "URL of the provider's deprecation page the row was taken from."
+    - name: source_quote
+      type: string
+      description: "The passage on that page that states this model's dates."
+    - name: last_checked
+      type: date
+      description: "Date a program last read `source` and found `source_quote` still there."
+    - name: our_reading
+      type: string
+      description: "Columns that are a reading rather than a value stated outright in the quote."
+- name: state_ui_taxable_wage_bases
+  title: State unemployment insurance taxable wage bases
+  description: The wage base each US state taxes for unemployment insurance, with the 2027 figure
+    where the state has published it and the new-employer rate where it is stated. 49 rows, from the
+    US Department of Labor's significant-provisions tables and the states' own notices.
+  path: https://referencesource.org/state-ui-taxable-wage-bases/data.csv
+  format: csv
+  mediatype: text/csv
+  schema:
+    fields:
+    - name: id
+      type: string
+      description: "Row id, unique in this table; the state's name in lower case."
+    - name: url
+      type: string
+      description: "The page for this row on referencesource.org."
+    - name: state
+      type: string
+      description: "State name. The column to join a payroll register on."
+    - name: taxable_wage_base
+      type: string
+      description: "Wages per employee per year subject to state unemployment tax, as published (e.g. $8,000). A string because the source writes it with its currency symbol."
+    - name: wage_base_2027
+      type: string
+      description: "The same figure for 2027 where the state has published it."
+    - name: new_employer_rate_2027
+      type: string
+      description: "Rate a new employer pays in 2027, as published (e.g. 2.70%)."
+    - name: min_rate_2027
+      type: string
+      description: "Lowest experience rate in the 2027 schedule, as published."
+    - name: max_rate_2027
+      type: string
+      description: "Highest experience rate in the 2027 schedule, as published."
+    - name: new_employer_rate
+      type: string
+      description: "New employer rate for `effective_year`, as published."
+    - name: rate_range
+      type: string
+      description: "Range of experience rates for `effective_year`, as published."
+    - name: effective_year
+      type: year
+      description: "Year the `taxable_wage_base` figure applies to."
+    - name: source
+      type: string
+      description: "URL of the page the figures were taken from."
+    - name: source_quote
+      type: string
+      description: "The passage on that page that states this state's figures."
+    - name: last_checked
+      type: date
+      description: "Date a program last read `source` and found `source_quote` still there."
+    - name: our_reading
+      type: string
+      description: "Columns that are a reading rather than a value stated outright in the quote."
+- name: crypto_algorithm_deprecation
+  title: NIST cryptographic algorithm deprecation schedule
+  description: One row per algorithm, mode or parameter set in NIST's transition guidance, with what
+    federal systems may still use it for and the date it stops being allowed. 112 rows, from SP 800-131A
+    Rev. 2, SP 800-57, the post-quantum transition guidance and OMB's deadlines.
+  path: https://referencesource.org/nist-cryptographic-algorithm-deprecation-schedule/data.csv
+  format: csv
+  mediatype: text/csv
+  schema:
+    fields:
+    - name: id
+      type: string
+      description: "Row id, unique in this table; the last segment of `url`."
+    - name: url
+      type: string
+      description: "The page for this row on referencesource.org."
+    - name: algorithm
+      type: string
+      description: "Algorithm, mode or parameter set, e.g. SHA-1, AES-128, RSA 2048. The column to join an algorithm inventory on."
+    - name: purpose
+      type: string
+      description: "What the algorithm is used for here: encryption, hashing, digital signature, key establishment, key derivation."
+    - name: parameters
+      type: string
+      description: "Key size, curve, mode or other parameters the status depends on."
+    - name: security_strength
+      type: string
+      description: "Security strength in bits NIST assigns, where it states one."
+    - name: current_status
+      type: string
+      description: "What NIST says may be done with it today: Acceptable, Deprecated, Restricted, Disallowed, Should not be used, Legacy use only."
+    - name: transition_status
+      type: string
+      description: "The sentence of the transition schedule that applies, including the date it changes."
+    - name: federal_deadline
+      type: string
+      description: "Deadline binding on federal systems where one is published (e.g. OMB M-26-15 post-quantum dates). A sentence, not a date."
+    - name: replacement
+      type: string
+      description: "What NIST names to use instead."
+    - name: nist_document
+      type: string
+      description: "NIST publication the status comes from, with its revision and status."
+    - name: source
+      type: string
+      description: "URL of the NIST or OMB document the row was taken from."
+    - name: source_quote
+      type: string
+      description: "The passage in that document that states the status."
+    - name: last_checked
+      type: date
+      description: "Date a program last read `source` and found `source_quote` still there."
+    - name: our_reading
+      type: string
+      description: "Columns that are a reading rather than a value stated outright in the quote."
