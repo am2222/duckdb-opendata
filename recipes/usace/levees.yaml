@@ -684,6 +684,8 @@ metadata:
       config:
         bbox: -90.3,29.85,-89.9,30.1
       min_rows: 0
+      columns:
+        geometry: GEOMETRY
     - stream: pipes
       config:
         bbox: -90.3,29.85,-89.9,30.1
@@ -700,10 +702,14 @@ metadata:
       config:
         bbox: -90.3,29.85,-89.9,30.1
       min_rows: 0
+      columns:
+        geometry: GEOMETRY
     - stream: berms
       config:
         bbox: -90.3,29.85,-89.9,30.1
       min_rows: 0
+      columns:
+        geometry: GEOMETRY
     - stream: leveed_areas
       config:
         bbox: -90.3,29.85,-89.9,30.1

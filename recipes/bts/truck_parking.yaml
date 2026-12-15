@@ -48,6 +48,8 @@ metadata:
       config:
         bbox: -95.6,29.6,-95.2,29.9
       min_rows: 0
+      columns:
+        geometry: GEOMETRY
     tags:
     - transportation
     - freight
