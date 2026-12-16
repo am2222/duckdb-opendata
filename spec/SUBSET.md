@@ -15,7 +15,7 @@ The compiler supports the components below and **refuses** anything else with an
 | `BasicHttpAuthenticator` | `username`, `password` from config → `Authorization: Basic base64(username:password)` | as above; the username need not be secret; no username, no header |
 | `NoAuth` | | |
 | `DefaultPaginator` | `OffsetIncrement`, `PageIncrement` with `page_size`; `RequestOption` into `request_parameter` | stops at the first page shorter than `page_size` (Airbyte's rule) |
-| `RecordSelector` + `DpathExtractor` | `field_path` of plain keys | no wildcards, no `record_filter` |
+| `RecordSelector` + `DpathExtractor` | `field_path` of plain keys | no wildcards, no `record_filter`; `null` at the path is no records |
 | `DpathFlattenFields` | `field_path` | lifts e.g. GeoJSON `properties` to columns |
 | `InlineSchemaLoader` | `properties` → columns | string→VARCHAR, integer→BIGINT, number→DOUBLE, boolean→BOOLEAN, object/array→JSON; `{type: object, format: geojson}`→GEOMETRY |
 | `DefaultErrorHandler` | `HttpResponseFilter` with `action: FAIL` and `predicate: "{{ 'key' in response }}"` | retries are DuckDB's (`http_retries`, back-off, 429/503 honoured); `max_retries` is kept for Airbyte and ignored here |
@@ -71,6 +71,7 @@ whose resources DuckDB reads in place. Each resource becomes `<name>_<resource>(
 | resource `name`, `title`, `description` | stream name and title |
 | resource `path` | an http(s) URL or a list of them (no `s3://`: the spec allows URLs and relative paths only) |
 | resource `format` | `parquet` (`read_parquet`) or `csv` (`read_csv`) |
+| resource `dialect` `header`, `commentChar` | CSV only: `header: false` names the columns from `schema.fields`, in file order; lines after `commentChar` are skipped. DuckDB detects the rest |
 | `schema.fields[]` `name`, `type`, `description` | output columns, cast with `TRY_CAST`: string, integer, number, boolean, date, datetime, time, year, object/array (JSON), geojson (GEOMETRY) |
 | `missingValues` (field or schema) | values that become NULL, e.g. `["-999"]` |
 

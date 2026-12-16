@@ -121,6 +121,19 @@ From Python it is the same SQL after `LOAD opendata`.
 | `usace_dams(bbox, ...)`, `usace_levees_*(bbox, ...)` (18 layers), `usace_locks(bbox, ...)`, `usace_ports(bbox, ...)` | USACE National Inventory of Dams, National Levee Database, locks and principal ports (generated) |
 | `hud_public_housing(bbox, ...)`, `hud_lihtc(bbox, ...)` | HUD public housing buildings and tax-credit properties (generated) |
 | `hifld_hospitals`, `hifld_ems_stations`, `hifld_transmission_lines`, `hifld_electric_retail_territories`, `hifld_cellular_towers`, `hifld_antenna_structures` (all `bbox := NULL`) | HIFLD Open archive on Source Cooperative (GeoParquet) |
+| `eia_petroleum_terminals(bbox, ...)` | EIA petroleum product terminals, via HIFLD (generated) |
+| `entsog_operational_data(start_date, end_date, ...)`, `entsog_interconnections()` | ENTSOG gas flows and capacities in Europe, and the points that connect countries |
+| `elexon_interconnector_flows(start_date, end_date)`, `elexon_generation_by_fuel(start_date, end_date)` | Elexon BMRS: Great Britain's electricity, by half-hour |
+| `neso_generation_mix(...)` | NESO generation mix and carbon intensity of Great Britain since 2009 |
+| `ember_electricity_yearly()` | Ember yearly electricity generation, capacity and emissions by country |
+| `jodi_oil_primary()`, `jodi_oil_secondary()` | JODI monthly oil production, trade, demand and stocks by country, since January 2025 |
+| `nve_reservoirs()`, `nve_reservoir_ranges()`, `ons_reservoirs()` | Hydropower reservoir filling in Norway (NVE) and Brazil (ONS) |
+| `epoch_data_centers()`, `epoch_data_center_timelines()` | Epoch AI's largest AI data centers: power, capacity, cost |
+| `climatetrace_sources(subsector, year, ...)` | Climate TRACE emissions of individual plants, mines and other sources |
+| `climatewatch_historical_emissions(...)`, `climatewatch_ndc_content(iso_code3)` | Climate Watch emissions by country, and national climate pledges |
+| `pegelonline_stations()`, `pegelonline_measurements(station, ...)` | Water levels on Germany's federal waterways (WSV PEGELONLINE) |
+| `swpc_kp_index()`, `swpc_kp_forecast()`, `swpc_alerts()` | NOAA space weather: geomagnetic activity and alerts |
+| `ofac_sdn()` | U.S. Treasury (OFAC) sanctions list, vessels included |
 
 ## Add a source
 

@@ -1,0 +1,111 @@
+# NOAA Space Weather Prediction Center products: static JSON files, rewritten as new data arrives.
+version: 7.49.0
+type: DeclarativeSource
+description: "Geomagnetic activity (planetary K index, observed and forecast) and space weather alerts from NOAA's Space Weather Prediction Center."
+
+metadata:
+  opendata:
+    id: swpc
+    homepage: https://www.swpc.noaa.gov/
+    license: "Public Domain (U.S. Government work)"
+    attribution: "NOAA Space Weather Prediction Center"
+    maintainers: [am2222]
+    tags: [hazards, space-weather]
+    streams:
+      kp_index: { title: "Planetary K index, last 7 days", tags: [geomagnetic] }
+      kp_forecast: { title: "Planetary K index: observed and 3-day forecast", tags: [geomagnetic] }
+      alerts: { title: "Space weather alerts, watches and warnings", tags: [alerts] }
+    tests:
+      - stream: kp_index
+        min_rows: 20
+        columns: {"time_tag": "VARCHAR", "Kp": "DOUBLE"}
+        expect_sql: "SELECT bool_and(Kp BETWEEN 0 AND 9) FROM result"
+      - stream: kp_forecast
+        min_rows: 20
+        columns: {"time_tag": "VARCHAR", "kp": "DOUBLE", "observed": "VARCHAR"}
+        expect_sql: "SELECT count(*) FILTER (observed = 'predicted') > 0 FROM result"
+      - stream: alerts
+        min_rows: 0
+        columns: {"product_id": "VARCHAR", "message": "VARCHAR"}
+
+spec:
+  type: Spec
+  documentation_url: https://www.swpc.noaa.gov/
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: []
+    properties: {}
+
+check:
+  type: CheckStream
+  stream_names: [kp_index]
+
+streams:
+  - type: DeclarativeStream
+    name: kp_index
+    primary_key: [time_tag]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://services.swpc.noaa.gov/products
+        path: "/noaa-planetary-k-index.json"
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          time_tag: { type: [string, "null"], description: "Start of the 3-hour period, UTC." }
+          Kp: { type: [number, "null"], description: "Planetary K index, 0 (quiet) to 9 (extreme storm). 5 and above is a geomagnetic storm (G1 to G5 on NOAA's scale)." }
+          a_running: { type: [integer, "null"], description: "Running A index: the linear equivalent of the K indices of the last 24 hours." }
+          station_count: { type: [integer, "null"], description: "Number of observatories behind the value." }
+
+  - type: DeclarativeStream
+    name: kp_forecast
+    primary_key: [time_tag]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://services.swpc.noaa.gov/products
+        path: "/noaa-planetary-k-index-forecast.json"
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          time_tag: { type: [string, "null"], description: "Start of the 3-hour period, UTC." }
+          kp: { type: [number, "null"], description: "Planetary K index, 0 to 9." }
+          observed: { type: [string, "null"], description: "observed, estimated or predicted." }
+          noaa_scale: { type: [string, "null"], description: "NOAA geomagnetic storm level, G1 (minor) to G5 (extreme); NULL below storm level." }
+
+  - type: DeclarativeStream
+    name: alerts
+    primary_key: [product_id, issue_datetime]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://services.swpc.noaa.gov/products
+        path: "/alerts.json"
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          product_id: { type: [string, "null"], description: "Code of the product, e.g. K04A (K index of 4, alert)." }
+          issue_datetime: { type: [string, "null"], description: "When it was issued, UTC." }
+          message: { type: [string, "null"], description: "Full text of the message." }

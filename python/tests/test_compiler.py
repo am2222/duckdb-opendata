@@ -357,3 +357,16 @@ def test_describing_a_column_that_does_not_exist_is_refused(tmp_path):
     f.write_text(yaml.safe_dump(m))
     with pytest.raises(CompileError, match="color"):
         compile_recipe(load_recipe(f))
+
+
+@pytest.mark.parametrize("body", ["null", '{"data": null}', '{"data": []}'])
+def test_null_records_are_no_rows(con, tmp_path, fake_api, body):
+    # an API may answer null instead of [] when nothing matches (Climate TRACE): no rows, not one row of NULLs
+    FakeAPI.files["nothing.json"] = body
+    m = yaml.safe_load(MANIFEST.format(base=fake_api, path="/files/nothing.json"))
+    if body == "null":  # the records are the whole body
+        m["streams"][0]["retriever"]["record_selector"]["extractor"]["field_path"] = []
+    p = tmp_path / "fake.yaml"
+    p.write_text(yaml.safe_dump(m, sort_keys=False))
+    con.execute(compile_recipe(load_recipe(p))[0].sql)
+    assert con.execute("FROM fake_items('red')").fetchall() == []

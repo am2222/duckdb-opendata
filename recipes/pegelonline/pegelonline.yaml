@@ -1,0 +1,102 @@
+# PEGELONLINE REST API: gauges on Germany's federal waterways. The service keeps the last 31 days.
+version: 7.49.0
+type: DeclarativeSource
+description: "Water levels and other readings from gauges on Germany's federal waterways, updated every few minutes (WSV PEGELONLINE)."
+
+metadata:
+  opendata:
+    id: pegelonline
+    homepage: https://www.pegelonline.wsv.de/
+    license: "Data licence Germany – Zero – Version 2.0 (DL-DE→Zero-2.0)"
+    attribution: "Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE"
+    field_guide: https://www.pegelonline.wsv.de/webservice/dokuRestapi
+    maintainers: [am2222]
+    tags: [water, rivers, germany]
+    streams:
+      stations: { title: "German waterway gauges and their current readings", tags: [gauges] }
+      measurements: { title: "German waterway gauge readings, last 31 days", tags: [gauges, shipping] }
+    tests:
+      - stream: stations
+        min_rows: 500
+        columns: {"shortname": "VARCHAR", "longitude": "DOUBLE", "latitude": "DOUBLE", "timeseries": "JSON", "water": "JSON"}
+      - stream: measurements
+        config: {"station": "KAUB", "start": "P1D"}
+        min_rows: 50
+        columns: {"timestamp": "VARCHAR", "value": "DOUBLE"}
+      - stream: measurements
+        config: {"station": "KAUB", "timeseries": "Q", "start": "P1D"}
+        min_rows: 10
+
+spec:
+  type: Spec
+  documentation_url: https://www.pegelonline.wsv.de/webservice/dokuRestapi
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [station]
+    properties:
+      station: {"type": "string", "description": "the gauge's uuid, number or short name (from pegelonline_stations), e.g. KAUB", "examples": ["KAUB"]}
+      timeseries: {"type": "string", "default": "W", "description": "short name of the gauge's time series: W is the water level, Q the discharge, ...", "examples": ["W", "Q"]}
+      start: {"type": "string", "default": "P31D", "description": "ISO 8601 time, or a period before now, e.g. P1D; at most 31 days back", "examples": ["P1D"]}
+      end: {"type": "string", "description": "ISO 8601 time; defaults to now"}
+
+check:
+  type: CheckStream
+  stream_names: [stations]
+
+streams:
+  - type: DeclarativeStream
+    name: stations
+    primary_key: [uuid]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://www.pegelonline.wsv.de/webservices/rest-api/v2
+        path: "/stations.json"
+        http_method: GET
+        request_parameters:
+          includeTimeseries: "true"
+          includeCurrentMeasurement: "true"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          uuid: { type: [string, "null"], description: "Unique id of the gauge." }
+          number: { type: [string, "null"], description: "Official number of the gauge (Pegelnummer)." }
+          shortname: { type: [string, "null"], description: "Short name of the gauge, at most 40 characters." }
+          longname: { type: [string, "null"], description: "Name of the gauge, at most 255 characters." }
+          km: { type: [number, "null"], description: "Position of the gauge along the waterway, km." }
+          agency: { type: [string, "null"], description: "Waterways and shipping office that runs the gauge." }
+          longitude: { type: [number, "null"], description: "Longitude, decimal degrees (WGS84)." }
+          latitude: { type: [number, "null"], description: "Latitude, decimal degrees (WGS84)." }
+          water: { type: [object, "null"], description: "The waterway: shortname and longname." }
+          timeseries: { type: [array, "null"], description: "The gauge's time series: shortname (W water level, Q discharge, ...), unit, equidistance (minutes between readings), currentMeasurement and gaugeZero (height of the gauge's zero)." }
+
+  - type: DeclarativeStream
+    name: measurements
+    primary_key: [timestamp]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://www.pegelonline.wsv.de/webservices/rest-api/v2
+        path: "/stations/{{ config['station'] }}/{{ config['timeseries'] }}/measurements.json"
+        http_method: GET
+        request_parameters:
+          start: "{{ config['start'] }}"
+          end: "{{ config['end'] }}"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          timestamp: { type: [string, "null"], description: "Time of the reading, ISO 8601 with offset." }
+          value: { type: [number, "null"], description: "The reading, in the time series' unit (cm for most water levels; see pegelonline_stations)." }

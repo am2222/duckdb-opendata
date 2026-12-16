@@ -1,0 +1,98 @@
+# NESO Data Portal (CKAN datastore). One request, newest half-hours first: `limit` and `offset` count half-hours.
+version: 7.49.0
+type: DeclarativeSource
+description: "Great Britain's half-hourly electricity generation mix and carbon intensity since 2009, from the National Energy System Operator."
+
+metadata:
+  opendata:
+    id: neso
+    homepage: https://www.neso.energy/data-portal/historic-generation-mix
+    license: "NESO Open Data Licence"
+    attribution: "Supported by National Energy SO Open Data"
+    maintainers: [am2222]
+    tags: [energy, electricity, united-kingdom]
+    streams:
+      generation_mix: { title: "GB generation mix and carbon intensity (NESO)", tags: [generation, emissions] }
+    tests:
+      - stream: generation_mix
+        config: {"limit": 48}
+        min_rows: 48
+        columns: {"DATETIME": "VARCHAR", "GAS": "DOUBLE", "CARBON_INTENSITY": "DOUBLE", "WIND_perc": "DOUBLE"}
+        expect_sql: "SELECT count(*) = 48 AND max(DATETIME::TIMESTAMP) > now()::TIMESTAMP - INTERVAL 14 DAY FROM result"
+
+spec:
+  type: Spec
+  documentation_url: https://www.neso.energy/data-portal/historic-generation-mix
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: []
+    properties:
+      limit: {"type": "integer", "default": 17520, "minimum": 1, "maximum": 40000, "description": "half-hours to read, newest first (17520 is a year)"}
+      offset: {"type": "integer", "minimum": 0, "description": "half-hours to skip, to read older ones"}
+
+check:
+  type: CheckStream
+  stream_names: [generation_mix]
+
+streams:
+  - type: DeclarativeStream
+    name: generation_mix
+    primary_key: [DATETIME]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://api.neso.energy/api/3/action
+        path: "/datastore_search"
+        http_method: GET
+        request_parameters:
+          resource_id: "f93d1835-75bc-43e5-84ad-12472b180a98"
+          sort: "DATETIME desc"
+          limit: "{{ config['limit'] }}"
+          offset: "{{ config['offset'] }}"
+        error_handler:
+          type: DefaultErrorHandler
+          response_filters:
+            - { type: HttpResponseFilter, action: FAIL, predicate: "{{ 'error' in response }}", error_message: API error }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [result, records] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          DATETIME: { type: [string, "null"], description: "Start of the half-hour, UTC." }
+          GAS: { type: [number, "null"], description: "Generation from gas, MW." }
+          COAL: { type: [number, "null"], description: "Generation from coal, MW." }
+          NUCLEAR: { type: [number, "null"], description: "Generation from nuclear, MW." }
+          WIND: { type: [number, "null"], description: "Generation from transmission-connected wind, MW." }
+          WIND_EMB: { type: [number, "null"], description: "Generation from embedded wind (connected to distribution networks), MW." }
+          HYDRO: { type: [number, "null"], description: "Generation from hydro, MW." }
+          IMPORTS: { type: [number, "null"], description: "Generation from interconnector imports, MW." }
+          BIOMASS: { type: [number, "null"], description: "Generation from biomass, MW." }
+          OTHER: { type: [number, "null"], description: "Generation from other fuels, MW." }
+          SOLAR: { type: [number, "null"], description: "Generation from solar, MW." }
+          STORAGE: { type: [number, "null"], description: "Generation from storage, MW." }
+          GENERATION: { type: [number, "null"], description: "Generation from all sources, imports and storage included, MW." }
+          CARBON_INTENSITY: { type: [number, "null"], description: "Carbon dioxide emitted per kilowatt hour of electricity consumed, gCO2/kWh." }
+          LOW_CARBON: { type: [number, "null"], description: "Generation from low-carbon sources (wind, solar, hydro, nuclear, biomass), MW." }
+          ZERO_CARBON: { type: [number, "null"], description: "Generation from zero-carbon sources (wind, solar, hydro, nuclear), MW." }
+          RENEWABLE: { type: [number, "null"], description: "Generation from renewable sources (wind, hydro, solar), MW." }
+          FOSSIL: { type: [number, "null"], description: "Generation from fossil fuels (coal, gas), MW." }
+          GAS_perc: { type: [number, "null"], description: "Share of generation from gas, %." }
+          COAL_perc: { type: [number, "null"], description: "Share of generation from coal, %." }
+          NUCLEAR_perc: { type: [number, "null"], description: "Share of generation from nuclear, %." }
+          WIND_perc: { type: [number, "null"], description: "Share of generation from transmission-connected wind, %." }
+          WIND_EMB_perc: { type: [number, "null"], description: "Share of generation from embedded wind (connected to distribution networks), %." }
+          HYDRO_perc: { type: [number, "null"], description: "Share of generation from hydro, %." }
+          IMPORTS_perc: { type: [number, "null"], description: "Share of generation from interconnector imports, %." }
+          BIOMASS_perc: { type: [number, "null"], description: "Share of generation from biomass, %." }
+          OTHER_perc: { type: [number, "null"], description: "Share of generation from other fuels, %." }
+          SOLAR_perc: { type: [number, "null"], description: "Share of generation from solar, %." }
+          STORAGE_perc: { type: [number, "null"], description: "Share of generation from storage, %." }
+          LOW_CARBON_perc: { type: [number, "null"], description: "Share of generation from low-carbon sources (wind, solar, hydro, nuclear, biomass), %." }
+          ZERO_CARBON_perc: { type: [number, "null"], description: "Share of generation from zero-carbon sources (wind, solar, hydro, nuclear), %." }
+          RENEWABLE_perc: { type: [number, "null"], description: "Share of generation from renewable sources (wind, hydro, solar), %." }
+          FOSSIL_perc: { type: [number, "null"], description: "Share of generation from fossil fuels (coal, gas), %." }

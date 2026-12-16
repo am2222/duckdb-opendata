@@ -1,0 +1,64 @@
+# JODI-Oil World Database: one CSV per year. Only the last two years: every query downloads whole files, about
+# 10 MB (primary) and 25 MB (secondary) a year. Each January, add the new year's file and drop the oldest; JODI names
+# the current year's file primaryyear<YYYY>.csv and renames it <YYYY>.csv once the year is over.
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: jodi
+title: "JODI-Oil World Database"
+description: "Monthly oil production, trade, refining, demand and stocks by country since January 2025, from the Joint Organisations Data Initiative."
+homepage: https://www.jodidata.org/oil/
+keywords: [energy, oil]
+licenses:
+  - { name: other-at, title: "Free to use with attribution (JODI terms)" }
+sources:
+  - { title: "Joint Organisations Data Initiative (JODI), JODI-Oil World Database", path: "https://www.jodidata.org/oil/database/data-downloads.aspx" }
+opendata:
+  field_guide: https://www.jodidata.org/_resources/files/downloads/oil-data/jodi-oil-wdb-item-names-ver2017.pdf
+  maintainers: [am2222]
+  tests:
+    - stream: oil_primary
+      min_rows: 300000
+      columns: {"REF_AREA": "VARCHAR", "OBS_VALUE": "DOUBLE"}
+      expect_sql: "SELECT count(*) FILTER (FLOW_BREAKDOWN = 'CLOSTLV' AND UNIT_MEASURE = 'KBBL' AND OBS_VALUE > 0) > 100 FROM result"
+    - stream: oil_secondary
+      min_rows: 500000
+      columns: {"REF_AREA": "VARCHAR", "OBS_VALUE": "DOUBLE"}
+      expect_sql: "SELECT count(*) FILTER (FLOW_BREAKDOWN = 'TOTDEMO' AND OBS_VALUE > 0) > 100 FROM result"
+resources:
+  - name: oil_primary
+    title: "JODI oil: crude oil and NGL by country and month"
+    description: "Crude oil, NGL and other primary oils, since January 2025."
+    path:
+      - https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/2025.csv
+      - https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/primaryyear2026.csv
+    format: csv
+    opendata:
+      tags: [crude-oil]
+    schema:
+      missingValues: ["-", "x", ""]
+      fields:
+        - { name: "REF_AREA", type: string, description: "ISO 3166 alpha-2 country code." }
+        - { name: "TIME_PERIOD", type: string, description: "Month, YYYY-MM." }
+        - { name: "ENERGY_PRODUCT", type: string, description: "CRUDEOIL (crude oil), NGL (natural gas liquids), OTHERCRUDE (other primary oils) or TOTCRUDE (their total)." }
+        - { name: "FLOW_BREAKDOWN", type: string, description: "INDPROD production, OSOURCES from other sources, TOTIMPSB imports, TOTEXPSB exports, TRANSBAK products transferred or backflows, DIRECUSE direct use, STOCKCH stock change, STATDIFF statistical difference, REFINOBS refinery intake, CLOSTLV closing stocks." }
+        - { name: "UNIT_MEASURE", type: string, description: "Unit: KBD (thousand barrels a day), KBBL (thousand barrels), KL (thousand kilolitres), KTONS (thousand metric tons), CONVBBL (conversion factor, barrels per thousand metric tons)." }
+        - { name: "OBS_VALUE", type: number, description: "The value. NULL when not available or not applicable to the unit." }
+        - { name: "ASSESSMENT_CODE", type: integer, description: "JODI's assessment of the value: 1 reasonable levels of comparability, 2 consult the metadata or use with caution, 3 not assessed, 4 under verification." }
+  - name: oil_secondary
+    title: "JODI oil: refined products by country and month"
+    description: "Refined oil products, since January 2025."
+    path:
+      - https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/secondary/2025.csv
+      - https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/secondary/secondaryyear2026.csv
+    format: csv
+    opendata:
+      tags: [oil-products]
+    schema:
+      missingValues: ["-", "x", ""]
+      fields:
+        - { name: "REF_AREA", type: string, description: "ISO 3166 alpha-2 country code." }
+        - { name: "TIME_PERIOD", type: string, description: "Month, YYYY-MM." }
+        - { name: "ENERGY_PRODUCT", type: string, description: "LPG, NAPHTHA, GASOLINE (motor and aviation), KEROSENE (all kerosenes), JETKERO (the part of KEROSENE that is jet fuel), GASDIES (gas/diesel oil), RESFUEL (fuel oil), ONONSPEC (other products) or TOTPRODS (total products)." }
+        - { name: "FLOW_BREAKDOWN", type: string, description: "REFGROUT refinery output, RECEIPTS receipts, TOTIMPSB imports, TOTEXPSB exports, PTRANSF products transferred, IPTRANSF interproduct transfers, STOCKCH stock change, STATDIFF statistical difference, TOTDEMO demand, CLOSTLV closing stocks." }
+        - { name: "UNIT_MEASURE", type: string, description: "Unit: KBD (thousand barrels a day), KBBL (thousand barrels), KL (thousand kilolitres), KTONS (thousand metric tons), CONVBBL (conversion factor, barrels per thousand metric tons)." }
+        - { name: "OBS_VALUE", type: number, description: "The value. NULL when not available or not applicable to the unit." }
+        - { name: "ASSESSMENT_CODE", type: integer, description: "JODI's assessment of the value: 1 reasonable levels of comparability, 2 consult the metadata or use with caution, 3 not assessed, 4 under verification." }

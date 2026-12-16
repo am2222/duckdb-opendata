@@ -1,0 +1,61 @@
+# ONS open data: one Parquet file per year. Each January, add the new year's file.
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: ons
+title: "ONS stored hydro energy"
+description: "Daily energy stored in Brazil's hydropower reservoirs since 2000, from the national grid operator (ONS)."
+homepage: https://dados.ons.org.br/dataset/ear-diario-por-subsistema
+keywords: [energy, hydropower, water, brazil]
+licenses:
+  - { name: CC-BY-4.0, title: "CC BY 4.0" }
+sources:
+  - { title: "Operador Nacional do Sistema Elétrico (ONS)", path: "https://dados.ons.org.br/" }
+opendata:
+  maintainers: [am2222]
+  tests:
+    - stream: reservoirs
+      min_rows: 39000
+      columns: {"id_subsistema": "VARCHAR", "ear_data": "DATE", "ear_verif_subsistema_percentual": "DOUBLE"}
+      expect_sql: "SELECT count(DISTINCT id_subsistema) = 4 AND count(DISTINCT year(ear_data)) >= 27 FROM result"
+resources:
+  - name: reservoirs
+    title: "Brazil stored hydro energy by subsystem and day"
+    description: "Stored energy (energia armazenada, EAR) in the reservoirs of each subsystem of the national grid."
+    path:
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2000.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2001.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2002.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2003.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2004.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2005.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2006.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2007.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2008.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2009.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2010.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2011.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2012.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2013.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2014.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2015.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2016.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2017.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2018.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2019.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2020.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2021.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2022.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2023.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2024.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2025.parquet
+      - https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2026.parquet
+    format: parquet
+    opendata:
+      tags: [reservoirs]
+    schema:
+      fields:
+        - { name: "id_subsistema", type: string, description: "Code of the subsystem, two characters: 'N ' (north) and 'S ' (south), with a trailing space, 'NE' (northeast), 'SE' (southeast and centre-west)." }
+        - { name: "nom_subsistema", type: string, description: "Name of the subsystem." }
+        - { name: "ear_data", type: date, description: "Day of the measurement." }
+        - { name: "ear_max_subsistema", type: number, description: "Most energy the subsystem's reservoirs can store, MWmonth." }
+        - { name: "ear_verif_subsistema_mwmes", type: number, description: "Energy stored on the day, MWmonth." }
+        - { name: "ear_verif_subsistema_percentual", type: number, description: "Energy stored on the day, % of the most the reservoirs can store." }

@@ -1,0 +1,145 @@
+# ENTSOG Transparency Platform: gas flows and capacities at European network points. limit=-1 answers
+# everything in one response. A query with no matching data is an HTTP 404 ("No result found"), which fails.
+version: 7.49.0
+type: DeclarativeSource
+description: "European gas network data from the ENTSOG Transparency Platform: daily flows and capacities at each point, and the points that connect countries."
+
+metadata:
+  opendata:
+    id: entsog
+    homepage: https://transparency.entsog.eu/
+    license: "ENTSOG Transparency Platform terms (free, attribution required)"
+    attribution: "ENTSOG Transparency Platform"
+    maintainers: [am2222]
+    tags: [energy, gas, europe]
+    streams:
+      operational_data: { title: "ENTSOG gas flows and capacities by point", tags: [pipelines] }
+      interconnections: { title: "ENTSOG gas network interconnections", tags: [pipelines] }
+    tests:
+      - stream: operational_data
+        config: {"start_date": "2026-12-01", "end_date": "2026-12-01"}
+        min_rows: 50
+        columns: {"pointKey": "VARCHAR", "operatorKey": "VARCHAR", "value": "DOUBLE", "periodFrom": "VARCHAR"}
+        expect_sql: "SELECT bool_and(indicator = 'Physical Flow') FROM result"
+      - stream: operational_data
+        config: {"start_date": "2026-12-01", "end_date": "2026-12-01", "direction": "entry"}
+        min_rows: 10
+        expect_sql: "SELECT bool_and(directionKey = 'entry') FROM result"
+      - stream: interconnections
+        min_rows: 100
+        columns: {"pointKey": "VARCHAR", "fromCountryKey": "VARCHAR", "toCountryKey": "VARCHAR"}
+
+spec:
+  type: Spec
+  documentation_url: https://transparency.entsog.eu/
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [start_date, end_date]
+    properties:
+      start_date: {"type": "string", "format": "date", "description": "first gas day, e.g. 2026-12-01", "examples": ["2026-12-01"]}
+      end_date: {"type": "string", "format": "date", "description": "last gas day, e.g. 2026-12-07", "examples": ["2026-12-07"]}
+      indicator: {"type": "string", "default": "Physical Flow", "description": "what to read, e.g. Physical Flow, Nomination, Renomination, Allocation, GCV, Firm Technical, Firm Booked, Firm Available", "examples": ["Physical Flow"]}
+      period_type: {"type": "string", "default": "day", "enum": ["day", "hour"], "description": "one row per gas day or per hour"}
+      operator: {"type": "string", "description": "operator key, e.g. DE-TSO-0001", "examples": ["DE-TSO-0001"]}
+      point: {"type": "string", "description": "point key, e.g. ITP-00008", "examples": ["ITP-00008"]}
+      direction: {"type": "string", "enum": ["entry", "exit"], "description": "entry into or exit from the operator's network"}
+
+check:
+  type: CheckStream
+  stream_names: [operational_data]
+
+streams:
+  - type: DeclarativeStream
+    name: operational_data
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://transparency.entsog.eu/api/v1
+        path: "/operationalData.json"
+        http_method: GET
+        request_parameters:
+          limit: "-1"
+          timezone: "CET"
+          from: "{{ config['start_date'] }}"
+          to: "{{ config['end_date'] }}"
+          indicator: "{{ config['indicator'] }}"
+          periodType: "{{ config['period_type'] }}"
+          operatorKey: "{{ config['operator'] }}"
+          pointKey: "{{ config['point'] }}"
+          directionKey: "{{ config['direction'] }}"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [operationalData] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: [string, "null"], description: "Record id." }
+          indicator: { type: [string, "null"], description: "What the value measures, e.g. Physical Flow." }
+          periodType: { type: [string, "null"], description: "Length of the period: day or hour." }
+          periodFrom: { type: [string, "null"], description: "Start of the period, ISO 8601 with offset. A gas day starts at 06:00 CET." }
+          periodTo: { type: [string, "null"], description: "End of the period, ISO 8601 with offset." }
+          operatorKey: { type: [string, "null"], description: "Key of the transmission system, storage or LNG operator that reports the value." }
+          operatorLabel: { type: [string, "null"], description: "Name of the operator." }
+          tsoEicCode: { type: [string, "null"], description: "Energy Identification Code (EIC) of the operator." }
+          pointKey: { type: [string, "null"], description: "Key of the network point." }
+          pointLabel: { type: [string, "null"], description: "Name of the network point." }
+          tsoItemIdentifier: { type: [string, "null"], description: "EIC of the point, as the operator reports it." }
+          pointType: { type: [string, "null"], description: "Type of the network point." }
+          directionKey: { type: [string, "null"], description: "entry: gas enters the operator's network; exit: gas leaves it." }
+          value: { type: [number, "null"], description: "The value, in the unit of the unit column. NULL when not reported." }
+          unit: { type: [string, "null"], description: "Unit of the value, e.g. kWh/d." }
+          flowStatus: { type: [string, "null"], description: "Whether the value is provisional or confirmed." }
+          capacityType: { type: [string, "null"], description: "Type of capacity, for capacity indicators." }
+          isCamRelevant: { type: [boolean, "null"], description: "Whether the EU capacity allocation rules (CAM network code) apply to the point." }
+          isCmpRelevant: { type: [boolean, "null"], description: "Whether the EU congestion management procedures (CMP) apply to the point." }
+          itemRemarks: { type: [string, "null"], description: "The operator's remarks on the point." }
+          generalRemarks: { type: [string, "null"], description: "The operator's general remarks." }
+          lastUpdateDateTime: { type: [string, "null"], description: "When the record was last updated, ISO 8601." }
+
+  - type: DeclarativeStream
+    name: interconnections
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://transparency.entsog.eu/api/v1
+        path: "/interconnections.json"
+        http_method: GET
+        request_parameters:
+          limit: "-1"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [interconnections] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: [string, "null"], description: "Record id." }
+          pointKey: { type: [string, "null"], description: "Key of the network point (pointKey of the operational data)." }
+          pointLabel: { type: [string, "null"], description: "Name of the network point." }
+          fromCountryKey: { type: [string, "null"], description: "ISO 3166 alpha-2 code of the country the gas leaves." }
+          fromCountryLabel: { type: [string, "null"], description: "Country the gas leaves." }
+          fromBzLabel: { type: [string, "null"], description: "Balancing zone the gas leaves." }
+          fromSystemLabel: { type: [string, "null"], description: "System the gas leaves." }
+          fromInfrastructureTypeLabel: { type: [string, "null"], description: "Kind of infrastructure the gas leaves, e.g. Transmission." }
+          fromOperatorKey: { type: [string, "null"], description: "Key of the operator on the leaving side." }
+          fromOperatorLabel: { type: [string, "null"], description: "Operator on the leaving side." }
+          fromDirectionKey: { type: [string, "null"], description: "Direction at the leaving operator: entry or exit." }
+          toCountryKey: { type: [string, "null"], description: "ISO 3166 alpha-2 code of the country the gas enters." }
+          toCountryLabel: { type: [string, "null"], description: "Country the gas enters." }
+          toBzLabel: { type: [string, "null"], description: "Balancing zone the gas enters." }
+          toSystemLabel: { type: [string, "null"], description: "System the gas enters." }
+          toInfrastructureTypeLabel: { type: [string, "null"], description: "Kind of infrastructure the gas enters, e.g. Transmission, Storage." }
+          toOperatorKey: { type: [string, "null"], description: "Key of the operator on the receiving side." }
+          toOperatorLabel: { type: [string, "null"], description: "Operator on the receiving side." }
+          toDirectionKey: { type: [string, "null"], description: "Direction at the receiving operator: entry or exit." }
+          validFrom: { type: [string, "null"], description: "Start of the interconnection's validity." }
+          validto: { type: [string, "null"], description: "End of the interconnection's validity." }
+          isInvalid: { type: [boolean, "null"], description: "Whether the interconnection is no longer valid." }

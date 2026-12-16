@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from opendata.compiler import (
@@ -10,6 +11,8 @@ from opendata.compiler import (
     CompiledStream,
     Param,
     Recipe,
+    _arg_name,
+    _ident,
     _param_sql,
     call_args as _args,
     sql_literal as _literal,
@@ -66,12 +69,17 @@ def _auth_section(c: CompiledStream, test: dict | None) -> list[str]:
     return out
 
 
+def _column_name(name: str) -> str:
+    """A column as a query writes it: in quotes only when it needs them (`"Power (MW)"`, a reserved word)."""
+    return _arg_name(name) if re.fullmatch(r"[A-Za-z_]\w*", name) else _ident(name)
+
+
 def _example(c: CompiledStream, test: dict | None) -> str:
     args = _args(c, (test or {}).get("config") or {})
     plain = [col for col in c.columns if col.type != "GEOMETRY"]
     # described columns are the ones a recipe author picked out as meaningful
     shown = [col.name for col in sorted(plain, key=lambda col: not col.description)][:4]
-    cols = ", ".join(shown) if shown else "*"
+    cols = ", ".join(_column_name(name) for name in shown) if shown else "*"
     return f"SELECT {cols}\nFROM {c.macro}({', '.join(args)})\nLIMIT 5;"
 
 

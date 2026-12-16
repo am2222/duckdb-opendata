@@ -1,0 +1,42 @@
+# OFAC's Specially Designated Nationals list, as its Sanctions List Service exports it: no header row, -0- for
+# no value, and an end-of-file byte (0x1A) on the last line.
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: ofac
+title: "OFAC sanctions list"
+description: "The U.S. Treasury's Specially Designated Nationals (SDN) list: sanctioned people, companies, vessels and aircraft."
+homepage: https://ofac.treasury.gov/sanctions-list-service
+keywords: [sanctions, shipping]
+licenses:
+  - { name: other-pd, title: "Public Domain (U.S. Government work)" }
+sources:
+  - { title: "U.S. Department of the Treasury, Office of Foreign Assets Control (OFAC)", path: "https://sanctionslist.ofac.treas.gov/Home/SdnList" }
+opendata:
+  field_guide: https://ofac.treasury.gov/media/29976/download?inline
+  maintainers: [am2222]
+  tests:
+    - stream: sdn
+      min_rows: 10000
+      columns: {"ent_num": "BIGINT", "sdn_name": "VARCHAR", "vess_type": "VARCHAR", "vess_flag": "VARCHAR"}
+      expect_sql: "SELECT count(*) FILTER (sdn_type = 'vessel') > 500 AND bool_and(ent_num IS NOT NULL) AND count(*) FILTER (trim(sdn_type) = '-0-') = 0 FROM result"
+resources:
+  - name: sdn
+    title: "OFAC Specially Designated Nationals (SDN) list"
+    description: "One row per listed person, entity, vessel or aircraft."
+    path: https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV
+    format: csv
+    dialect: { header: false, commentChar: "\x1A" }
+    schema:
+      missingValues: ["-0- ", "-0-"]
+      fields:
+        - { name: "ent_num", type: integer, description: "Unique id of the listing." }
+        - { name: "sdn_name", type: string, description: "Name of the person, entity, vessel or aircraft." }
+        - { name: "sdn_type", type: string, description: "individual, vessel or aircraft; NULL for an entity such as a company." }
+        - { name: "program", type: string, description: "Sanctions program or programs the listing is under." }
+        - { name: "title", type: string, description: "Title of an individual." }
+        - { name: "call_sign", type: string, description: "Call sign of a vessel." }
+        - { name: "vess_type", type: string, description: "Type of a vessel." }
+        - { name: "tonnage", type: string, description: "Deadweight tonnage of a vessel." }
+        - { name: "grt", type: string, description: "Gross registered tonnage of a vessel." }
+        - { name: "vess_flag", type: string, description: "Flag of a vessel." }
+        - { name: "vess_owner", type: string, description: "Owner of a vessel." }
+        - { name: "remarks", type: string, description: "Other identifying information, e.g. IMO number, aliases, dates of birth." }
