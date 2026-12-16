@@ -1,0 +1,97 @@
+# NVE reservoir statistics (Magasinstatistikk). Each function is one request for everything.
+version: 7.49.0
+type: DeclarativeSource
+description: "Weekly filling of Norway's hydropower reservoirs since 1995, from the Norwegian Water Resources and Energy Directorate (NVE)."
+
+metadata:
+  opendata:
+    id: nve
+    homepage: https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/
+    license: "Norwegian Licence for Open Government Data (NLOD) 2.0"
+    attribution: "Norwegian Water Resources and Energy Directorate (NVE)"
+    field_guide: https://biapi.nve.no/magasinstatistikk/swagger/index.html
+    maintainers: [am2222]
+    tags: [energy, hydropower, water, norway]
+    streams:
+      reservoirs: { title: "Norway hydro reservoir filling by week", tags: [reservoirs] }
+      reservoir_ranges: { title: "Norway hydro reservoir filling: minimum, median and maximum by week", tags: [reservoirs] }
+    tests:
+      - stream: reservoirs
+        min_rows: 10000
+        columns: {"dato_Id": "VARCHAR", "fyllingsgrad": "DOUBLE", "fylling_TWh": "DOUBLE"}
+        expect_sql: "SELECT count(DISTINCT omrType) = 3 AND max(dato_Id::DATE) > current_date - 30 FROM result"
+      - stream: reservoir_ranges
+        min_rows: 400
+        columns: {"minFyllingsgrad": "DOUBLE", "medianFyllingsGrad": "DOUBLE", "maxFyllingsgrad": "DOUBLE"}
+
+spec:
+  type: Spec
+  documentation_url: https://biapi.nve.no/magasinstatistikk/swagger/index.html
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: []
+    properties: {}
+
+check:
+  type: CheckStream
+  stream_names: [reservoirs]
+
+streams:
+  - type: DeclarativeStream
+    name: reservoirs
+    primary_key: [dato_Id, omrType, omrnr]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://biapi.nve.no/magasinstatistikk/api/Magasinstatistikk
+        path: "/HentOffentligData"
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          dato_Id: { type: [string, "null"], description: "Date of the measurement: the Sunday that ends the week." }
+          omrType: { type: [string, "null"], description: "Kind of area: NO (all of Norway), EL (electricity price area) or VASS (watercourse area)." }
+          omrnr: { type: [integer, "null"], description: "Number of the area within its kind, e.g. EL 2 is price area NO2; 0 for all of Norway." }
+          iso_aar: { type: [integer, "null"], description: "ISO year." }
+          iso_uke: { type: [integer, "null"], description: "ISO week." }
+          fyllingsgrad: { type: [number, "null"], description: "Filling as a fraction of capacity, 0 to 1." }
+          kapasitet_TWh: { type: [number, "null"], description: "Reservoir capacity, TWh." }
+          fylling_TWh: { type: [number, "null"], description: "Energy stored, TWh." }
+          fyllingsgrad_forrige_uke: { type: [number, "null"], description: "Filling the week before, as a fraction of capacity." }
+          endring_fyllingsgrad: { type: [number, "null"], description: "Change in filling since the week before, as a fraction of capacity." }
+          neste_Publiseringsdato: { type: [string, "null"], description: "When the next week's figures are published." }
+
+  - type: DeclarativeStream
+    name: reservoir_ranges
+    primary_key: [omrType, omrnr, iso_uke]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://biapi.nve.no/magasinstatistikk/api/Magasinstatistikk
+        path: "/HentOffentligDataMinMaxMedian"
+        http_method: GET
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          omrType: { type: [string, "null"], description: "Kind of area: NO (all of Norway), EL (electricity price area) or VASS (watercourse area)." }
+          omrnr: { type: [integer, "null"], description: "Number of the area within its kind, e.g. EL 2 is price area NO2; 0 for all of Norway." }
+          iso_uke: { type: [integer, "null"], description: "ISO week." }
+          minFyllingsgrad: { type: [number, "null"], description: "Lowest filling for the week, as a fraction of capacity." }
+          minFyllingTWH: { type: [number, "null"], description: "Lowest energy stored for the week, TWh." }
+          medianFyllingsGrad: { type: [number, "null"], description: "Median filling for the week, as a fraction of capacity." }
+          medianFylling_TWH: { type: [number, "null"], description: "Median energy stored for the week, TWh." }
+          maxFyllingsgrad: { type: [number, "null"], description: "Highest filling for the week, as a fraction of capacity." }
+          maxFyllingTWH: { type: [number, "null"], description: "Highest energy stored for the week, TWh." }

@@ -561,7 +561,9 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
         )
     unnest_records = (
         f"CASE {checks}WHEN json_type(_body, {records_path}) = 'ARRAY' "
-        f"THEN from_json(_body->{records_path}, '[\"JSON\"]') ELSE [_body->{records_path}] END"
+        f"THEN from_json(_body->{records_path}, '[\"JSON\"]') "
+        # null for "nothing found" is no records (as in Airbyte's DpathExtractor), not one record of NULLs
+        f"WHEN json_type(_body, {records_path}) = 'NULL' THEN [] ELSE [_body->{records_path}] END"
     )
     return (
         f"CREATE OR REPLACE MACRO {macro}({', '.join(_param_sql(p) for p in params)}) AS TABLE\n"
