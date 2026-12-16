@@ -90,8 +90,80 @@ def test_pages_until_a_short_page(con, tmp_path, fake_api):
     rows = con.execute("SELECT id, name, colour FROM fake_items('x') ORDER BY id").fetchall()
     assert [r[0] for r in rows] == list(range(25))
     assert rows[1] == (1, "item 1", "red")  # props.colour flattened to the top
-    # 10 + 10 + 5: the short third page stops paging
-    assert [(r.get("offset"), r["limit"]) for r in FakeAPI.requests] == [(None, "10"), ("10", "10"), ("20", "10")]
+    # 10 + 10 + 5: the short third page stops paging. The first page is fetched alone, then 2 and 4 at once, so at
+    # most 3 pages past the end are asked for
+    offsets = [r.get("offset") for r in FakeAPI.requests]
+    assert offsets[0] is None and {"10", "20"} <= set(offsets) and len(offsets) == len(set(offsets)) <= 6
+    assert {r["limit"] for r in FakeAPI.requests} == {"10"}
+
+
+def test_rows_come_in_page_order(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api)
+    assert [r[0] for r in con.execute("SELECT id FROM fake_items('x', page_size := 2)").fetchall()] == list(range(25))
+
+
+@pytest.mark.parametrize("page_size", [5, 25])
+def test_a_full_last_page(con, tmp_path, fake_api, page_size):
+    _load(con, tmp_path, fake_api)
+    assert con.execute(f"SELECT count(*), count(DISTINCT id) FROM fake_items('x', page_size := {page_size})").fetchone() == (25, 25)
+
+
+def test_a_limit_met_by_the_first_page_is_one_request(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api)
+    assert len(con.execute("SELECT id, name FROM fake_items('x') LIMIT 5").fetchall()) == 5
+    assert len(FakeAPI.requests) == 1
+
+
+def test_a_page_larger_than_asked_for_skips_nothing(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api, path="/greedy")
+    assert con.execute("SELECT id FROM fake_items('x', page_size := 4)").fetchall() == [(i,) for i in range(25)]
+
+
+def test_page_numbers(con, tmp_path, fake_api):
+    m = yaml.safe_load(MANIFEST.format(base=fake_api, path="/pages"))
+    paginator = m["streams"][0]["retriever"]["paginator"]
+    paginator["pagination_strategy"] = {"type": "PageIncrement", "page_size": "{{ config['page_size'] }}",
+                                        "start_from_page": 1, "inject_on_first_request": True}
+    paginator["page_token_option"]["field_name"] = "page"
+    _load_manifest(con, tmp_path, m)
+    assert con.execute("SELECT id FROM fake_items('x')").fetchall() == [(i,) for i in range(25)]
+    assert FakeAPI.requests[0]["page"] == "1"
+
+
+def test_an_error_past_the_last_page_is_ignored(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api, path="/cliff")
+    assert con.execute("SELECT count(*) FROM fake_items('x', page_size := 3)").fetchone()[0] == 25
+    assert any(int(r.get("offset", 0)) > 25 for r in FakeAPI.requests)  # it was asked for
+
+
+def test_an_error_in_a_later_page_is_raised(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api, path="/gap")
+    with pytest.raises(duckdb.Error, match="HTTP 404.*offset=10.*no such page"):
+        con.execute("FROM fake_items('x')").fetchall()
+
+
+def test_an_answer_that_is_not_json_is_an_error(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api, path="/text")
+    with pytest.raises(duckdb.Error, match="did not answer JSON.*maintenance"):
+        con.execute("FROM fake_items('x')").fetchall()
+
+
+def test_arguments_from_a_query(con, tmp_path, fake_api):
+    _load(con, tmp_path, fake_api)
+    count = "SELECT count(*) FROM fake_items('x', colour := {})"
+    assert con.execute(count.format("(SELECT 'red')")).fetchone()[0] == 12
+    assert con.execute(count.format("?"), ["blue"]).fetchone()[0] == 13
+    rows = con.execute("SELECT c, count(*) FROM (VALUES ('red'), ('blue')) t(c), LATERAL fake_items('x', colour := c, "
+                       "page_size := 4) GROUP BY c ORDER BY c").fetchall()
+    assert rows == [("blue", 13), ("red", 12)]
+
+
+def test_a_null_required_argument_is_an_error(con, tmp_path, fake_api):
+    m = yaml.safe_load(MANIFEST.format(base=fake_api, path="/{{ config['colour_required'] }}"))
+    _load_manifest(con, tmp_path, m)
+    with pytest.raises(duckdb.Error, match="required argument is NULL"):
+        con.execute("FROM fake_items(NULL)").fetchall()
+    assert not FakeAPI.requests
 
 
 def test_null_optional_config_drops_the_parameter(con, tmp_path, fake_api):

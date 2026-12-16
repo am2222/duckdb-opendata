@@ -4,7 +4,8 @@
 > read at runtime, `opendata build` emits the same macros twice, as `dist/opendata.sql` and as
 > `src/include/opendata_macros.hpp`, which the extension registers at load. Requests go through
 > `opendata_http_get` (DuckDB's HTTP stack, with a body-aware retry for 200-with-error documents).
-> §2 (a native streaming scan that stops at LIMIT and fetches pages in parallel) is not built yet.
+> `dist/opendata.sql` is gone since: the extension is the only backend. §2 (stop at LIMIT, fetch pages in parallel) is
+> built for API recipes as [api-recipe-pages.md](api-recipe-pages.md) says, not as a scan per recipe.
 
 Status: plan (2026-12-03). Phase 1 (SQL macros in `dist/opendata.sql`) stays; both backends
 read the same recipes and expose the same functions.

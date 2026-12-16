@@ -10,7 +10,7 @@ CALL opendata_update();
 ┌─────────────────────────────────────────────────────────────────────┬─────────┬────────┐
 │                                 url                                 │ runtime │ macros │
 ├─────────────────────────────────────────────────────────────────────┼─────────┼────────┤
-│ https://am2222.github.io/duckdb-opendata/recipes/recipes-r2.sql     │       2 │     25 │
+│ https://am2222.github.io/duckdb-opendata/recipes/recipes-r4.sql     │       4 │     60 │
 └─────────────────────────────────────────────────────────────────────┴─────────┴────────┘
 ```
 
@@ -24,22 +24,26 @@ updated set.
 
 ## Which recipes an extension can run
 
-Recipes compile to SQL that calls only a few functions of the extension: `opendata_http_get` and
-`opendata_http`. That set is the extension's **runtime**, a number:
+Recipes compile to SQL that calls only a few functions of the extension. That set is the extension's **runtime**, a number:
 
 ```sql
-SELECT opendata_runtime();   -- 2
+SELECT opendata_runtime();   -- 4
 ```
 
 | Runtime | Adds | First in |
 |---|---|---|
 | 1 | `opendata_http_get(url)` | 0.1.0 |
-| 2 | `opendata_http_get(url, headers)` (API keys), `opendata_http(method, url, headers, body)` (POST) | 0.2.0 |
+| 2 | `opendata_http_get(url, headers)` (API keys), `opendata_http(method, url, headers, body)` (POST) | 0.1.1 |
+| 3 | `opendata_bbox(geometry)` (a `GEOMETRY` as a bbox argument) | 0.1.1 |
+| 4 | `_opendata_pages(…)` (pages fetched ahead, and a `LIMIT` that stops them) | 0.3.0 |
+
+**Runtimes 1 to 3 are frozen.** Every API recipe needs runtime 4, so an older extension keeps the functions it was
+built with, and its `opendata_update()` fails with a message to run `UPDATE EXTENSIONS (opendata)`.
 
 Each recipe needs a runtime, and the recipes are published once per runtime, at
 `…/recipes/recipes-r<runtime>.sql`, each holding the recipes that runtime can run. `opendata_update()`
-downloads the file for its own runtime, so an older extension keeps receiving every recipe it can run;
-only a recipe that needs something new from C++ waits for `UPDATE EXTENSIONS`. Most changes to recipes and
+downloads the file for its own runtime, so from runtime 4 on an older extension keeps receiving every recipe it
+can run; only a recipe that needs something new from C++ waits for `UPDATE EXTENSIONS`. Most changes to recipes and
 to the compiler are SQL and never do.
 
 ## Load a file of your own
@@ -48,7 +52,7 @@ to the compiler are SQL and never do.
 `uv run opendata docs` (it writes `docs/public/recipes/recipes-r<runtime>.sql`):
 
 ```sql
-CALL opendata_load('https://example.org/my-recipes/recipes-r2.sql');
+CALL opendata_load('https://example.org/my-recipes/recipes-r4.sql');
 ```
 
 `opendata_update()` reads its URL from a setting, for a mirror or a fork:

@@ -9,7 +9,7 @@ import duckdb
 import pytest
 
 from opendata.cli import recipe_paths
-from opendata.compiler import RUNTIME, build_bundle
+from opendata.compiler import MIN_RUNTIME, RUNTIME, build_bundle, frozen_bundle
 from tests.conftest import EXTENSION, FakeAPI
 
 pytestmark = pytest.mark.skipif(not EXTENSION.exists(), reason="C++ extension not built (GEN=ninja make release)")
@@ -92,11 +92,19 @@ def test_a_missing_file_is_an_error(ext, fake_api):
 
 
 def test_the_published_files_load(ext, fake_api):
-    for runtime in range(1, RUNTIME + 1):
+    for runtime in range(MIN_RUNTIME, RUNTIME + 1):
         FakeAPI.files[f"r{runtime}.sql"] = _bundle(runtime)
         assert ext.execute(f"FROM opendata_load('{fake_api}/files/r{runtime}.sql')").fetchone()[1] <= runtime
     macros = {r[0] for r in ext.execute("SELECT macro FROM opendata_catalog()").fetchall()}
     assert "road511_events" in macros and "usgs_earthquakes" in macros
+
+
+def test_the_file_of_a_frozen_runtime_only_says_to_update(ext, fake_api):
+    # what an extension older than MIN_RUNTIME downloads. It refuses a file for a newer runtime (the test above) and
+    # keeps its functions; its check reads this one line
+    text = frozen_bundle()
+    assert text.startswith(f"-- opendata-runtime: {MIN_RUNTIME}\n") and "UPDATE EXTENSIONS" in text
+    assert all(line.startswith("--") for line in text.splitlines())
 
 
 def test_http_post_and_get(ext, fake_api):

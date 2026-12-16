@@ -98,7 +98,7 @@ SELECT tags FROM opendata_catalog() WHERE macro = 'hifld_ems_stations';
 query I
 SELECT opendata_runtime();
 ----
-3
+4
 
 query I
 SELECT current_setting('opendata_recipes_url');

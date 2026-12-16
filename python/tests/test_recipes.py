@@ -169,15 +169,6 @@ def test_live_bbox_geometry(con, fn, arg):
     assert as_text > 0 and as_geometry == as_text
 
 
-def test_older_runtimes_take_bbox_as_text_only():
-    # opendata_bbox(geometry) is runtime 3: an older extension's recipe file must not call it, so its bbox
-    # functions keep working with text; the runtime-3 file says it needs runtime 3
-    for runtime in (1, 2):
-        bundle = build_bundle(RECIPES, runtime=runtime)
-        assert " opendata_bbox(" not in bundle and "Update it to pass a GEOMETRY" in bundle
-    assert build_bundle(RECIPES, runtime=3).startswith("-- opendata-runtime: 3\n")
-
-
 # opendata_arcgis reads any layer without a recipe: it must return what the recipe for the same layer returns
 # (the same box, the same features), and every page of a layer larger than one page
 WETLANDS = "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0"

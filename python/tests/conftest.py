@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class FakeAPI(BaseHTTPRequestHandler):
     """A tiny paged API: /items?offset=&limit= over 25 items; /broken answers 200 with {"error": ...};
-    /private is /items behind a key: an X-API-Key header, `Authorization: Bearer`, Basic u:<key>, or ?key=."""
+    /private is /items behind a key: an X-API-Key header, `Authorization: Bearer`, Basic u:<key>, or ?key=.
+    /greedy is /items with 3 more records a page than asked; /cliff answers 404 past the last item, /gap at offset 10,
+    and /text answers 200 with something that is not JSON. /pages is /items by ?page= (from 1)."""
 
     API_KEY = "k"
     requests: list[dict] = []
@@ -55,12 +57,20 @@ class FakeAPI(BaseHTTPRequestHandler):
             accepted = (f"Bearer {k}", "Basic " + base64.b64encode(f"u:{k}".encode()).decode())
             if k not in (self.headers.get("X-API-Key"), q.get("key")) and self.headers.get("Authorization") not in accepted:
                 return self._send(401, {"message": "missing or wrong API key"})
-        if url.path in ("/items", "/private"):
+        if url.path == "/text":
+            return self._send(200, None, raw=b"<html>maintenance</html>")
+        if (url.path == "/cliff" and int(q.get("offset", 0)) > 25) or (url.path == "/gap" and q.get("offset") == "10"):
+            return self._send(404, {"message": "no such page"})
+        if url.path in ("/items", "/private", "/greedy", "/cliff", "/gap", "/pages"):
             items = [{"id": i, "name": f"item {i}", "props": {"colour": "red" if i % 2 else "blue"},
                       "shape": {"type": "Point", "coordinates": [i, 0]} if i % 3 else None} for i in range(25)]
             if q.get("colour"):
                 items = [i for i in items if i["props"]["colour"] == q["colour"]]
             off, lim = int(q.get("offset", 0)), int(q.get("limit", 1000))
+            if url.path == "/pages":
+                off = (int(q["page"]) - 1) * lim
+            if url.path == "/greedy":
+                lim += 3
             return self._send(200, {"data": items[off : off + lim]})
         if url.path == "/broken":
             return self._send(200, {"error": {"code": 400, "message": "bad where"}})
@@ -72,8 +82,8 @@ class FakeAPI(BaseHTTPRequestHandler):
         FakeAPI.requests.append({"path": urlparse(self.path).path, "method": "POST"})
         return self._send(200, {"method": "POST", "body": body, "content_type": self.headers.get("Content-Type")})
 
-    def _send(self, status, body):
-        raw = json.dumps(body).encode()
+    def _send(self, status, body, raw=None):
+        raw = raw or json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))

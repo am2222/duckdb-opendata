@@ -11,21 +11,25 @@ opendata docs  ──► docs/sources/*.md                  these reference page
 
 ## API recipes
 
-Each stream becomes a table macro built on a recursive CTE with one row per page. Each HTTP request is
-made exactly once:
+Each stream becomes a table macro. The macro builds the URL from its arguments, the extension's
+`_opendata_pages` fetches the pages, one row each, and SQL turns each page into typed rows:
 
 ```sql
-WITH RECURSIVE _pages AS (
-  SELECT 0 AS _page, <first url> AS _url, _opendata_fetch(_url) AS _resp
-  UNION ALL
-  SELECT _page + 1, <next url>, _opendata_fetch(<next url>) FROM _pages
-  WHERE <the last page was full>
+WITH _records AS (
+  SELECT unnest(<records of _body>) AS _r
+  FROM _opendata_pages(<url>, <headers>, <how to page>) AS _pages(_body)
 )
-SELECT <columns from each record> FROM _pages, unnest(<records of each page>)
+SELECT <columns from _r> FROM _records
 ```
 
-Paging stops at the first page shorter than `page_size`, Airbyte's rule. Argument limits are checked
-in the first row's URL expression, so a bad argument fails before any request is made.
+- **Paging stops at the first page shorter than `page_size`**, Airbyte's rule.
+- **Pages are read ahead.** The first page is fetched alone, then 2, 4 and up to 8 at once; rows keep the
+  API's order. A few requests may ask for pages past the last one; their answers are dropped.
+- **A `LIMIT` stops the paging.** One that the first page satisfies costs one request. `ORDER BY`, `count(*)`
+  and other queries that need every row read every page.
+- **A source that takes an API key is read one page at a time**, since such APIs have request quotas.
+
+Argument limits are checked in the URL expression, so a bad argument fails before any request is made.
 
 ## File recipes
 
@@ -35,7 +39,7 @@ which skips row groups whose statistics fall outside the box.
 
 ## Requests
 
-Requests go through `opendata_http_get`, DuckDB's own HTTP stack (httpfs): its settings, proxy and HTTP
+Requests go through DuckDB's own HTTP stack (httpfs), as `opendata_http_get`'s do: its settings, proxy and HTTP
 secrets apply. It retries with `http_retries`, and also retries a 200 whose error body asks to come back
 later. The conformance tests run against a fake API (paging, NULL arguments, retries, error bodies, 404s),
 and every recipe has live tests.
@@ -55,7 +59,5 @@ installed for them, and the extension does not load into a released DuckDB.
 
 ## What is not done (yet)
 
-- Pages are fetched one after another, and a `LIMIT` does not stop fetching early. A native table
-  function that streams pages is planned
-  ([design](https://github.com/am2222/duckdb-opendata/blob/main/docs/design/phase2-cpp-extension.md)).
-- No authentication (API keys, OAuth) and no POST requests yet.
+- No OAuth, and no recipes that send POST requests.
+- In the browser (DuckDB-WASM) pages are fetched one after another.
