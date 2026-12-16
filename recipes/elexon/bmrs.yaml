@@ -1,0 +1,106 @@
+# Elexon Insights Solution (BMRS): Great Britain's electricity market data. One request, at most 7 days;
+# a longer range is an HTTP 400, which fails.
+version: 7.49.0
+type: DeclarativeSource
+description: "Half-hourly electricity generation and interconnector flows in Great Britain, from Elexon's Insights Solution (BMRS)."
+
+metadata:
+  opendata:
+    id: elexon
+    homepage: https://bmrs.elexon.co.uk/
+    license: "BMRS Data Licence Terms (commercial use allowed, attribution required)"
+    attribution: "Contains BMRS data © Elexon Limited copyright and database right [year]"
+    field_guide: https://bmrs.elexon.co.uk/api-documentation
+    maintainers: [am2222]
+    tags: [energy, electricity, united-kingdom]
+    streams:
+      interconnector_flows: { title: "GB electricity interconnector flows", tags: [interconnectors] }
+      generation_by_fuel: { title: "GB half-hourly generation by fuel type", tags: [generation] }
+    tests:
+      - stream: interconnector_flows
+        config: {"start_date": "2026-12-01", "end_date": "2026-12-02"}
+        min_rows: 400
+        columns: {"interconnectorName": "VARCHAR", "generation": "DOUBLE", "settlementPeriod": "BIGINT"}
+        expect_sql: "SELECT count(DISTINCT settlementDate) = 2 FROM result"
+      - stream: interconnector_flows
+        config: {"start_date": "2026-01-01", "end_date": "2026-12-01"}
+        expect_error: "HTTP 400"
+      - stream: generation_by_fuel
+        config: {"start_date": "2026-12-01", "end_date": "2026-12-01"}
+        min_rows: 400
+        columns: {"fuelType": "VARCHAR", "generation": "DOUBLE"}
+        expect_sql: "SELECT count(DISTINCT settlementDate) = 1 FROM result"
+
+spec:
+  type: Spec
+  documentation_url: https://bmrs.elexon.co.uk/api-documentation
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [start_date, end_date]
+    properties:
+      start_date: {"type": "string", "format": "date", "description": "first settlement date, e.g. 2026-12-01", "examples": ["2026-12-01"]}
+      end_date: {"type": "string", "format": "date", "description": "last settlement date; at most 7 days in all", "examples": ["2026-12-02"]}
+
+check:
+  type: CheckStream
+  stream_names: [interconnector_flows]
+
+streams:
+  - type: DeclarativeStream
+    name: interconnector_flows
+    primary_key: [startTime, interconnectorName]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://data.elexon.co.uk/bmrs/api/v1
+        path: "/generation/outturn/interconnectors"
+        http_method: GET
+        request_parameters:
+          settlementDateFrom: "{{ config['start_date'] }}"
+          settlementDateTo: "{{ config['end_date'] }}"
+          format: "json"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [data] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          interconnectorName: { type: [string, "null"], description: "Interconnector, with its BMRS code, e.g. Eleclink (INTELEC)." }
+          generation: { type: [number, "null"], description: "Average flow over the settlement period, MW: positive into Great Britain (import), negative out (export)." }
+          startTime: { type: [string, "null"], description: "Start of the settlement period, ISO 8601 UTC." }
+          settlementDate: { type: [string, "null"], description: "Settlement date, in UK local time." }
+          settlementPeriod: { type: [integer, "null"], description: "Half-hour of the settlement date, from 1 (00:00 to 00:30 UK local time)." }
+          publishTime: { type: [string, "null"], description: "When the value was published, ISO 8601 UTC." }
+
+  - type: DeclarativeStream
+    name: generation_by_fuel
+    primary_key: [startTime, fuelType]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://data.elexon.co.uk/bmrs/api/v1
+        path: "/datasets/FUELHH"
+        http_method: GET
+        request_parameters:
+          settlementDateFrom: "{{ config['start_date'] }}"
+          settlementDateTo: "{{ config['end_date'] }}"
+          format: "json"
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [data] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          fuelType: { type: [string, "null"], description: "Fuel type, e.g. CCGT (combined-cycle gas), OCGT (open-cycle gas), NUCLEAR, WIND, NPSHYD (hydro, not pumped storage), PS (pumped storage); INT* codes are interconnectors." }
+          generation: { type: [number, "null"], description: "Average output over the settlement period, MW." }
+          startTime: { type: [string, "null"], description: "Start of the settlement period, ISO 8601 UTC." }
+          settlementDate: { type: [string, "null"], description: "Settlement date, in UK local time." }
+          settlementPeriod: { type: [integer, "null"], description: "Half-hour of the settlement date, from 1 (00:00 to 00:30 UK local time)." }
+          publishTime: { type: [string, "null"], description: "When the value was published, ISO 8601 UTC." }

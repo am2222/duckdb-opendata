@@ -18,7 +18,7 @@ static const char *const OPENDATA_MACROS[] = {
     R"__opendata__(CREATE OR REPLACE MACRO bts_airports("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_airports: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_airports: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_airports: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_airports: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -45,9 +45,9 @@ SELECT
   TRY_CAST(COALESCE(_s[35], _s[36]) AS BIGINT) AS "LAT_MIN",
   TRY_CAST(COALESCE(_s[37], _s[38]) AS DOUBLE) AS "LAT_SEC",
   TRY_CAST(COALESCE(_s[39], _s[40]) AS VARCHAR) AS "LAT_HEMIS",
-  TRY_CAST(COALESCE(_s[41], _s[42]) AS DOUBLE) AS "LAT_DECIMAL",
-  TRY_CAST(COALESCE(_s[43], )__opendata__"
-    R"__opendata__(_s[44]) AS BIGINT) AS "LONG_DEG",
+  TRY_CAST(COALESCE(_s[41], _s[42]) AS)__opendata__"
+    R"__opendata__( DOUBLE) AS "LAT_DECIMAL",
+  TRY_CAST(COALESCE(_s[43], _s[44]) AS BIGINT) AS "LONG_DEG",
   TRY_CAST(COALESCE(_s[45], _s[46]) AS BIGINT) AS "LONG_MIN",
   TRY_CAST(COALESCE(_s[47], _s[48]) AS DOUBLE) AS "LONG_SEC",
   TRY_CAST(COALESCE(_s[49], _s[50]) AS VARCHAR) AS "LONG_HEMIS",
@@ -123,7 +123,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_alt_fuel_corridors("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_alt_fuel_corridors: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_alt_fuel_corridors: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_alt_fuel_corridors: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_alt_fuel_corridors: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Alternative_Fuel_Corridors/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,LENGTH,AFC_NUMBER,ROADTYPE,NUMBER,PRIMARY_NA,ALT_NAME_1,ALT_NAME_2,LOCAL_NAME,STATE,ALTFUEL_RO,EV_ROUND,EV,ELECTRICVE,CNG_ROUND,CNG,COMNATURAL,LNG_ROUND,LNG,LIQNATURAL,LPG_ROUND,LPG,PROPANE,HY_ROUND,HY,HYDROGEN,Len_miles,NOT_NHS,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -165,7 +165,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_amtrak_stations("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_amtrak_stations: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_amtrak_stations: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_amtrak_stations: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_amtrak_stations: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Amtrak_Stations/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,StaType,StnType,ZipCode,State,City,Address2,Address1,Name,Code,StationName,StationFacilityName,StationAliases,DateModif,lon,lat&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -194,13 +194,13 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_bridges("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_bridges: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_bridges: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_bridges: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_bridges: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Bridge_Inventory/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
 ),
-_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."STATE_CODE_001"', '$."STATE_CODE_001"', '$."properties"."STRUCTURE_NUMBER_008"', '$."STRUCTURE_NUMBER_008"', '$."properties"."RECORD_TYPE_005A"', '$."RECORD_TYPE_005A"', '$."properties"."ROUTE_PREFIX_005B"', '$."ROUTE_PREFIX_005B"', '$."properties"."SERVICE_LEVEL_005C"', '$."SERVICE_LEVEL_005C"', '$."properties"."ROUTE_NUMBER_005D"', '$."ROUTE_NUMBER_005D"', '$."properties"."DIRECTION_005E"', '$."DIRECTION_005E"', '$."properties"."HIGHWAY_DISTRICT_002"', '$."HIGHWAY_DISTRICT_002"', '$."properties"."COUNTY_CODE_003"', '$."COUNTY_CODE_003"', '$."properties"."PLACE_CODE_004"', '$."PLACE_CODE_004"', '$."properties"."FEATURES_DESC_006A"', '$."FEATURES_DESC_006A"', '$."properties"."CRITICAL_FACILITY_006B"', '$."CRITICAL_FACILITY_006B"', '$."properties"."FACILITY_CARRIED_007"', '$."FACILITY_CARRIED_007"', '$."properties"."LOCATION_009"', '$."LOCATION_009"', '$."properties"."MIN_VERT_CLR_010"', '$."MIN_VERT_CLR_010"', '$."properties"."KILOPOINT_011"', '$."KILOPOINT_011"', '$."properties"."BASE_HWY_NETWORK_012"', '$."BASE_HWY_NETWORK_012"', '$."properties"."LRS_INV_ROUTE_013A"', '$."LRS_INV_ROUTE_013A"', '$."properties"."SUBROUTE_NO_013B"', '$."SUBROUTE_NO_013B"', '$."properties"."LAT_016"', '$."LAT_016"', '$."properties"."LONG_017"', '$."LONG_017"', '$."properties"."DETOUR_KILOS_019"', '$."DETOUR_KILOS_019"', '$."properties"."TOLL_020"', '$."TOLL_020"', '$."properties"."MAINTENANCE_021"', '$."MAINTENANCE_021"', '$."properties"."OWNER_022"', '$."OWNER_022"', '$."properties"."FUNCTIONAL_CLASS_026"', '$."FUNCTIONAL_CLASS_026"', '$."properties"."YEAR_BUILT_027"', '$."YEAR_BUILT_027"', '$."properties"."TRAFFIC_LANES_ON_028A"', '$."TRAFFIC_LANES_ON_028A"', '$."properties"."TRAFFIC_LANES_UND_028B"', '$."TRAFFIC_LANES_UND_028B"', '$."properties"."ADT_029"', '$."ADT_029"', '$."properties"."YEAR_ADT_030"', '$."YEAR_ADT_030"', '$."properties"."DESIGN_LOAD_031"', '$."DESIGN_LOAD_031"', '$."properties"."APPR_WIDTH_MT_032"', '$."APPR_WIDTH_MT_032"', '$."properties"."MEDIAN_CODE_033"', '$."MEDIAN_CODE_033"', '$."properties"."DEGREES_SKEW_034"', '$."DEGREES_SKEW_034"', '$."properties"."STRUCTURE_FLARED_035"', '$."STRUCTURE_FLARED_035"', '$."properties"."RAILINGS_036A"', '$."RAILINGS_036A"', '$."properties"."TRANSITIONS_036B"', '$."TRANSITIONS_036B"', '$."properties"."APPR_RAIL_036C"', '$."APPR_RAIL_036C"', '$."properties"."APPR_RAIL_END_036D"', '$."APPR_RAIL_END_036D"', '$."properties"."HISTORY_037"', '$."HISTORY_037"', '$."properties"."NAVIGATION_038"', '$."NAVIGATION_038"', '$."properties"."NAV_VERT_CLR_MT_039"', '$."NAV_VERT_CLR_MT_039"', '$."properties"."NAV_HORR_CLR_MT_040"', '$."NAV_HORR_CLR_MT_040"', '$."properties"."OPEN_CLOSED_POSTED_041"', '$."OPEN_CLOSED_POSTED_041"', '$."properties"."SERVICE_ON_042A"', '$."SERVICE_ON_042A"', '$."properties"."SERVICE_UND_042B"', '$."SERVICE_UND_042B"', '$."properties"."STRUCTURE_KIND_043A"', '$."STRUCTURE_KIND_043A"', '$."properties"."STRUCTURE_TYPE_043B"', '$."STRUCTURE_TYPE_043B"', '$."properties"."APPR_KIND_044A"', '$."APPR_KIND_044A"', '$."properties"."APPR_TYPE_044B"', '$."APPR_TYPE_044B"', '$."properties"."MAIN_UNIT_SPANS_045"', '$."MAIN_UNIT_SPANS_045"', '$."properties"."APPR_SPANS_046"', '$."APPR_SPANS_046"', '$."properties"."HORR_CLR_MT_047"', '$."HORR_CLR_MT_047"', '$."properties"."MAX_SPAN_LEN_MT_048"', '$."MAX_SPAN_LEN_MT_048"', '$."properties"."STRUCTURE_LEN_MT_049"', '$."STRUCTURE_LEN_MT_049"', '$."properties"."LEFT_CURB_MT_050A"', '$."LEFT_CURB_MT_050A"', '$."properties"."RIGHT_CURB_MT_050B"', '$."RIGHT_CURB_MT_050B"', '$."properties"."ROADWAY_WIDTH_MT_051"', '$."ROADWAY_WIDTH_MT_051"', '$."properties"."DECK_WIDTH_MT_052"', '$."DECK_WIDTH_MT_052"', '$."properties"."VERT_CLR_OVER_MT_053"', '$."VERT_CLR_OVER_MT_053"', '$."properties"."VERT_CLR_UND_REF_054A"', '$."VERT_CLR_UND_REF_054A"', '$."properties"."VERT_CLR_UND_054B"', '$."VERT_CLR_UND_054B"', '$."properties"."LAT_UND_REF_055A"', '$."LAT_UND_REF_055A"', '$."properties"."LAT_UND_MT_055B"', '$."LAT_UND_MT_055B"', '$."properties"."LEFT_LAT_UND_MT_056"', '$."LEFT_LAT_UND_MT_056"', '$."properties"."DECK_COND_058"', '$."DECK_COND_058"', '$."properties"."SUPERSTRUCTURE_COND_059"', '$."SUPERSTRUCTURE_COND_059"', '$."properties"."SUBSTRUCTURE_COND_060"', '$."SUBSTRUCTURE_COND_060"', '$."properties"."CHANNEL_COND_061"', '$."CHANNEL_COND_061"', '$."properties"."CULVERT_COND_062"', '$."CULVERT_COND_062"', '$."properties"."OPR_RATING_METH_063"', '$."OPR_RATING_METH_063"', '$."properties"."OPERATING_RATING_064"', '$."OPERATING_RATING_064"', '$."properties"."INV_RATING_METH_065"', '$."INV_RATING_METH_065"', '$."properties"."INVENTORY_RATING_066"', '$."INVENTORY_RATING_066"', '$."properties"."STRUCTURAL_EVAL_067"', '$."STRUCTURAL_EVAL_067"', '$."properties"."DECK_GEOMETRY_EVAL_068"', '$."DECK_GEOMETRY_EVAL_068"', '$."properties"."UNDCLRENCE_EVAL_069"', '$."UNDCLRENCE_EVAL_069"', '$."properties"."POSTING_EVAL_070"', '$."POSTING_EVAL_070"', '$."properties"."WATERWAY_EVAL_071"', '$."WATERWAY_EVAL_071"', '$."properties"."APPR_ROAD_EVAL_072"', '$."APPR_ROAD_EVAL_072"', '$."properties"."WORK_PROPOSED_075A"', '$."WORK_PROPOSED_075A"', '$."properties"."WORK_DONE_BY_075B"', '$."WORK_DONE_BY_075B"', '$."properties"."IMP_LEN_MT_076"', '$."IMP_LEN_MT_076"', '$."properties"."DATE_OF_INSPECT_090"', '$."DATE_OF_INSPECT_090"', '$."properties"."INSPECT_FREQ_MONTHS_091"', '$."INSPECT_FREQ_MONTHS_091"', '$."properties"."FRACTURE_092A"', '$."FRACTURE_092A"', '$."properties"."UNDWATER_LOOK_SEE_092B"', '$."UNDWATER_LOOK_SEE_092B"', '$."properties"."SPEC_INSPECT_092C"', '$."SPEC_INSPECT_092C"', '$."properties"."FRACTURE_LAST_DATE_093A"', '$."FRACTURE_LAST_DATE_093A"', '$."properties"."UNDWATER_LAST_DATE_093B"', '$."UNDWATER_LAST_DATE_093B"', '$."properties"."SPEC_LAST_DATE_093C"', '$."SPEC_LAST_DATE_093C"', '$."properties"."BRIDGE_IMP_COST_094"', '$."BRIDGE_IMP_COST_094"', '$."properties"."ROADWAY_IMP_COST_095"', '$."ROADWAY_IMP_COST_095"', '$."properties"."TOTAL_IMP_COST_096"', '$."TOTAL_IMP_COST_096"', '$."properties"."YEAR_OF_IMP_097"', '$."YEAR_OF_IMP_097"', '$."properties"."OTHER_STATE_CODE_098A"', '$."OTHER_STATE_CODE_098A"', '$."properties"."OTHER_STATE_PCNT_098B"', '$."OTHER_STATE_PCNT_098B"', '$."properties"."OTHR_STATE_STRUC_NO_099"', '$."OTHR_STATE_STRUC_NO_099"', '$."properties"."STRAHNET_HIGHWAY_100"', '$."STRAHNET_HIGHWAY_100"', '$."properties)__opendata__"
-    R"__opendata__("."PARALLEL_STRUCTURE_101"', '$."PARALLEL_STRUCTURE_101"', '$."properties"."TRAFFIC_DIRECTION_102"', '$."TRAFFIC_DIRECTION_102"', '$."properties"."TEMP_STRUCTURE_103"', '$."TEMP_STRUCTURE_103"', '$."properties"."HIGHWAY_SYSTEM_104"', '$."HIGHWAY_SYSTEM_104"', '$."properties"."FEDERAL_LANDS_105"', '$."FEDERAL_LANDS_105"', '$."properties"."YEAR_RECONSTRUCTED_106"', '$."YEAR_RECONSTRUCTED_106"', '$."properties"."DECK_STRUCTURE_TYPE_107"', '$."DECK_STRUCTURE_TYPE_107"', '$."properties"."SURFACE_TYPE_108A"', '$."SURFACE_TYPE_108A"', '$."properties"."MEMBRANE_TYPE_108B"', '$."MEMBRANE_TYPE_108B"', '$."properties"."DECK_PROTECTION_108C"', '$."DECK_PROTECTION_108C"', '$."properties"."PERCENT_ADT_TRUCK_109"', '$."PERCENT_ADT_TRUCK_109"', '$."properties"."NATIONAL_NETWORK_110"', '$."NATIONAL_NETWORK_110"', '$."properties"."PIER_PROTECTION_111"', '$."PIER_PROTECTION_111"', '$."properties"."BRIDGE_LEN_IND_112"', '$."BRIDGE_LEN_IND_112"', '$."properties"."SCOUR_CRITICAL_113"', '$."SCOUR_CRITICAL_113"', '$."properties"."FUTURE_ADT_114"', '$."FUTURE_ADT_114"', '$."properties"."YEAR_OF_FUTURE_ADT_115"', '$."YEAR_OF_FUTURE_ADT_115"', '$."properties"."MIN_NAV_CLR_MT_116"', '$."MIN_NAV_CLR_MT_116"', '$."properties"."FED_AGENCY"', '$."FED_AGENCY"', '$."properties"."SUBMITTED_BY"', '$."SUBMITTED_BY"', '$."properties"."BRIDGE_CONDITION"', '$."BRIDGE_CONDITION"', '$."properties"."LOWEST_RATING"', '$."LOWEST_RATING"', '$."properties"."DECK_AREA"', '$."DECK_AREA"', '$."properties"."STATUS"', '$."STATUS"', '$."properties"."DATE"', '$."DATE"', '$."properties"."LATDD"', '$."LATDD"', '$."properties"."LONGDD"', '$."LONGDD"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."STATE_CODE_001"', '$."STATE_CODE_001"', '$."properties"."STRUCTURE_NUMBER_008"', '$."STRUCTURE_NUMBER_008"', '$."properties"."RECORD_TYPE_005A"', '$."RECORD_TYPE_005A"', '$."properties"."ROUTE_PREFIX_005B"', '$."ROUTE_PREFIX_005B"', '$."properties"."SERVICE_LEVEL_005C"', '$."SERVICE_LEVEL_005C"', '$."properties"."ROUTE_NUMBER_005D"', '$."ROUTE_NUMBER_005D"', '$."properties"."DIRECTION_005E"', '$."DIRECTION_005E"', '$."properties"."HIGHWAY_DISTRICT_002"', '$."HIGHWAY_DISTRICT_002"', '$."properties"."COUNTY_CODE_003"', '$."COUNTY_CODE_003"', '$."properties"."PLACE_CODE_004"', '$."PLACE_CODE_004"', '$."properties"."FEATURES_DESC_006A"', '$."FEATURES_DESC_006A"', '$."properties"."CRITICAL_FACILITY_006B"', '$."CRITICAL_FACILITY_006B"', '$."properties"."FACILITY_CARRIED_007"', '$."FACILITY_CARRIED_007"', '$."properties"."LOCATION_009"', '$."LOCATION_009"', '$."properties"."MIN_VERT_CLR_010"', '$."MIN_VERT_CLR_010"', '$."properties"."KILOPOINT_011"', '$."KILOPOINT_011"', '$."properties"."BASE_HWY_NETWORK_012"', '$."BASE_HWY_NETWORK_012"', '$."properties"."LRS_INV_ROUTE_013A"', '$."LRS_INV_ROUTE_013A"', '$."properties"."SUBROUTE_NO_013B"', '$."SUBROUTE_NO_013B"', '$."properties"."LAT_016"', '$."LAT_016"', '$."properties"."LONG_017"', '$."LONG_017"', '$."properties"."DETOUR_KILOS_019"', '$."DETOUR_KILOS_019"', '$."properties"."TOLL_020"', '$."TOLL_020"', '$."properties"."MAINTENANCE_021"', '$."MAINTENANCE_021"', '$."properties"."OWNER_022"', '$."OWNER_022"', '$."properties"."FUNCTIONAL_CLASS_026"', '$."FUNCTIONAL_CLASS_026"', '$."properties"."YEAR_BUILT_027"', '$."YEAR_BUILT_027"', '$."properties"."TRAFFIC_LANES_ON_028A"', '$."TRAFFIC_LANES_ON_028A"', '$."properties"."TRAFFIC_LANES_UND_028B"', '$."TRAFFIC_LANES_UND_028B"', '$."properties"."ADT_029"', '$."ADT_029"', '$."properties"."YEAR_ADT_030"', '$."YEAR_ADT_030"', '$."properties"."DESIGN_LOAD_031"', '$."DESIGN_LOAD_031"', '$."properties"."APPR_WIDTH_MT_032"', '$."APPR_WIDTH_MT_032"', '$."properties"."MEDIAN_CODE_033"', '$."MEDIAN_CODE_033"', '$."properties"."DEGREES_SKEW_034"', '$."DEGREES_SKEW_034"', '$."properties"."STRUCTURE_FLARED_035"', '$."STRUCTURE_FLARED_035"', '$."properties"."RAILINGS_036A"', '$."RAILINGS_036A"', '$."properties"."TRANSITIONS_036B"', '$."TRANSITIONS_036B"', '$."properties"."APPR_RAIL_036C"', '$."APPR_RAIL_036C"', '$."properties"."APPR_RAIL_END_036D"', '$."APPR_RAIL_END_036D"', '$."properties"."HISTORY_037"', '$."HISTORY_037"', '$."properties"."NAVIGATION_038"', '$."NAVIGATION_038"', '$."properties"."NAV_VERT_CLR_MT_039"', '$."NAV_VERT_CLR_MT_039"', '$."properties"."NAV_HORR_CLR_MT_040"', '$."NAV_HORR_CLR_MT_040"', '$."properties"."OPEN_CLOSED_POSTED_041"', '$."OPEN_CLOSED_POSTED_041"', '$."properties"."SERVICE_ON_042A"', '$."SERVICE_ON_042A"', '$."properties"."SERVICE_UND_042B"', '$."SERVICE_UND_042B"', '$."properties"."STRUCTURE_KIND_043A"', '$."STRUCTURE_KIND_043A"', '$."properties"."STRUCTURE_TYPE_043B"', '$."STRUCTURE_TYPE_043B"', '$."properties"."APPR_KIND_044A"', '$."APPR_KIND_044A"', '$."properties"."APPR_TYPE_044B"', '$."APPR_TYPE_044B"', '$."properties"."MAIN_UNIT_SPANS_045"', '$."MAIN_UNIT_SPANS_045"', '$."properties"."APPR_SPANS_046"', '$."APPR_SPANS_046"', '$."properties"."HORR_CLR_MT_047"', '$."HORR_CLR_MT_047"', '$."properties"."MAX_SPAN_LEN_MT_048"', '$."MAX_SPAN_LEN_MT_048"', '$."properties"."STRUCTURE_LEN_MT_049"', '$."STRUCTURE_LEN_MT_049"', '$."properties"."LEFT_CURB_MT_050A"', '$."LEFT_CURB_MT_050A"', '$."properties"."RIGHT_CURB_MT_050B"', '$."RIGHT_CURB_MT_050B"', '$."properties"."ROADWAY_WIDTH_MT_051"', '$."ROADWAY_WIDTH_MT_051"', '$."properties"."DECK_WIDTH_MT_052"', '$."DECK_WIDTH_MT_052"', '$."properties"."VERT_CLR_OVER_MT_053"', '$."VERT_CLR_OVER_MT_053"', '$."properties"."VERT_CLR_UND_REF_054A"', '$."VERT_CLR_UND_REF_054A"', '$."properties"."VERT_CLR_UND_054B"', '$."VERT_CLR_UND_054B"', '$."properties"."LAT_UND_REF_055A"', '$."LAT_UND_REF_055A"', '$."properties"."LAT_UND_MT_055B"', '$."LAT_UND_MT_055B"', '$."properties"."LEFT_LAT_UND_MT_056"', '$."LEFT_LAT_UND_MT_056"', '$."properties"."DECK_COND_058"', '$."DECK_COND_058"', '$."properties"."SUPERSTRUCTURE_COND_059"', '$."SUPERSTRUCTURE_COND_059"', '$."properties"."SUBSTRUCTURE_COND_060"', '$."SUBSTRUCTURE_COND_060"', '$."properties"."CHANNEL_COND_061"', '$."CHANNEL_COND_061"', '$."properties"."CULVERT_COND_062"', '$."CULVERT_COND_062"', '$."properties"."OPR_RATING_METH_063"', '$."OPR_RATING_METH_063"', '$."properties"."OPERATING_RATING_064"', '$."OPERATING_RATING_064"', '$."properties"."INV_RATING_METH_065"', '$."INV_RATING_METH_065"', '$."properties"."INVENTORY_RATING_066"', '$."INVENTORY_RATING_066"', '$."properties"."STRUCTURAL_EVAL_067"', '$."STRUCTURAL_EVAL_067"', '$."properties"."DECK_GEOMETRY_EVAL_068"', '$."DECK_GEOMETRY_EVAL_068"', '$."properties"."UNDCLRENCE_EVAL_069"', '$."UNDCLRENCE_EVAL_069"', '$."properties"."POSTING_EVAL_070"', '$."POSTING_EVAL_070"', '$."properties"."WATERWAY_EVAL_071"', '$."WATERWAY_EVAL_071"', '$."properties"."APPR_ROAD_EVAL_072"', '$."APPR_ROAD_EVAL_072"', '$."properties"."WORK_PROPOSED_075A"', '$."WORK_PROPOSED_075A"', '$."properties"."WORK_DONE_BY_075B"', '$."WORK_DONE_BY_075B"', '$."properties"."IMP_LEN_MT_076"', '$."IMP_LEN_MT_076"', '$."properties"."DATE_OF_INSPECT_090"', '$."DATE_OF_INSPECT_090"', '$."properties"."INSPECT_FREQ_MONTHS_091"', '$."INSPECT_FREQ_MONTHS_091"', '$."properties"."FRACTURE_092A"', '$."FRACTURE_092A"', '$."properties"."UNDWATER_LOOK_SEE_092B"', '$."UNDWATER_LOOK_SEE_092B"', '$."properties"."SPEC_INSPECT_092C"', '$."SPEC_INSPECT_092C"', '$."properties"."FRACTURE_LAST_DATE_093A"', '$."FRACTURE_LAST_DATE_093A"', '$."properties"."UNDWATER_LAST_DATE_093B"', '$."UNDWATER_LAST_DATE_093B"', '$."properties"."SPEC_LAST_DATE_093C"', '$."SPEC_LAST_DATE_093C"', '$."properties"."BRIDGE_IMP_COST_094"', '$."BRIDGE_IMP_COST_094"', '$."properties"."ROADWAY_IMP_COST_095"', '$."ROADWAY_IMP_COST_095"', '$."properties"."TOTAL_IMP_COST_096"', '$."TOTAL_IMP_COST_096"', '$."properties"."YEAR_OF_IMP_097"', '$."YEAR_OF_IMP_097"', '$."properties"."OTHER_STATE_CODE_098A"', '$."OTHER_STATE_CODE_098A"', '$."properties"."OTHER_STATE_PCNT_098B"', '$."OTHER_STATE_PCNT_098B"', '$."properties"."OTHR_STATE_STRUC_NO_099"', '$."OTHR_STATE_STRUC_NO_099"', '$."properties"."STRAHNET_HI)__opendata__"
+    R"__opendata__(GHWAY_100"', '$."STRAHNET_HIGHWAY_100"', '$."properties"."PARALLEL_STRUCTURE_101"', '$."PARALLEL_STRUCTURE_101"', '$."properties"."TRAFFIC_DIRECTION_102"', '$."TRAFFIC_DIRECTION_102"', '$."properties"."TEMP_STRUCTURE_103"', '$."TEMP_STRUCTURE_103"', '$."properties"."HIGHWAY_SYSTEM_104"', '$."HIGHWAY_SYSTEM_104"', '$."properties"."FEDERAL_LANDS_105"', '$."FEDERAL_LANDS_105"', '$."properties"."YEAR_RECONSTRUCTED_106"', '$."YEAR_RECONSTRUCTED_106"', '$."properties"."DECK_STRUCTURE_TYPE_107"', '$."DECK_STRUCTURE_TYPE_107"', '$."properties"."SURFACE_TYPE_108A"', '$."SURFACE_TYPE_108A"', '$."properties"."MEMBRANE_TYPE_108B"', '$."MEMBRANE_TYPE_108B"', '$."properties"."DECK_PROTECTION_108C"', '$."DECK_PROTECTION_108C"', '$."properties"."PERCENT_ADT_TRUCK_109"', '$."PERCENT_ADT_TRUCK_109"', '$."properties"."NATIONAL_NETWORK_110"', '$."NATIONAL_NETWORK_110"', '$."properties"."PIER_PROTECTION_111"', '$."PIER_PROTECTION_111"', '$."properties"."BRIDGE_LEN_IND_112"', '$."BRIDGE_LEN_IND_112"', '$."properties"."SCOUR_CRITICAL_113"', '$."SCOUR_CRITICAL_113"', '$."properties"."FUTURE_ADT_114"', '$."FUTURE_ADT_114"', '$."properties"."YEAR_OF_FUTURE_ADT_115"', '$."YEAR_OF_FUTURE_ADT_115"', '$."properties"."MIN_NAV_CLR_MT_116"', '$."MIN_NAV_CLR_MT_116"', '$."properties"."FED_AGENCY"', '$."FED_AGENCY"', '$."properties"."SUBMITTED_BY"', '$."SUBMITTED_BY"', '$."properties"."BRIDGE_CONDITION"', '$."BRIDGE_CONDITION"', '$."properties"."LOWEST_RATING"', '$."LOWEST_RATING"', '$."properties"."DECK_AREA"', '$."DECK_AREA"', '$."properties"."STATUS"', '$."STATUS"', '$."properties"."DATE"', '$."DATE"', '$."properties"."LATDD"', '$."LATDD"', '$."properties"."LONGDD"', '$."LONGDD"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
 SELECT
   TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "OBJECTID",
   TRY_CAST(COALESCE(_s[3], _s[4]) AS VARCHAR) AS "STATE_CODE_001",
@@ -288,9 +288,9 @@ SELECT
   TRY_CAST(COALESCE(_s[167], _s[168]) AS VARCHAR) AS "WORK_DONE_BY_075B",
   TRY_CAST(COALESCE(_s[169], _s[170]) AS VARCHAR) AS "IMP_LEN_MT_076",
   TRY_CAST(COALESCE(_s[171], _s[172]) AS VARCHAR) AS "DATE_OF_INSPECT_090",
-  TRY_CAST(COALESCE(_s[173], _s[174]) AS BIGINT) AS "INSPECT_FREQ_MONTHS_091",
-  TR)__opendata__"
-    R"__opendata__(Y_CAST(COALESCE(_s[175], _s[176]) AS VARCHAR) AS "FRACTURE_092A",
+  TRY_CAST(COALESCE(_s[173],)__opendata__"
+    R"__opendata__( _s[174]) AS BIGINT) AS "INSPECT_FREQ_MONTHS_091",
+  TRY_CAST(COALESCE(_s[175], _s[176]) AS VARCHAR) AS "FRACTURE_092A",
   TRY_CAST(COALESCE(_s[177], _s[178]) AS VARCHAR) AS "UNDWATER_LOOK_SEE_092B",
   TRY_CAST(COALESCE(_s[179], _s[180]) AS VARCHAR) AS "SPEC_INSPECT_092C",
   TRY_CAST(COALESCE(_s[181], _s[182]) AS VARCHAR) AS "FRACTURE_LAST_DATE_093A",
@@ -337,7 +337,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_fatal_crashes("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_fatal_crashes: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_fatal_crashes: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_fatal_crashes: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_fatal_crashes: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Fatality_Analysis_Reporting_System_FinalRelease_Accidents/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,STATE,STATENAME,ST_CASE,PEDS,PERNOTMVIT,VE_TOTAL,VE_FORMS,PVH_INVL,PERSONS,PERMVIT,COUNTY,COUNTYNAME,CITY,CITYNAME,MONTH,MONTHNAME,DAY,DAYNAME,DAY_WEEK,DAY_WEEKNAME,YEAR,HOUR,HOURNAME,MINUTE,MINUTENAME,TWAY_ID,TWAY_ID2,ROUTE,ROUTENAME,RUR_URB,RUR_URBNAME,FUNC_SYS,FUNC_SYSNAME,RD_OWNER,RD_OWNERNAME,NHS,NHSNAME,SP_JUR,SP_JURNAME,MILEPT,MILEPTNAME,LATITUDE,LATITUDENAME,LONGITUD,LONGITUDNAME,HARM_EV,HARM_EVNAME,MAN_COLL,MAN_COLLNAME,RELJCT1,RELJCT1NAME,RELJCT2,RELJCT2NAME,TYP_INT,TYP_INTNAME,REL_ROAD,REL_ROADNAME,WRK_ZONE,WRK_ZONENAME,LGT_COND,LGT_CONDNAME,WEATHER,WEATHERNAME,SCH_BUS,SCH_BUSNAME,RAIL,RAILNAME,NOT_HOUR,NOT_HOURNAME,NOT_MIN,NOT_MINNAME,ARR_HOUR,ARR_HOURNAME,ARR_MIN,ARR_MINNAME,HOSP_HR,HOSP_HRNAME,HOSP_MN,HOSP_MNNAME,FATALS&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -372,9 +372,9 @@ SELECT
   TRY_CAST(COALESCE(_s[51], _s[52]) AS VARCHAR) AS "MINUTENAME",
   TRY_CAST(COALESCE(_s[53], _s[54]) AS VARCHAR) AS "TWAY_ID",
   TRY_CAST(COALESCE(_s[55], _s[56]) AS VARCHAR) AS "TWAY_ID2",
-  TRY_CAST(COALESCE(_s[57], _s[58]) AS BIGINT) AS "ROUTE",
-  TRY_CAST()__opendata__"
-    R"__opendata__(COALESCE(_s[59], _s[60]) AS VARCHAR) AS "ROUTENAME",
+  TRY_CAST(COAL)__opendata__"
+    R"__opendata__(ESCE(_s[57], _s[58]) AS BIGINT) AS "ROUTE",
+  TRY_CAST(COALESCE(_s[59], _s[60]) AS VARCHAR) AS "ROUTENAME",
   TRY_CAST(COALESCE(_s[61], _s[62]) AS BIGINT) AS "RUR_URB",
   TRY_CAST(COALESCE(_s[63], _s[64]) AS VARCHAR) AS "RUR_URBNAME",
   TRY_CAST(COALESCE(_s[65], _s[66]) AS BIGINT) AS "FUNC_SYS",
@@ -432,7 +432,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_grade_crossings("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_grade_crossings: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_grade_crossings: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_grade_crossings: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_grade_crossings: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Railroad_Grade_Crossings/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,CrossingID,ReasonCode,StateCode,STATENAME,CountyCode,COUNTYNAME,CityCode,CITYNAME,StateAbbreviation,RailroadCode,RailroadDivision,RailroadSubdivision,HighwayName,STREET,TimetableStation,RailroadMilepostNumber,CrossingType,CrossingPosition,CrossingPurpose,OperatingRailroadType,WDCODE,SignsOrSignals,ReportingAgencyName,Longitude,LATITUDE,LatLongSource,WhistleBan,RailroadContactTelephoneNumber,EmergencyTelephoneNumber,URL,AccURL,AnnualAverageDailyTrafficCount,AnnualAverageDailyTrafficYear,ParentRailroadCode,NearestTimetableStation,MaximumTimetableSpeed,TotalDaylightThruTrains,TotalNighttimeThruTrains,NumberOfMainTracks,NumberOfSidingTracks,NumberOfYardTracks,NumberOfTransitTracks,NumberOfIndistryTracks,OTHRTRK,RRCoStartDate,RRCoEndDate,LATDD,LONGDD&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -476,9 +476,9 @@ SELECT
   TRY_CAST(COALESCE(_s[69], _s[70]) AS VARCHAR) AS "ParentRailroadCode",
   TRY_CAST(COALESCE(_s[71], _s[72]) AS VARCHAR) AS "NearestTimetableStation",
   TRY_CAST(COALESCE(_s[73], _s[74]) AS VARCHAR) AS "MaximumTimetableSpeed",
-  TRY_CAST(COALESCE(_s[75], _s[76]) AS BIGINT) AS "TotalDaylightThruTrains",
-  TRY_)__opendata__"
-    R"__opendata__(CAST(COALESCE(_s[77], _s[78]) AS BIGINT) AS "TotalNighttimeThruTrains",
+  TRY_CAST(COALESCE(_s[75], )__opendata__"
+    R"__opendata__(_s[76]) AS BIGINT) AS "TotalDaylightThruTrains",
+  TRY_CAST(COALESCE(_s[77], _s[78]) AS BIGINT) AS "TotalNighttimeThruTrains",
   TRY_CAST(COALESCE(_s[79], _s[80]) AS BIGINT) AS "NumberOfMainTracks",
   TRY_CAST(COALESCE(_s[81], _s[82]) AS BIGINT) AS "NumberOfSidingTracks",
   TRY_CAST(COALESCE(_s[83], _s[84]) AS BIGINT) AS "NumberOfYardTracks",
@@ -495,7 +495,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_rail_lines("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_rail_lines: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_rail_lines: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_rail_lines: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_rail_lines: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_North_American_Rail_Network_Lines/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,FRAARCID,FRFRANODE,TOFRANODE,STFIPS,CNTYFIPS,STCNTYFIPS,STATEAB,COUNTRY,FRADISTRCT,RROWNER1,RROWNER2,RROWNER3,TRKRGHTS1,TRKRGHTS2,TRKRGHTS3,TRKRGHTS4,TRKRGHTS5,TRKRGHTS6,TRKRGHTS7,TRKRGHTS8,TRKRGHTS9,DIVISION,SUBDIV,BRANCH,YARDNAME,PASSNGR,STRACNET,TRACKS,NET,MILES,KM,TIMEZONE,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -542,7 +542,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_transit_stops("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_transit_stops: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_transit_stops: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_transit_stops: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_transit_stops: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,ntd_id,feed_id,stop_id,stop_name,stop_desc,stop_lat,stop_lon,zone_id,stop_url,stop_code,location_type,parent_station,stop_timezone,wheelchair_boarding,level_id,platform_code,stop_type,stop_type_text,download_date&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -575,7 +575,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_truck_parking("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_truck_parking: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_truck_parking: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_truck_parking: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_truck_parking: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Truck_Stop_Parking/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,state_number,nhs_rest_stop,highway_route,mile_post,municipality,county,state,latitude,longitude,number_of_spots&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -599,7 +599,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO bts_tunnels("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata bts_tunnels: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata bts_tunnels: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata bts_tunnels: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata bts_tunnels: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Tunnel_Inventory/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -627,9 +627,9 @@ SELECT
   TRY_CAST(COALESCE(_s[37], _s[38]) AS BIGINT) AS "border_financial_resp_i16",
   TRY_CAST(COALESCE(_s[39], _s[40]) AS VARCHAR) AS "border_tunnel_number_i17",
   TRY_CAST(COALESCE(_s[41], _s[42]) AS VARCHAR) AS "border_inspection_resp_i18",
-  TRY_CAST(COALESCE(_s[43], _s[44]) AS BIGINT) AS "year_built_a1",
-  )__opendata__"
-    R"__opendata__(TRY_CAST(COALESCE(_s[45], _s[46]) AS BIGINT) AS "year_rehabilitated_a2",
+  TRY_CAST(COA)__opendata__"
+    R"__opendata__(LESCE(_s[43], _s[44]) AS BIGINT) AS "year_built_a1",
+  TRY_CAST(COALESCE(_s[45], _s[46]) AS BIGINT) AS "year_rehabilitated_a2",
   TRY_CAST(COALESCE(_s[47], _s[48]) AS BIGINT) AS "total_number_of_lanes_a3",
   TRY_CAST(COALESCE(_s[49], _s[50]) AS BIGINT) AS "adt_a4",
   TRY_CAST(COALESCE(_s[51], _s[52]) AS BIGINT) AS "adtt_a5",
@@ -682,7 +682,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO census_tracts("bbox", "where" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata census_tracts: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     _opendata_url('https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=GEOID,STATE,COUNTY,NAME,AREALAND,AREAWATER,OBJECTID&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR),
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -701,7 +701,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO census_block_groups("bbox", "where" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata census_block_groups: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     _opendata_url('https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/1/query', '&f=geojson&outSR=4326&inSR=4326&outFields=GEOID,STATE,COUNTY,NAME,AREALAND,AREAWATER,OBJECTID&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR),
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -717,10 +717,310 @@ SELECT
   CASE WHEN json_type(COALESCE(_j[1], _j[2])) = 'OBJECT' THEN ST_GeomFromGeoJSON(COALESCE(_j[1], _j[2])) END AS "geometry"
 FROM _values;
 )__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO climatetrace_sources("subsector", "year", "country" := NULL, "gas" := 'co2e_100yr') AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    CASE WHEN "gas"::VARCHAR NOT IN ('co2e_100yr', 'co2e_20yr', 'co2', 'ch4', 'n2o') THEN error('opendata climatetrace_sources: gas must be one of co2e_100yr, co2e_20yr, co2, ch4, n2o') ELSE _opendata_url('https://api.climatetrace.org/v7/sources', COALESCE('&subsectors=' || url_encode("subsector"::VARCHAR), '') || COALESCE('&year=' || url_encode("year"::VARCHAR), '') || COALESCE('&gadmId=' || url_encode("country"::VARCHAR), '') || COALESCE('&gas=' || url_encode("gas"::VARCHAR), '') || '&limit=' || ('10000')::BIGINT::VARCHAR) END,
+    NULL::MAP(VARCHAR, VARCHAR), 'offset', false, 0, false, ('10000')::BIGINT::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."centroid"."id"', '$."id"', '$."centroid"."name"', '$."name"', '$."centroid"."sector"', '$."sector"', '$."centroid"."subsector"', '$."subsector"', '$."centroid"."country"', '$."country"', '$."centroid"."assetType"', '$."assetType"', '$."centroid"."sourceType"', '$."sourceType"', '$."centroid"."longitude"', '$."longitude"', '$."centroid"."latitude"', '$."latitude"', '$."centroid"."gas"', '$."gas"', '$."centroid"."emissionsQuantity"', '$."emissionsQuantity"', '$."centroid"."emissionsFactor"', '$."emissionsFactor"', '$."centroid"."emissionsFactorUnits"', '$."emissionsFactorUnits"', '$."centroid"."activity"', '$."activity"', '$."centroid"."activityUnits"', '$."activityUnits"', '$."centroid"."capacity"', '$."capacity"', '$."centroid"."capacityUnits"', '$."capacityUnits"', '$."centroid"."capacityFactor"', '$."capacityFactor"', '$."centroid"."year"', '$."year"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "id",
+  TRY_CAST(COALESCE(_s[3], _s[4]) AS VARCHAR) AS "name",
+  TRY_CAST(COALESCE(_s[5], _s[6]) AS VARCHAR) AS "sector",
+  TRY_CAST(COALESCE(_s[7], _s[8]) AS VARCHAR) AS "subsector",
+  TRY_CAST(COALESCE(_s[9], _s[10]) AS VARCHAR) AS "country",
+  TRY_CAST(COALESCE(_s[11], _s[12]) AS VARCHAR) AS "assetType",
+  TRY_CAST(COALESCE(_s[13], _s[14]) AS VARCHAR) AS "sourceType",
+  TRY_CAST(COALESCE(_s[15], _s[16]) AS DOUBLE) AS "longitude",
+  TRY_CAST(COALESCE(_s[17], _s[18]) AS DOUBLE) AS "latitude",
+  TRY_CAST(COALESCE(_s[19], _s[20]) AS VARCHAR) AS "gas",
+  TRY_CAST(COALESCE(_s[21], _s[22]) AS DOUBLE) AS "emissionsQuantity",
+  TRY_CAST(COALESCE(_s[23], _s[24]) AS DOUBLE) AS "emissionsFactor",
+  TRY_CAST(COALESCE(_s[25], _s[26]) AS VARCHAR) AS "emissionsFactorUnits",
+  TRY_CAST(COALESCE(_s[27], _s[28]) AS DOUBLE) AS "activity",
+  TRY_CAST(COALESCE(_s[29], _s[30]) AS VARCHAR) AS "activityUnits",
+  TRY_CAST(COALESCE(_s[31], _s[32]) AS DOUBLE) AS "capacity",
+  TRY_CAST(COALESCE(_s[33], _s[34]) AS VARCHAR) AS "capacityUnits",
+  TRY_CAST(COALESCE(_s[35], _s[36]) AS DOUBLE) AS "capacityFactor",
+  TRY_CAST(COALESCE(_s[37], _s[38]) AS BIGINT) AS "year"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO climatewatch_historical_emissions("country" := NULL) AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') WHEN json_type(_body, '$."data"') = 'NULL' THEN [] ELSE [_body->'$."data"'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://www.climatewatchdata.org/api/v1/data/historical_emissions', COALESCE('&regions%5B%5D=' || url_encode("country"::VARCHAR), '') || '&per_page=' || ('1000')::BIGINT::VARCHAR),
+    NULL::MAP(VARCHAR, VARCHAR), 'page', true, 1, false, ('1000')::BIGINT::BIGINT, ['data']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."id"', '$."iso_code3"', '$."country"', '$."data_source"', '$."sector"', '$."gas"', '$."unit"']) AS _s, json_extract(_r, ['$."emissions"']) AS _j FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS BIGINT) AS "id",
+  TRY_CAST(_s[2] AS VARCHAR) AS "iso_code3",
+  TRY_CAST(_s[3] AS VARCHAR) AS "country",
+  TRY_CAST(_s[4] AS VARCHAR) AS "data_source",
+  TRY_CAST(_s[5] AS VARCHAR) AS "sector",
+  TRY_CAST(_s[6] AS VARCHAR) AS "gas",
+  TRY_CAST(_s[7] AS VARCHAR) AS "unit",
+  _j[1] AS "emissions"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO climatewatch_ndc_content("iso_code3") AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') WHEN json_type(_body, '$."data"') = 'NULL' THEN [] ELSE [_body->'$."data"'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://www.climatewatchdata.org/api/v1/data/ndc_content', COALESCE('&countries%5B%5D=' || url_encode("iso_code3"::VARCHAR), '') || '&per_page=' || ('1000')::BIGINT::VARCHAR),
+    NULL::MAP(VARCHAR, VARCHAR), 'page', true, 1, false, ('1000')::BIGINT::BIGINT, ['data']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."id"', '$."iso_code3"', '$."country"', '$."source"', '$."global_category"', '$."overview_category"', '$."sector"', '$."subsector"', '$."indicator_id"', '$."indicator_name"', '$."value"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS BIGINT) AS "id",
+  TRY_CAST(_s[2] AS VARCHAR) AS "iso_code3",
+  TRY_CAST(_s[3] AS VARCHAR) AS "country",
+  TRY_CAST(_s[4] AS VARCHAR) AS "source",
+  TRY_CAST(_s[5] AS VARCHAR) AS "global_category",
+  TRY_CAST(_s[6] AS VARCHAR) AS "overview_category",
+  TRY_CAST(_s[7] AS VARCHAR) AS "sector",
+  TRY_CAST(_s[8] AS VARCHAR) AS "subsector",
+  TRY_CAST(_s[9] AS VARCHAR) AS "indicator_id",
+  TRY_CAST(_s[10] AS VARCHAR) AS "indicator_name",
+  TRY_CAST(_s[11] AS VARCHAR) AS "value"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO eia_petroleum_terminals("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata eia_petroleum_terminals: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
+  FROM _opendata_pages(
+    CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata eia_petroleum_terminals: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata eia_petroleum_terminals: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata eia_petroleum_terminals: page_size must be <= 2000') ELSE _opendata_url('https://services5.arcgis.com/HDRa0B57OVrv2E1q/ArcGIS/rest/services/Petroleum_Terminals/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID_1,OBJECTID,TERM_ID,NAME,ADDRESS,CITY,STATE,ZIP,ZIP4,TELEPHONE,TYPE,STATUS,POPULATION,COUNTY,COUNTYFIPS,COUNTRY,LATITUDE,LONGITUDE,NAICS_CODE,NAICS_DESC,SOURCE,SOURCEDATE,VAL_METHOD,VAL_DATE,WEBSITE,EXSTARS_I,OWNER,OPERATOR,POSREL,COMMODITY,CAPACITY,TRUCK_IN,TRUCK_OUT,PIPE_IN,PIPE_OUT,MARINE_IN,MARINE_OUT,RAIL_IN,RAIL_OUT,ASPHALT,CHEMICALS,PROPANE,BUTANE,REFINED,ETHANOL,BIODIESEL,CRUDE_OIL,JETFUEL,GASOLINE,DISTILLATE,AVGAS&orderByFields=OBJECTID_1&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
+    NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID_1"', '$."OBJECTID_1"', '$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."TERM_ID"', '$."TERM_ID"', '$."properties"."NAME"', '$."NAME"', '$."properties"."ADDRESS"', '$."ADDRESS"', '$."properties"."CITY"', '$."CITY"', '$."properties"."STATE"', '$."STATE"', '$."properties"."ZIP"', '$."ZIP"', '$."properties"."ZIP4"', '$."ZIP4"', '$."properties"."TELEPHONE"', '$."TELEPHONE"', '$."properties"."TYPE"', '$."TYPE"', '$."properties"."STATUS"', '$."STATUS"', '$."properties"."POPULATION"', '$."POPULATION"', '$."properties"."COUNTY"', '$."COUNTY"', '$."properties"."COUNTYFIPS"', '$."COUNTYFIPS"', '$."properties"."COUNTRY"', '$."COUNTRY"', '$."properties"."LATITUDE"', '$."LATITUDE"', '$."properties"."LONGITUDE"', '$."LONGITUDE"', '$."properties"."NAICS_CODE"', '$."NAICS_CODE"', '$."properties"."NAICS_DESC"', '$."NAICS_DESC"', '$."properties"."SOURCE"', '$."SOURCE"', '$."properties"."SOURCEDATE"', '$."SOURCEDATE"', '$."properties"."VAL_METHOD"', '$."VAL_METHOD"', '$."properties"."VAL_DATE"', '$."VAL_DATE"', '$."properties"."WEBSITE"', '$."WEBSITE"', '$."properties"."EXSTARS_I"', '$."EXSTARS_I"', '$."properties"."OWNER"', '$."OWNER"', '$."properties"."OPERATOR"', '$."OPERATOR"', '$."properties"."POSREL"', '$."POSREL"', '$."properties"."COMMODITY"', '$."COMMODITY"', '$."properties"."CAPACITY"', '$."CAPACITY"', '$."properties"."TRUCK_IN"', '$."TRUCK_IN"', '$."properties"."TRUCK_OUT"', '$."TRUCK_OUT"', '$."properties"."PIPE_IN"', '$."PIPE_IN"', '$."properties"."PIPE_OUT"', '$."PIPE_OUT"', '$."properties"."MARINE_IN"', '$."MARINE_IN"', '$."properties"."MARINE_OUT"', '$."MARINE_OUT"', '$."properties"."RAIL_IN"', '$."RAIL_IN"', '$."properties"."RAIL_OUT"', '$."RAIL_OUT"', '$."properties"."ASPHALT"', '$."ASPHALT"', '$."properties"."CHEMICALS"', '$."CHEMICALS"', '$."properties"."PROPANE"', '$."PROPANE"', '$."properties"."BUTANE"', '$."BUTANE"', '$."properties"."REFINED"', '$."REFINED"', '$."properties"."ETHANOL"', '$."ETHANOL"', '$."properties"."BIODIESEL"', '$."BIODIESEL"', '$."properties"."CRUDE_OIL"', '$."CRUDE_OIL"', '$."properties"."JETFUEL"', '$."JETFUEL"', '$."properties"."GASOLINE"', '$."GASOLINE"', '$."properties"."DISTILLATE"', '$."DISTILLATE"', '$."properties"."AVGAS"', '$."AVGAS"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
+SELECT
+  TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "OBJECTID_1",
+  TRY_CAST(COALESCE(_s[3], _s[4]) AS BIGINT) AS "OBJECTID",
+  TRY_CAST(COALESCE(_s[5], _s[6]) AS VARCHAR) AS "TERM_ID",
+  TRY_CAST(COALESCE(_s[7], _s[8]) AS VARCHAR) AS "NAME",
+  TRY_CAST(COALESCE(_s[9], _s[10]) AS VARCHAR) AS "ADDRESS",
+  TRY_CAST(COALESCE(_s[11], _s[12]) AS VARCHAR) AS "CITY",
+  TRY_CAST(COALESCE(_s[13], _s[14]) AS VARCHAR) AS "STATE",
+  TRY_CAST(COALESCE(_s[15], _s[16]) AS VARCHAR) AS "ZIP",
+  TRY_CAST(COALESCE(_s[17], _s[18]) AS VARCHAR) AS "ZIP4",
+  TRY_CAST(COALESCE(_s[19], _s[20]) AS VARCHAR) AS "TELEPHONE",
+  TRY_CAST(COALESCE(_s[21], _s[22]) AS VARCHAR) AS "TYPE",
+  TRY_CAST(COALESCE(_s[23], _s[24]) AS VARCHAR) AS "STATUS",
+  TRY_CAST(COALESCE(_s[25], _s[26]) AS BIGINT) AS "POPULATION",
+  TRY_CAST(COALESCE(_s[27], _s[28]) AS VARCHAR) AS "COUNTY",
+  TRY_CAST(COALESCE(_s[29], _s[30]) AS VARCHAR) AS "COUNTYFIPS",
+  TRY_CAST(COALESCE(_s[31], _s[32]) AS VARCHAR) AS "COUNTRY",
+  TRY_CAST(COALESCE(_s[33], _s[34]) AS DOUBLE) AS "LATITUDE",
+  TRY_CAST(COALESCE(_s[35], _s[36]) AS DOUBLE) AS "LONGITUDE",
+  TRY_CAST(COALESCE(_s[37], _s[38]) AS VARCHAR) AS "NAICS_CODE",
+  TRY_CAST(COALESCE(_s[39], _s[40]) AS VARCHAR) AS "NAICS_DESC",
+  TRY_CAST(COALESCE(_s[41], _s[42]) AS VARCHAR) AS "SOURCE",
+  TRY_CAST(COALESCE(_s[43], _s[44]) AS BIGINT) AS "SOURCEDATE",
+  TRY_CAST(COALESCE(_s[45], _s[46]) AS VARCHAR) AS "VAL_METHOD",
+  TRY_CAST(COALESCE(_s[47], _s[48]) AS BIGINT) AS "VAL_DATE",
+  TRY_CAST(COALESCE(_s[49], _s[50]) AS VARCHAR) AS "WEBSITE",
+  TRY_CAST(COALESCE(_s[51], _s[52]) AS VARCHAR) AS "EXSTARS_I",
+  TRY_CAST(COALESCE(_s[53], _s[54]) AS VARCHAR) AS "OWNER",
+  TRY_CAST(COALESCE(_s[55], _s[56]) AS VARCHAR) AS "OPERATOR",
+  TRY_CAST(COALESCE(_s[57], _s[58]) AS VARCHAR) AS "POSREL",
+  TRY_CAST(COALESCE(_s[59], _s[60]) AS VARCHAR) AS "COMMODITY",
+  TRY_CAST(COALESCE(_s[61], _s[62]) AS DOUBLE) AS "CAPACITY",
+  TRY_CAST(COALESCE(_s[63], _s[64]) AS VARCHAR) AS "TRUCK_IN",
+  TRY_CAST(COALESCE(_s[65], _s[66]) AS VARCHAR) AS "TRUCK_OUT",
+  TRY_CAST(COALESCE(_s[67], _s[68]) AS VARCHAR) AS "PIPE_IN",
+  TRY_CAST(COALESCE(_s[69], _s[70]) AS VARCHAR) AS "PIPE_OUT",
+  TRY_CAST(COALESCE(_s[71], _s[72]) AS VARCHAR) AS "MARINE_IN",
+  TRY_CAST(COALESCE(_s[73], _s[74]) AS VARCHAR) AS "MARINE_OUT",
+  TRY_CAST(COALESCE(_s[75], _s[76]) AS VARCHAR) AS "RAIL_IN",
+  TRY_CAST(COALESCE(_s[77], _s[78]) AS VARCHAR) AS "RAIL_OUT",
+  TRY_CAST(COALESCE(_s[79], _s[80]) AS VARCHAR) AS "ASPHALT",
+  TRY_CAST(COALESCE(_s[81], _s[82]) AS VARCHAR) AS "CHEMICALS",
+  TRY_CAST(COALESCE(_s[83], _s[84]) AS VARCHAR) AS "PROPANE",
+  TRY_CAST(COALESCE(_s[85], _s[86]) AS VARCHAR) AS "BUTANE",
+  TRY_CAST(COALESCE(_s[87], _s[88]) AS VARCHAR) AS "REFINED",
+  TRY_CAST(COALESCE(_s[89], _s[90]) AS VARCHAR) AS "ETHANOL",
+  TRY_CAST(COALESCE(_s[91], _s[92]) AS VARCHAR) AS "BIODIESEL",
+  TRY_CAST(COALESCE(_s[93], _s[94]) AS VARCHAR) AS "CRUDE_OIL",
+  TRY_CAST(COALESCE(_s[95], _s[96]) AS VARCHAR) AS "JETFUEL",
+  TRY_CAST(COALESCE(_s[97], _s[98]) AS VARCHAR) AS "GASOLINE",
+  TRY_CAST(COALESCE(_s[99], _s[100]) AS VARCHAR) AS "DISTILLATE",
+  TRY_CAST(COALESCE(_s[101], _s[102]) AS VARCHAR) AS "AVGAS",
+  CASE WHEN json_type(COALESCE(_j[1], _j[2])) = 'OBJECT' THEN ST_GeomFromGeoJSON(COALESCE(_j[1], _j[2])) END AS "geometry"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO elexon_interconnector_flows("start_date", "end_date") AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') WHEN json_type(_body, '$."data"') = 'NULL' THEN [] ELSE [_body->'$."data"'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://data.elexon.co.uk/bmrs/api/v1/generation/outturn/interconnectors', COALESCE('&settlementDateFrom=' || url_encode("start_date"::VARCHAR), '') || COALESCE('&settlementDateTo=' || url_encode("end_date"::VARCHAR), '') || '&format=json'),
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, ['data']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."interconnectorName"', '$."generation"', '$."startTime"', '$."settlementDate"', '$."settlementPeriod"', '$."publishTime"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "interconnectorName",
+  TRY_CAST(_s[2] AS DOUBLE) AS "generation",
+  TRY_CAST(_s[3] AS VARCHAR) AS "startTime",
+  TRY_CAST(_s[4] AS VARCHAR) AS "settlementDate",
+  TRY_CAST(_s[5] AS BIGINT) AS "settlementPeriod",
+  TRY_CAST(_s[6] AS VARCHAR) AS "publishTime"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO elexon_generation_by_fuel("start_date", "end_date") AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') WHEN json_type(_body, '$."data"') = 'NULL' THEN [] ELSE [_body->'$."data"'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELHH', COALESCE('&settlementDateFrom=' || url_encode("start_date"::VARCHAR), '') || COALESCE('&settlementDateTo=' || url_encode("end_date"::VARCHAR), '') || '&format=json'),
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, ['data']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."fuelType"', '$."generation"', '$."startTime"', '$."settlementDate"', '$."settlementPeriod"', '$."publishTime"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "fuelType",
+  TRY_CAST(_s[2] AS DOUBLE) AS "generation",
+  TRY_CAST(_s[3] AS VARCHAR) AS "startTime",
+  TRY_CAST(_s[4] AS VARCHAR) AS "settlementDate",
+  TRY_CAST(_s[5] AS BIGINT) AS "settlementPeriod",
+  TRY_CAST(_s[6] AS VARCHAR) AS "publishTime"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "ember_electricity_yearly"() AS TABLE
+SELECT
+  TRY_CAST(_t."Area" AS VARCHAR) AS "Area",
+  TRY_CAST(_t."ISO 3 code" AS VARCHAR) AS "ISO 3 code",
+  TRY_CAST(_t."Year" AS INTEGER) AS "Year",
+  TRY_CAST(_t."Area type" AS VARCHAR) AS "Area type",
+  TRY_CAST(_t."Electricity source" AS VARCHAR) AS "Electricity source",
+  TRY_CAST(_t."Is aggregated source" AS BOOLEAN) AS "Is aggregated source",
+  TRY_CAST(_t."Generation (TWh)" AS DOUBLE) AS "Generation (TWh)",
+  TRY_CAST(_t."Generation YoY change (TWh)" AS DOUBLE) AS "Generation YoY change (TWh)",
+  TRY_CAST(_t."Generation YoY change (%)" AS DOUBLE) AS "Generation YoY change (%)",
+  TRY_CAST(_t."Share of generation (%)" AS DOUBLE) AS "Share of generation (%)",
+  TRY_CAST(_t."Share of generation YoY change (% points)" AS DOUBLE) AS "Share of generation YoY change (% points)",
+  TRY_CAST(_t."Capacity (GW)" AS DOUBLE) AS "Capacity (GW)",
+  TRY_CAST(_t."Emissions (MtCO2e)" AS DOUBLE) AS "Emissions (MtCO2e)",
+  TRY_CAST(_t."Emissions YoY change (MtCO2e)" AS DOUBLE) AS "Emissions YoY change (MtCO2e)",
+  TRY_CAST(_t."Emissions YoY change (%)" AS DOUBLE) AS "Emissions YoY change (%)",
+  TRY_CAST(_t."Share of emissions (%)" AS DOUBLE) AS "Share of emissions (%)",
+  TRY_CAST(_t."Emissions intensity (gCO2e/kWh)" AS DOUBLE) AS "Emissions intensity (gCO2e/kWh)",
+  TRY_CAST(_t."Continent" AS VARCHAR) AS "Continent",
+  TRY_CAST(_t."Ember region" AS VARCHAR) AS "Ember region",
+  TRY_CAST(_t."EU member" AS BOOLEAN) AS "EU member",
+  TRY_CAST(_t."OECD member" AS BOOLEAN) AS "OECD member",
+  TRY_CAST(_t."G20 member" AS BOOLEAN) AS "G20 member",
+  TRY_CAST(_t."G7 member" AS BOOLEAN) AS "G7 member",
+  TRY_CAST(_t."ASEAN member" AS BOOLEAN) AS "ASEAN member"
+FROM read_csv(['https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv']) AS _t;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO entsog_operational_data("start_date", "end_date", "indicator" := 'Physical Flow', "period_type" := 'day', "operator" := NULL, "point" := NULL, "direction" := NULL) AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$."operationalData"') = 'ARRAY' THEN from_json(_body->'$."operationalData"', '["JSON"]') WHEN json_type(_body, '$."operationalData"') = 'NULL' THEN [] ELSE [_body->'$."operationalData"'] END) AS _r
+  FROM _opendata_pages(
+    CASE WHEN "period_type"::VARCHAR NOT IN ('day', 'hour') THEN error('opendata entsog_operational_data: period_type must be one of day, hour') WHEN "direction"::VARCHAR NOT IN ('entry', 'exit') THEN error('opendata entsog_operational_data: direction must be one of entry, exit') ELSE _opendata_url('https://transparency.entsog.eu/api/v1/operationalData.json', '&limit=-1&timezone=CET' || COALESCE('&from=' || url_encode("start_date"::VARCHAR), '') || COALESCE('&to=' || url_encode("end_date"::VARCHAR), '') || COALESCE('&indicator=' || url_encode("indicator"::VARCHAR), '') || COALESCE('&periodType=' || url_encode("period_type"::VARCHAR), '') || COALESCE('&operatorKey=' || url_encode("operator"::VARCHAR), '') || COALESCE('&pointKey=' || url_encode("point"::VARCHAR), '') || COALESCE('&directionKey=' || url_encode("direction"::VARCHAR), '')) END,
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, ['operationalData']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."id"', '$."indicator"', '$."periodType"', '$."periodFrom"', '$."periodTo"', '$."operatorKey"', '$."operatorLabel"', '$."tsoEicCode"', '$."pointKey"', '$."pointLabel"', '$."tsoItemIdentifier"', '$."pointType"', '$."directionKey"', '$."value"', '$."unit"', '$."flowStatus"', '$."capacityType"', '$."isCamRelevant"', '$."isCmpRelevant"', '$."itemRemarks"', '$."generalRemarks"', '$."lastUpdateDateTime"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "id",
+  TRY_CAST(_s[2] AS VARCHAR) AS "indicator",
+  TRY_CAST(_s[3] AS VARCHAR) AS "periodType",
+  TRY_CAST(_s[4] AS VARCHAR) AS "periodFrom",
+  TRY_CAST(_s[5] AS VARCHAR) AS "periodTo",
+  TRY_CAST(_s[6] AS VARCHAR) AS "operatorKey",
+  TRY_CAST(_s[7] AS VARCHAR) AS "operatorLabel",
+  TRY_CAST(_s[8] AS VARCHAR) AS "tsoEicCode",
+  TRY_CAST(_s[9] AS VARCHAR) AS "pointKey",
+  TRY_CAST(_s[10] AS VARCHAR) AS "pointLabel",
+  TRY_CAST(_s[11] AS VARCHAR) AS "tsoItemIdentifier",
+  TRY_CAST(_s[12] AS VARCHAR) AS "pointType",
+  TRY_CAST(_s[13] AS VARCHAR) AS "directionKey",
+  TRY_CAST(_s[14] AS DOUBLE) AS "value",
+  TRY_CAST(_s[15] AS VARCHAR) AS "unit",
+  TRY_CAST(_s[16] AS VARCHAR) AS "flowStatus",
+  TRY_CAST(_s[17] AS VARCHAR) AS "capacityType",
+  TRY_CAST(_s[18] AS BOOLEAN) AS "isCamRelevant",
+  TRY_CAST(_s[19] AS BOOLEAN) AS "isCmpRelevant",
+  TRY_CAST(_s[20] AS VARCHAR) AS "itemRemarks",
+  TRY_CAST(_s[21] AS VARCHAR) AS "generalRemarks",
+  TRY_CAST(_s[22] AS VARCHAR) AS "lastUpdateDateTime"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO entsog_interconnections() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$."interconnections"') = 'ARRAY' THEN from_json(_body->'$."interconnections"', '["JSON"]') WHEN json_type(_body, '$."interconnections"') = 'NULL' THEN [] ELSE [_body->'$."interconnections"'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://transparency.entsog.eu/api/v1/interconnections.json', '&limit=-1'),
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, ['interconnections']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."id"', '$."pointKey"', '$."pointLabel"', '$."fromCountryKey"', '$."fromCountryLabel"', '$."fromBzLabel"', '$."fromSystemLabel"', '$."fromInfrastructureTypeLabel"', '$."fromOperatorKey"', '$."fromOperatorLabel"', '$."fromDirectionKey"', '$."toCountryKey"', '$."toCountryLabel"', '$."toBzLabel"', '$."toSystemLabel"', '$."toInfrastructureTypeLabel"', '$."toOperatorKey"', '$."toOperatorLabel"', '$."toDirectionKey"', '$."validFrom"', '$."validto"', '$."isInvalid"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "id",
+  TRY_CAST(_s[2] AS VARCHAR) AS "pointKey",
+  TRY_CAST(_s[3] AS VARCHAR) AS "pointLabel",
+  TRY_CAST(_s[4] AS VARCHAR) AS "fromCountryKey",
+  TRY_CAST(_s[5] AS VARCHAR) AS "fromCountryLabel",
+  TRY_CAST(_s[6] AS VARCHAR) AS "fromBzLabel",
+  TRY_CAST(_s[7] AS VARCHAR) AS "fromSystemLabel",
+  TRY_CAST(_s[8] AS VARCHAR) AS "fromInfrastructureTypeLabel",
+  TRY_CAST(_s[9] AS VARCHAR) AS "fromOperatorKey",
+  TRY_CAST(_s[10] AS VARCHAR) AS "fromOperatorLabel",
+  TRY_CAST(_s[11] AS VARCHAR) AS "fromDirectionKey",
+  TRY_CAST(_s[12] AS VARCHAR) AS "toCountryKey",
+  TRY_CAST(_s[13] AS VARCHAR) AS "toCountryLabel",
+  TRY_CAST(_s[14] AS VARCHAR) AS "toBzLabel",
+  TRY_CAST(_s[15] AS VARCHAR) AS "toSystemLabel",
+  TRY_CAST(_s[16] AS VARCHAR) AS "toInfrastructureTypeLabel",
+  TRY_CAST(_s[17] AS VARCHAR) AS "toOperatorKey",
+  TRY_CAST(_s[18] AS VARCHAR) AS "toOperatorLabel",
+  TRY_CAST(_s[19] AS VARCHAR) AS "toDirectionKey",
+  TRY_CAST(_s[20] AS VARCHAR) AS "validFrom",
+  TRY_CAST(_s[21] AS VARCHAR) AS "validto",
+  TRY_CAST(_s[22] AS BOOLEAN) AS "isInvalid"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "epoch_data_centers"() AS TABLE
+SELECT
+  TRY_CAST(_t."Name" AS VARCHAR) AS "Name",
+  TRY_CAST(_t."Current H100 equivalents" AS DOUBLE) AS "Current H100 equivalents",
+  TRY_CAST(_t."Current power (MW)" AS DOUBLE) AS "Current power (MW)",
+  TRY_CAST(_t."Current total capital cost (2025 USD billions)" AS DOUBLE) AS "Current total capital cost (2025 USD billions)",
+  TRY_CAST(_t."Owner" AS VARCHAR) AS "Owner",
+  TRY_CAST(_t."Users" AS VARCHAR) AS "Users",
+  TRY_CAST(_t."Project" AS VARCHAR) AS "Project",
+  TRY_CAST(_t."Current chip types" AS VARCHAR) AS "Current chip types",
+  TRY_CAST(_t."All chip types" AS VARCHAR) AS "All chip types",
+  TRY_CAST(_t."Investors" AS VARCHAR) AS "Investors",
+  TRY_CAST(_t."Construction companies" AS VARCHAR) AS "Construction companies",
+  TRY_CAST(_t."Energy companies" AS VARCHAR) AS "Energy companies",
+  TRY_CAST(_t."Country" AS VARCHAR) AS "Country",
+  TRY_CAST(_t."Address" AS VARCHAR) AS "Address",
+  TRY_CAST(_t."Selected Sources" AS VARCHAR) AS "Selected Sources",
+  TRY_CAST(_t."Calculations sheet" AS VARCHAR) AS "Calculations sheet"
+FROM read_csv(['https://epoch.ai/data/data_centers/data_centers.csv']) AS _t;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "epoch_data_center_timelines"() AS TABLE
+SELECT
+  TRY_CAST(_t."Data center" AS VARCHAR) AS "Data center",
+  TRY_CAST(_t."Date" AS DATE) AS "Date",
+  TRY_CAST(_t."Construction status" AS VARCHAR) AS "Construction status",
+  TRY_CAST(_t."Buildings operational" AS DOUBLE) AS "Buildings operational",
+  TRY_CAST(_t."IT power (MW)" AS DOUBLE) AS "IT power (MW)",
+  TRY_CAST(_t."Power (MW)" AS DOUBLE) AS "Power (MW)",
+  TRY_CAST(_t."H100 equivalents" AS DOUBLE) AS "H100 equivalents",
+  TRY_CAST(_t."Performance (8-bit OP/s)" AS DOUBLE) AS "Performance (8-bit OP/s)",
+  TRY_CAST(_t."Total capital cost (2025 USD billions)" AS DOUBLE) AS "Total capital cost (2025 USD billions)",
+  TRY_CAST(_t."Compute cost (2025 USD billions)" AS DOUBLE) AS "Compute cost (2025 USD billions)",
+  TRY_CAST(_t."Construction cost (2025 USD billions)" AS DOUBLE) AS "Construction cost (2025 USD billions)",
+  TRY_CAST(_t."Annual operating cost (2025 USD billions)" AS DOUBLE) AS "Annual operating cost (2025 USD billions)",
+  TRY_CAST(_t."Water use (MGD)" AS DOUBLE) AS "Water use (MGD)"
+FROM read_csv(['https://epoch.ai/data/data_centers/data_center_timelines.csv']) AS _t;
+)__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO fema_flood_zones("bbox", "where" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata fema_flood_zones: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     _opendata_url('https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR),
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -941,7 +1241,7 @@ WHERE bbox IS NULL OR (_t."bbox".xmin <= CAST(CASE WHEN len(string_split(_openda
     R"__opendata__(CREATE OR REPLACE MACRO hud_lihtc("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata hud_lihtc: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata hud_lihtc: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata hud_lihtc: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata hud_lihtc: page_size must be <= 2000') ELSE _opendata_url('https://services.arcgis.com/VTyQ9soqVukalItT/ArcGIS/rest/services/LIHTC/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,HUD_ID,PROJECT,PROJ_ADD,PROJ_CTY,PROJ_ST,PROJ_ZIP,STATE_ID,CONTACT,COMPANY,CO_ADD,CO_CTY,CO_ST,CO_ZIP,CO_TEL,ALLOCAMT,N_UNITS,LI_UNITS,N_0BR,N_1BR,N_2BR,N_3BR,N_4BR,INC_CEIL,LOW_CEIL,CEILUNIT,YR_PIS,YR_ALLOC,NON_PROF,BASIS,BOND,MFF_RA,FMHA_514,FMHA_515,FMHA_538,HOME,HOME_AMT,TCAP,TCAP_AMT,CDBG,CDBG_AMT,FHA,HOPEVI,HPVI_AMT,TCEP,TCEP_AMT,RENTASSIST,TRGT_POP,TRGT_FAM,TRGT_ELD,TRGT_DIS,TRGT_HML,TRGT_OTHER,TRGT_SPC,TYPE,CREDIT,N_UNITSR,LI_UNITR,DDA,QCT,NONPROG,DATANOTE,METRO_TRACT,STATE2KX,CNTY_NM2KX,CNTY2KX,TRACT2KX,BG2KX,BLOCK2KX,CURCNTY_NM,CURCNTY,CURCOSUB,CURCOSUB_NM,PLACE2KX,PLACE_NM2KX,PLACE_CC2KX,PLACE_INC2KX,MSA,MSA_NM,METRO,MICRO,FCD_FIPS91,HLC,DPV,DPVRC,STD_ADDR,URB_OUT,STD_CITY,STD_ST,STD_ZIP5,STD_ZIP9,ZIP_CLASS,ZCTA2KX,DPBC,DPBC_CKSUM,STD_ZIP11,ADDR_TYPE,APT_NO,APT_TYPE,C1PGRC,C1PPRB,C1PDRC,C1PSRC,C1PARC,C1PRC9,MSGUSPS,LAT,LON,RC2KX,STM2KX,LVL2KX,UR,MSG2KX,CBSA,CBSA_NM,NECTA,NECTA_NM,COUNTY_LEVEL,PLACE_LEVEL,TRACT_LEVEL,BLKGRP_LEVEL&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -949,9 +1249,9 @@ WITH _records AS NOT MATERIALIZED (
 _values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."HUD_ID"', '$."HUD_ID"', '$."properties"."PROJECT"', '$."PROJECT"', '$."properties"."PROJ_ADD"', '$."PROJ_ADD"', '$."properties"."PROJ_CTY"', '$."PROJ_CTY"', '$."properties"."PROJ_ST"', '$."PROJ_ST"', '$."properties"."PROJ_ZIP"', '$."PROJ_ZIP"', '$."properties"."STATE_ID"', '$."STATE_ID"', '$."properties"."CONTACT"', '$."CONTACT"', '$."properties"."COMPANY"', '$."COMPANY"', '$."properties"."CO_ADD"', '$."CO_ADD"', '$."properties"."CO_CTY"', '$."CO_CTY"', '$."properties"."CO_ST"', '$."CO_ST"', '$."properties"."CO_ZIP"', '$."CO_ZIP"', '$."properties"."CO_TEL"', '$."CO_TEL"', '$."properties"."ALLOCAMT"', '$."ALLOCAMT"', '$."properties"."N_UNITS"', '$."N_UNITS"', '$."properties"."LI_UNITS"', '$."LI_UNITS"', '$."properties"."N_0BR"', '$."N_0BR"', '$."properties"."N_1BR"', '$."N_1BR"', '$."properties"."N_2BR"', '$."N_2BR"', '$."properties"."N_3BR"', '$."N_3BR"', '$."properties"."N_4BR"', '$."N_4BR"', '$."properties"."INC_CEIL"', '$."INC_CEIL"', '$."properties"."LOW_CEIL"', '$."LOW_CEIL"', '$."properties"."CEILUNIT"', '$."CEILUNIT"', '$."properties"."YR_PIS"', '$."YR_PIS"', '$."properties"."YR_ALLOC"', '$."YR_ALLOC"', '$."properties"."NON_PROF"', '$."NON_PROF"', '$."properties"."BASIS"', '$."BASIS"', '$."properties"."BOND"', '$."BOND"', '$."properties"."MFF_RA"', '$."MFF_RA"', '$."properties"."FMHA_514"', '$."FMHA_514"', '$."properties"."FMHA_515"', '$."FMHA_515"', '$."properties"."FMHA_538"', '$."FMHA_538"', '$."properties"."HOME"', '$."HOME"', '$."properties"."HOME_AMT"', '$."HOME_AMT"', '$."properties"."TCAP"', '$."TCAP"', '$."properties"."TCAP_AMT"', '$."TCAP_AMT"', '$."properties"."CDBG"', '$."CDBG"', '$."properties"."CDBG_AMT"', '$."CDBG_AMT"', '$."properties"."FHA"', '$."FHA"', '$."properties"."HOPEVI"', '$."HOPEVI"', '$."properties"."HPVI_AMT"', '$."HPVI_AMT"', '$."properties"."TCEP"', '$."TCEP"', '$."properties"."TCEP_AMT"', '$."TCEP_AMT"', '$."properties"."RENTASSIST"', '$."RENTASSIST"', '$."properties"."TRGT_POP"', '$."TRGT_POP"', '$."properties"."TRGT_FAM"', '$."TRGT_FAM"', '$."properties"."TRGT_ELD"', '$."TRGT_ELD"', '$."properties"."TRGT_DIS"', '$."TRGT_DIS"', '$."properties"."TRGT_HML"', '$."TRGT_HML"', '$."properties"."TRGT_OTHER"', '$."TRGT_OTHER"', '$."properties"."TRGT_SPC"', '$."TRGT_SPC"', '$."properties"."TYPE"', '$."TYPE"', '$."properties"."CREDIT"', '$."CREDIT"', '$."properties"."N_UNITSR"', '$."N_UNITSR"', '$."properties"."LI_UNITR"', '$."LI_UNITR"', '$."properties"."DDA"', '$."DDA"', '$."properties"."QCT"', '$."QCT"', '$."properties"."NONPROG"', '$."NONPROG"', '$."properties"."DATANOTE"', '$."DATANOTE"', '$."properties"."METRO_TRACT"', '$."METRO_TRACT"', '$."properties"."STATE2KX"', '$."STATE2KX"', '$."properties"."CNTY_NM2KX"', '$."CNTY_NM2KX"', '$."properties"."CNTY2KX"', '$."CNTY2KX"', '$."properties"."TRACT2KX"', '$."TRACT2KX"', '$."properties"."BG2KX"', '$."BG2KX"', '$."properties"."BLOCK2KX"', '$."BLOCK2KX"', '$."properties"."CURCNTY_NM"', '$."CURCNTY_NM"', '$."properties"."CURCNTY"', '$."CURCNTY"', '$."properties"."CURCOSUB"', '$."CURCOSUB"', '$."properties"."CURCOSUB_NM"', '$."CURCOSUB_NM"', '$."properties"."PLACE2KX"', '$."PLACE2KX"', '$."properties"."PLACE_NM2KX"', '$."PLACE_NM2KX"', '$."properties"."PLACE_CC2KX"', '$."PLACE_CC2KX"', '$."properties"."PLACE_INC2KX"', '$."PLACE_INC2KX"', '$."properties"."MSA"', '$."MSA"', '$."properties"."MSA_NM"', '$."MSA_NM"', '$."properties"."METRO"', '$."METRO"', '$."properties"."MICRO"', '$."MICRO"', '$."properties"."FCD_FIPS91"', '$."FCD_FIPS91"', '$."properties"."HLC"', '$."HLC"', '$."properties"."DPV"', '$."DPV"', '$."properties"."DPVRC"', '$."DPVRC"', '$."properties"."STD_ADDR"', '$."STD_ADDR"', '$."properties"."URB_OUT"', '$."URB_OUT"', '$."properties"."STD_CITY"', '$."STD_CITY"', '$."properties"."STD_ST"', '$."STD_ST"', '$."properties"."STD_ZIP5"', '$."STD_ZIP5"', '$."properties"."STD_ZIP9"', '$."STD_ZIP9"', '$."properties"."ZIP_CLASS"', '$."ZIP_CLASS"', '$."properties"."ZCTA2KX"', '$."ZCTA2KX"', '$."properties"."DPBC"', '$."DPBC"', '$."properties"."DPBC_CKSUM"', '$."DPBC_CKSUM"', '$."properties"."STD_ZIP11"', '$."STD_ZIP11"', '$."properties"."ADDR_TYPE"', '$."ADDR_TYPE"', '$."properties"."APT_NO"', '$."APT_NO"', '$."properties"."APT_TYPE"', '$."APT_TYPE"', '$."properties"."C1PGRC"', '$."C1PGRC"', '$."properties"."C1PPRB"', '$."C1PPRB"', '$."properties"."C1PDRC"', '$."C1PDRC"', '$."properties"."C1PSRC"', '$."C1PSRC"', '$."properties"."C1PARC"', '$."C1PARC"', '$."properties"."C1PRC9"', '$."C1PRC9"', '$."properties"."MSGUSPS"', '$."MSGUSPS"', '$."properties"."LAT"', '$."LAT"', '$."properties"."LON"', '$."LON"', '$."properties"."RC2KX"', '$."RC2KX"', '$."properties"."STM2KX"', '$."STM2KX"', '$."properties"."LVL2KX"', '$."LVL2KX"', '$."properties"."UR"', '$."UR"', '$."properties"."MSG2KX"', '$."MSG2KX"', '$."properties"."CBSA"', '$."CBSA"', '$."properties"."CBSA_NM"', '$."CBSA_NM"', '$."properties"."NECTA"', '$."NECTA"', '$."properties"."NECTA_NM"', '$."NECTA_NM"', '$."properties"."COUNTY_LEVEL"', '$."COUNTY_LEVEL"', '$."properties"."PLACE_LEVEL"', '$."PLACE_LEVEL"', '$."properties"."TRACT_LEVEL"', '$."TRACT_LEVEL"', '$."properties"."BLKGRP_LEVEL"', '$."BLKGRP_LEVEL"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
 SELECT
   TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "OBJECTID",
-  TRY_CAST(COALESCE(_s[3], _s[4]) AS VARCHAR) AS "HUD_ID",
-  TRY_CAST(COALESCE(_s[5], _s[6]) AS VARCHAR) AS "P)__opendata__"
-    R"__opendata__(ROJECT",
+  TRY_CAST(COALESCE(_s[3], _s[4]) AS VARCHAR) AS "HUD_I)__opendata__"
+    R"__opendata__(D",
+  TRY_CAST(COALESCE(_s[5], _s[6]) AS VARCHAR) AS "PROJECT",
   TRY_CAST(COALESCE(_s[7], _s[8]) AS VARCHAR) AS "PROJ_ADD",
   TRY_CAST(COALESCE(_s[9], _s[10]) AS VARCHAR) AS "PROJ_CTY",
   TRY_CAST(COALESCE(_s[11], _s[12]) AS VARCHAR) AS "PROJ_ST",
@@ -1076,13 +1376,13 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO hud_public_housing("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata hud_public_housing: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata hud_public_housing: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata hud_public_housing: page_size must be >= 1') WHEN "page_size"::DOUBLE > 1000 THEN error('opendata hud_public_housing: page_size must be <= 1000') ELSE _opendata_url('https://services.arcgis.com/VTyQ9soqVukalItT/ArcGIS/rest/services/Public_Housing_Buildings/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
 ),
-_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."PARTICIPANT_CODE"', '$."PARTICIPANT_CODE"', '$."properties"."FORMAL_PARTICIPANT_NAME"', '$."FORMAL_PARTICIPANT_NAME"', '$."properties"."DEVELOPMENT_CODE"', '$."DEVELOPMENT_CODE"', '$."properties"."PROJECT_NAME"', '$."PROJECT_NAME"', '$."properties"."BUILDING_NAME"', '$."BUILDING_NAME"', '$."properties"."BUILDING_NUMBER"', '$."BUILDING_NUMBER"', '$."properties"."BUILDING_TYPE_CODE"', '$."BUILDING_TYPE_CODE"', '$."properties"."BUILDING_STATUS_TYPE_CODE"', '$."BUILDING_STATUS_TYPE_CODE"', '$."properties"."NATIONAL_BLDG_ID"', '$."NATIONAL_BLDG_ID"', '$."properties"."CONSTRUCT_DATE"', '$."CONSTRUCT_DATE"', '$."properties"."DOFA_ACTUAL_DT"', '$."DOFA_ACTUAL_DT"', '$."properties"."TOTAL_DWELLING_UNITS"', '$."TOTAL_DWELLING_UNITS"', '$."properties"."ACC_UNITS"', '$."ACC_UNITS"', '$."properties"."TOTAL_OCCUPIED"', '$."TOTAL_OCCUPIED"', '$."properties"."REGULAR_VACANT"', '$."REGULAR_VACANT"', '$."properties"."TOTAL_UNITS"', '$."TOTAL_UNITS"', '$."properties"."PCT_OCCUPIED"', '$."PCT_OCCUPIED"', '$."properties"."NUMBER_REPORTED"', '$."NUMBER_REPORTED"', '$."properties"."PCT_REPORTED"', '$."PCT_REPORTED"', '$."properties"."MONTHS_SINCE_REPORT"', '$."MONTHS_SINCE_REPORT"', '$."properties"."PCT_MOVEIN"', '$."PCT_MOVEIN"', '$."properties"."PEOPLE_PER_UNIT"', '$."PEOPLE_PER_UNIT"', '$."properties"."PEOPLE_TOTAL"', '$."PEOPLE_TOTAL"', '$."properties"."RENT_PER_MONTH"', '$."RENT_PER_MONTH"', '$."properties"."SPENDING_PER_MONTH"', '$."SPENDING_PER_MONTH"', '$."properties"."SPENDING_PER_MONTH_PREV_YR"', '$."SPENDING_PER_MONTH_PREV_YR"', '$."properties"."HH_INCOME"', '$."HH_INCOME"', '$."properties"."PERSON_INCOME"', '$."PERSON_INCOME"', '$."properties"."PCT_LT5K"', '$."PCT_LT5K"', '$."properties"."PCT_5K_LT10K"', '$."PCT_5K_LT10K"', '$."properties"."PCT_10K_LT15K"', '$."PCT_10K_LT15K"', '$."properties"."PCT_15K_LT20K"', '$."PCT_15K_LT20K"', '$."properties"."PCT_GE20K"', '$."PCT_GE20K"', '$."properties"."PCT_WAGE_MAJOR"', '$."PCT_WAGE_MAJOR"', '$."properties"."PCT_WELFARE_MAJOR"', '$."PCT_WELFARE_MAJOR"', '$."properties"."PCT_OTHER_MAJOR"', '$."PCT_OTHER_MAJOR"', '$."properties"."PCT_MEDIAN"', '$."PCT_MEDIAN"', '$."properties"."PCT_LT50_MEDIAN"', '$."PCT_LT50_MEDIAN"', '$."properties"."PCT_LT30_MEDIAN"', '$."PCT_LT30_MEDIAN"', '$."properties"."PCT_2ADULTS"', '$."PCT_2ADULTS"', '$."properties"."PCT_1ADULT"', '$."PCT_1ADULT"', '$."properties"."PCT_FEMALE_HEAD"', '$."PCT_FEMALE_HEAD"', '$."properties"."PCT_FEMALE_HEAD_CHILD"', '$."PCT_FEMALE_HEAD_CHILD"', '$."properties"."PCT_DISABLED_LT62"', '$."PCT_DISABLED_LT62"', '$."properties"."PCT_DISABLED_GE62"', '$."PCT_DISABLED_GE62"', '$."properties"."PCT_DISABLED_ALL"', '$."PCT_DISABLED_ALL"', '$."properties"."PCT_LT24_HEAD"', '$."PCT_LT24_HEAD"', '$."properties"."PCT_AGE25_50"', '$."PCT_AGE25_50"', '$."properties"."PCT_AGE51_61"', '$."PCT_AGE51_61"', '$."properties"."PCT_AGE62PLUS"', '$."PCT_AGE62PLUS"', '$."properties"."PCT_AGE85PLUS"', '$."PCT_AGE85PLUS"', '$."properties"."PCT_MINORITY"', '$."PCT_MINORITY"', '$."properties"."PCT_BLACK"', '$."PCT_BLACK"', '$."properties"."PCT_NATIVE_AMERICAN"', '$."PCT_NATIVE_AMERICAN"', '$."properties"."PCT_ASIAN"', '$."PCT_ASIAN"', '$."properties"."PCT_HISPANIC"', '$."PCT_HISPANIC"', '$."properties"."MONTHS_WAITING"', '$."MONTHS_WAITING"', '$."properties"."MONTHS_FROM_MOVEIN"', '$."MONTHS_FROM_MOVEIN"', '$."properties"."PCT_UTILITY_ALLOW"', '$."PCT_UTILITY_ALLOW"', '$."properties"."AVE_UTIL_ALLOW"', '$."AVE_UTIL_ALLOW"', '$."properties"."PCT_BED1"', '$."PCT_BED1"', '$."properties"."PCT_BED2"', '$."PCT_BED2"', '$."properties"."PCT_BED3"', '$."PCT_BED3"', '$."properties"."PCT_OVERHOUSED"', '$."PCT_OVERHOUSED"', '$."properties"."TMINORITY"', '$."TMINORITY"', '$."properties"."TPOVERTY"', '$."TPOVERTY"', '$."properties"."TPCT_OWNSFD"', '$."TPCT_OWNSFD"', '$."properties"."CHLDRN_MBR_CNT"', '$."CHLDRN_MBR_CNT"', '$."properties"."ELDLY_PRCNT"', '$."ELDLY_PRCNT"', '$."properties"."PCT_DISABLED_LT62_ALL"', '$."PCT_DISABLED_LT62_ALL"', '$."properties"."PCT_LT80_MEDIAN"', '$."PCT_LT80_MEDIAN"', '$."properties"."MEDIAN_INC_AMNT"', '$."MEDIAN_INC_AMNT"', '$."properties"."STATE2KX"', '$."STATE2KX"', '$."properties"."CNTY_NM2KX"', '$."CNTY_NM2KX"', '$."properties"."CNTY2KX"', '$."CNTY2KX"', '$."properties"."TRACT2KX"', '$."TRACT2KX"', '$."properties"."BG2KX"', '$."BG2KX"', '$."properties"."BLOCK2KX"', '$."BLOCK2KX"', '$."properties"."DPVACT"', '$."DPVACT"', '$."properties"."DPVNOST"', '$."DPVNOST"', '$."properties"."CURCNTY_NM"', '$."CURCNTY_NM"', '$."properties"."CURCNTY"', '$."CURCNTY"', '$."properties"."CURCOSUB"', '$."CURCOSUB"', '$."properties"."CURCOSUB_NM"', '$."CURCOSUB_NM"', '$."properties"."PLACE2KX"', '$."PLACE2KX"', '$."properties"."PLACE_NM2KX"', '$."PLACE_NM2KX"', '$."properties"."PLACE_CC2KX"', '$."PLACE_CC2KX"', '$."properties"."PLACE_INC2KX"', '$."PLACE_INC2KX"', '$."properties"."MSA"', '$."MSA"', '$."properties"."MSA_NM"', '$."MSA_NM"', '$."properties"."CBSA"', '$."CBSA"', '$."properties"."CBSA_NM"', '$."CBSA_NM"', '$."properties"."NECTA"', '$."NECTA"', '$."properties"."NECTA_NM"', '$."NECTA_NM"', '$."properties"."METRO"', '$."METRO"', '$."properties"."MICRO"', '$."MICRO"', '$."properties"."FCD_FIPS91"', '$."FCD_FIPS91"', '$."properties"."HLC"', '$."HLC"', '$."properties"."DPV"', '$."DPV"', '$."properties"."DPVRC"', '$."DPVRC"', '$."properties"."STD_ADDR"', '$."STD_ADDR"', '$."properties"."URB_OUT"', '$."URB_OUT"', '$."properties"."STD_CITY"', '$."STD_CITY"', '$."properties"."STD_ST"', '$."STD_ST"', '$."properties"."STD_ZIP5"', '$."STD_ZIP5"', '$."properties"."STD_ZIP9"', '$."STD_ZIP9"', '$."properties"."ZIP_CLASS"', '$."ZIP_CLASS"', '$."properties"."ZCTA2KX"', '$."ZCTA2KX"', '$."properties"."DPBC"', '$."DPBC"', '$."properties"."DPBC_CKSUM"', '$."DPBC_CKSUM"', '$."properties"."STD_ZIP11"', '$."STD_ZIP11"', '$."properties"."ADDR_TYPE"', '$."ADDR_TYPE"', '$."properties"."APT_NO"', '$."APT_NO"', '$."properties"."APT_TYPE"', '$."APT_TYPE"', '$."properties"."C1PGRC"', '$."C1PGRC"', '$."properties"."C1PPRB"', '$."C1PPRB"', '$."properties"."C1PDRC"', '$."C1PDRC"', '$."properties"."C1PSRC"', '$."C1PSRC"', '$."properties"."C1PARC"', '$."C1PARC"', '$."properties"."C1PZRC"', '$."C1PZRC"', '$."properties"."MSGUSPS"', '$."MSGUSPS"', '$."properties"."LAT"', '$."LAT"', '$."properties"."LON"', '$."LON"', '$."properties"."RC2KX"', '$.")__opendata__"
-    R"__opendata__(RC2KX"', '$."properties"."STM2KX"', '$."STM2KX"', '$."properties"."LVL2KX"', '$."LVL2KX"', '$."properties"."UR"', '$."UR"', '$."properties"."MSG2KX"', '$."MSG2KX"', '$."properties"."COUNTY_LEVEL"', '$."COUNTY_LEVEL"', '$."properties"."PLACE_LEVEL"', '$."PLACE_LEVEL"', '$."properties"."TRACT_LEVEL"', '$."TRACT_LEVEL"', '$."properties"."BLKGRP_LEVEL"', '$."BLKGRP_LEVEL"', '$."properties"."RAD_CHAP_INDR"', '$."RAD_CHAP_INDR"', '$."properties"."RAD_TYPE"', '$."RAD_TYPE"', '$."properties"."LAST_UPDT_DTTM"', '$."LAST_UPDT_DTTM"', '$."properties"."ANNL_EXPNS_AMNT"', '$."ANNL_EXPNS_AMNT"', '$."properties"."ANNL_EXPNS_AMNT_PREV_YR"', '$."ANNL_EXPNS_AMNT_PREV_YR"', '$."properties"."PHA_TOTAL_UNITS"', '$."PHA_TOTAL_UNITS"', '$."properties"."DEV_BUIL_NU_ENTRANCE"', '$."DEV_BUIL_NU_ENTRANCE"', '$."properties"."HA_PHN_NUM"', '$."HA_PHN_NUM"', '$."properties"."HA_FAX_NUM"', '$."HA_FAX_NUM"', '$."properties"."HA_EMAIL_ADDR_TEXT"', '$."HA_EMAIL_ADDR_TEXT"', '$."properties"."EXEC_DIR_PHONE"', '$."EXEC_DIR_PHONE"', '$."properties"."EXEC_DIR_FAX"', '$."EXEC_DIR_FAX"', '$."properties"."EXEC_DIR_EMAIL"', '$."EXEC_DIR_EMAIL"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."PARTICIPANT_CODE"', '$."PARTICIPANT_CODE"', '$."properties"."FORMAL_PARTICIPANT_NAME"', '$."FORMAL_PARTICIPANT_NAME"', '$."properties"."DEVELOPMENT_CODE"', '$."DEVELOPMENT_CODE"', '$."properties"."PROJECT_NAME"', '$."PROJECT_NAME"', '$."properties"."BUILDING_NAME"', '$."BUILDING_NAME"', '$."properties"."BUILDING_NUMBER"', '$."BUILDING_NUMBER"', '$."properties"."BUILDING_TYPE_CODE"', '$."BUILDING_TYPE_CODE"', '$."properties"."BUILDING_STATUS_TYPE_CODE"', '$."BUILDING_STATUS_TYPE_CODE"', '$."properties"."NATIONAL_BLDG_ID"', '$."NATIONAL_BLDG_ID"', '$."properties"."CONSTRUCT_DATE"', '$."CONSTRUCT_DATE"', '$."properties"."DOFA_ACTUAL_DT"', '$."DOFA_ACTUAL_DT"', '$."properties"."TOTAL_DWELLING_UNITS"', '$."TOTAL_DWELLING_UNITS"', '$."properties"."ACC_UNITS"', '$."ACC_UNITS"', '$."properties"."TOTAL_OCCUPIED"', '$."TOTAL_OCCUPIED"', '$."properties"."REGULAR_VACANT"', '$."REGULAR_VACANT"', '$."properties"."TOTAL_UNITS"', '$."TOTAL_UNITS"', '$."properties"."PCT_OCCUPIED"', '$."PCT_OCCUPIED"', '$."properties"."NUMBER_REPORTED"', '$."NUMBER_REPORTED"', '$."properties"."PCT_REPORTED"', '$."PCT_REPORTED"', '$."properties"."MONTHS_SINCE_REPORT"', '$."MONTHS_SINCE_REPORT"', '$."properties"."PCT_MOVEIN"', '$."PCT_MOVEIN"', '$."properties"."PEOPLE_PER_UNIT"', '$."PEOPLE_PER_UNIT"', '$."properties"."PEOPLE_TOTAL"', '$."PEOPLE_TOTAL"', '$."properties"."RENT_PER_MONTH"', '$."RENT_PER_MONTH"', '$."properties"."SPENDING_PER_MONTH"', '$."SPENDING_PER_MONTH"', '$."properties"."SPENDING_PER_MONTH_PREV_YR"', '$."SPENDING_PER_MONTH_PREV_YR"', '$."properties"."HH_INCOME"', '$."HH_INCOME"', '$."properties"."PERSON_INCOME"', '$."PERSON_INCOME"', '$."properties"."PCT_LT5K"', '$."PCT_LT5K"', '$."properties"."PCT_5K_LT10K"', '$."PCT_5K_LT10K"', '$."properties"."PCT_10K_LT15K"', '$."PCT_10K_LT15K"', '$."properties"."PCT_15K_LT20K"', '$."PCT_15K_LT20K"', '$."properties"."PCT_GE20K"', '$."PCT_GE20K"', '$."properties"."PCT_WAGE_MAJOR"', '$."PCT_WAGE_MAJOR"', '$."properties"."PCT_WELFARE_MAJOR"', '$."PCT_WELFARE_MAJOR"', '$."properties"."PCT_OTHER_MAJOR"', '$."PCT_OTHER_MAJOR"', '$."properties"."PCT_MEDIAN"', '$."PCT_MEDIAN"', '$."properties"."PCT_LT50_MEDIAN"', '$."PCT_LT50_MEDIAN"', '$."properties"."PCT_LT30_MEDIAN"', '$."PCT_LT30_MEDIAN"', '$."properties"."PCT_2ADULTS"', '$."PCT_2ADULTS"', '$."properties"."PCT_1ADULT"', '$."PCT_1ADULT"', '$."properties"."PCT_FEMALE_HEAD"', '$."PCT_FEMALE_HEAD"', '$."properties"."PCT_FEMALE_HEAD_CHILD"', '$."PCT_FEMALE_HEAD_CHILD"', '$."properties"."PCT_DISABLED_LT62"', '$."PCT_DISABLED_LT62"', '$."properties"."PCT_DISABLED_GE62"', '$."PCT_DISABLED_GE62"', '$."properties"."PCT_DISABLED_ALL"', '$."PCT_DISABLED_ALL"', '$."properties"."PCT_LT24_HEAD"', '$."PCT_LT24_HEAD"', '$."properties"."PCT_AGE25_50"', '$."PCT_AGE25_50"', '$."properties"."PCT_AGE51_61"', '$."PCT_AGE51_61"', '$."properties"."PCT_AGE62PLUS"', '$."PCT_AGE62PLUS"', '$."properties"."PCT_AGE85PLUS"', '$."PCT_AGE85PLUS"', '$."properties"."PCT_MINORITY"', '$."PCT_MINORITY"', '$."properties"."PCT_BLACK"', '$."PCT_BLACK"', '$."properties"."PCT_NATIVE_AMERICAN"', '$."PCT_NATIVE_AMERICAN"', '$."properties"."PCT_ASIAN"', '$."PCT_ASIAN"', '$."properties"."PCT_HISPANIC"', '$."PCT_HISPANIC"', '$."properties"."MONTHS_WAITING"', '$."MONTHS_WAITING"', '$."properties"."MONTHS_FROM_MOVEIN"', '$."MONTHS_FROM_MOVEIN"', '$."properties"."PCT_UTILITY_ALLOW"', '$."PCT_UTILITY_ALLOW"', '$."properties"."AVE_UTIL_ALLOW"', '$."AVE_UTIL_ALLOW"', '$."properties"."PCT_BED1"', '$."PCT_BED1"', '$."properties"."PCT_BED2"', '$."PCT_BED2"', '$."properties"."PCT_BED3"', '$."PCT_BED3"', '$."properties"."PCT_OVERHOUSED"', '$."PCT_OVERHOUSED"', '$."properties"."TMINORITY"', '$."TMINORITY"', '$."properties"."TPOVERTY"', '$."TPOVERTY"', '$."properties"."TPCT_OWNSFD"', '$."TPCT_OWNSFD"', '$."properties"."CHLDRN_MBR_CNT"', '$."CHLDRN_MBR_CNT"', '$."properties"."ELDLY_PRCNT"', '$."ELDLY_PRCNT"', '$."properties"."PCT_DISABLED_LT62_ALL"', '$."PCT_DISABLED_LT62_ALL"', '$."properties"."PCT_LT80_MEDIAN"', '$."PCT_LT80_MEDIAN"', '$."properties"."MEDIAN_INC_AMNT"', '$."MEDIAN_INC_AMNT"', '$."properties"."STATE2KX"', '$."STATE2KX"', '$."properties"."CNTY_NM2KX"', '$."CNTY_NM2KX"', '$."properties"."CNTY2KX"', '$."CNTY2KX"', '$."properties"."TRACT2KX"', '$."TRACT2KX"', '$."properties"."BG2KX"', '$."BG2KX"', '$."properties"."BLOCK2KX"', '$."BLOCK2KX"', '$."properties"."DPVACT"', '$."DPVACT"', '$."properties"."DPVNOST"', '$."DPVNOST"', '$."properties"."CURCNTY_NM"', '$."CURCNTY_NM"', '$."properties"."CURCNTY"', '$."CURCNTY"', '$."properties"."CURCOSUB"', '$."CURCOSUB"', '$."properties"."CURCOSUB_NM"', '$."CURCOSUB_NM"', '$."properties"."PLACE2KX"', '$."PLACE2KX"', '$."properties"."PLACE_NM2KX"', '$."PLACE_NM2KX"', '$."properties"."PLACE_CC2KX"', '$."PLACE_CC2KX"', '$."properties"."PLACE_INC2KX"', '$."PLACE_INC2KX"', '$."properties"."MSA"', '$."MSA"', '$."properties"."MSA_NM"', '$."MSA_NM"', '$."properties"."CBSA"', '$."CBSA"', '$."properties"."CBSA_NM"', '$."CBSA_NM"', '$."properties"."NECTA"', '$."NECTA"', '$."properties"."NECTA_NM"', '$."NECTA_NM"', '$."properties"."METRO"', '$."METRO"', '$."properties"."MICRO"', '$."MICRO"', '$."properties"."FCD_FIPS91"', '$."FCD_FIPS91"', '$."properties"."HLC"', '$."HLC"', '$."properties"."DPV"', '$."DPV"', '$."properties"."DPVRC"', '$."DPVRC"', '$."properties"."STD_ADDR"', '$."STD_ADDR"', '$."properties"."URB_OUT"', '$."URB_OUT"', '$."properties"."STD_CITY"', '$."STD_CITY"', '$."properties"."STD_ST"', '$."STD_ST"', '$."properties"."STD_ZIP5"', '$."STD_ZIP5"', '$."properties"."STD_ZIP9"', '$."STD_ZIP9"', '$."properties"."ZIP_CLASS"', '$."ZIP_CLASS"', '$."properties"."ZCTA2KX"', '$."ZCTA2KX"', '$."properties"."DPBC"', '$."DPBC"', '$."properties"."DPBC_CKSUM"', '$."DPBC_CKSUM"', '$."properties"."STD_ZIP11"', '$."STD_ZIP11"', '$."properties"."ADDR_TYPE"', '$."ADDR_TYPE"', '$."properties"."APT_NO"', '$."APT_NO"', '$."properties"."APT_TYPE"', '$."APT_TYPE"', '$."properties"."C1PGRC"', '$."C1PGRC"', '$."properties"."C1PPRB"', '$."C1PPRB"', '$."properties"."C1PDRC"', '$."C1PDRC"', '$."properties"."C1PSRC"', '$."C1PSRC"', '$."properties"."C1PARC"', '$."C1PARC"', '$."properties"."C1PZRC"', '$."C1PZRC"', '$."properties"."MSGUSPS"', '$."MSGUSPS"', '$."properties"."LAT"', '$."LAT"', '$."proper)__opendata__"
+    R"__opendata__(ties"."LON"', '$."LON"', '$."properties"."RC2KX"', '$."RC2KX"', '$."properties"."STM2KX"', '$."STM2KX"', '$."properties"."LVL2KX"', '$."LVL2KX"', '$."properties"."UR"', '$."UR"', '$."properties"."MSG2KX"', '$."MSG2KX"', '$."properties"."COUNTY_LEVEL"', '$."COUNTY_LEVEL"', '$."properties"."PLACE_LEVEL"', '$."PLACE_LEVEL"', '$."properties"."TRACT_LEVEL"', '$."TRACT_LEVEL"', '$."properties"."BLKGRP_LEVEL"', '$."BLKGRP_LEVEL"', '$."properties"."RAD_CHAP_INDR"', '$."RAD_CHAP_INDR"', '$."properties"."RAD_TYPE"', '$."RAD_TYPE"', '$."properties"."LAST_UPDT_DTTM"', '$."LAST_UPDT_DTTM"', '$."properties"."ANNL_EXPNS_AMNT"', '$."ANNL_EXPNS_AMNT"', '$."properties"."ANNL_EXPNS_AMNT_PREV_YR"', '$."ANNL_EXPNS_AMNT_PREV_YR"', '$."properties"."PHA_TOTAL_UNITS"', '$."PHA_TOTAL_UNITS"', '$."properties"."DEV_BUIL_NU_ENTRANCE"', '$."DEV_BUIL_NU_ENTRANCE"', '$."properties"."HA_PHN_NUM"', '$."HA_PHN_NUM"', '$."properties"."HA_FAX_NUM"', '$."HA_FAX_NUM"', '$."properties"."HA_EMAIL_ADDR_TEXT"', '$."HA_EMAIL_ADDR_TEXT"', '$."properties"."EXEC_DIR_PHONE"', '$."EXEC_DIR_PHONE"', '$."properties"."EXEC_DIR_FAX"', '$."EXEC_DIR_FAX"', '$."properties"."EXEC_DIR_EMAIL"', '$."EXEC_DIR_EMAIL"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
 SELECT
   TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "OBJECTID",
   TRY_CAST(COALESCE(_s[3], _s[4]) AS VARCHAR) AS "PARTICIPANT_CODE",
@@ -1183,9 +1483,9 @@ SELECT
   TRY_CAST(COALESCE(_s[193], _s[194]) AS VARCHAR) AS "MICRO",
   TRY_CAST(COALESCE(_s[195], _s[196]) AS VARCHAR) AS "FCD_FIPS91",
   TRY_CAST(COALESCE(_s[197], _s[198]) AS VARCHAR) AS "HLC",
-  TRY_CAST(COALESCE(_s[199], _s[200]) AS VARCHAR) AS "DPV",
-  TRY_CAST(COALESCE(_s[201], _s[202]) AS VAR)__opendata__"
-    R"__opendata__(CHAR) AS "DPVRC",
+  TRY_CAST(COALESCE(_s[199], _s[200]) AS VARCHAR))__opendata__"
+    R"__opendata__( AS "DPV",
+  TRY_CAST(COALESCE(_s[201], _s[202]) AS VARCHAR) AS "DPVRC",
   TRY_CAST(COALESCE(_s[203], _s[204]) AS VARCHAR) AS "STD_ADDR",
   TRY_CAST(COALESCE(_s[205], _s[206]) AS VARCHAR) AS "URB_OUT",
   TRY_CAST(COALESCE(_s[207], _s[208]) AS VARCHAR) AS "STD_CITY",
@@ -1234,16 +1534,83 @@ SELECT
   CASE WHEN json_type(COALESCE(_j[1], _j[2])) = 'OBJECT' THEN ST_GeomFromGeoJSON(COALESCE(_j[1], _j[2])) END AS "geometry"
 FROM _values;
 )__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "jodi_oil_primary"() AS TABLE
+SELECT
+  TRY_CAST(CASE WHEN _t."REF_AREA"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."REF_AREA" END AS VARCHAR) AS "REF_AREA",
+  TRY_CAST(CASE WHEN _t."TIME_PERIOD"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."TIME_PERIOD" END AS VARCHAR) AS "TIME_PERIOD",
+  TRY_CAST(CASE WHEN _t."ENERGY_PRODUCT"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."ENERGY_PRODUCT" END AS VARCHAR) AS "ENERGY_PRODUCT",
+  TRY_CAST(CASE WHEN _t."FLOW_BREAKDOWN"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."FLOW_BREAKDOWN" END AS VARCHAR) AS "FLOW_BREAKDOWN",
+  TRY_CAST(CASE WHEN _t."UNIT_MEASURE"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."UNIT_MEASURE" END AS VARCHAR) AS "UNIT_MEASURE",
+  TRY_CAST(CASE WHEN _t."OBS_VALUE"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."OBS_VALUE" END AS DOUBLE) AS "OBS_VALUE",
+  TRY_CAST(CASE WHEN _t."ASSESSMENT_CODE"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."ASSESSMENT_CODE" END AS BIGINT) AS "ASSESSMENT_CODE"
+FROM read_csv(['https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/2025.csv', 'https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/primary/primaryyear2026.csv']) AS _t;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "jodi_oil_secondary"() AS TABLE
+SELECT
+  TRY_CAST(CASE WHEN _t."REF_AREA"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."REF_AREA" END AS VARCHAR) AS "REF_AREA",
+  TRY_CAST(CASE WHEN _t."TIME_PERIOD"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."TIME_PERIOD" END AS VARCHAR) AS "TIME_PERIOD",
+  TRY_CAST(CASE WHEN _t."ENERGY_PRODUCT"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."ENERGY_PRODUCT" END AS VARCHAR) AS "ENERGY_PRODUCT",
+  TRY_CAST(CASE WHEN _t."FLOW_BREAKDOWN"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."FLOW_BREAKDOWN" END AS VARCHAR) AS "FLOW_BREAKDOWN",
+  TRY_CAST(CASE WHEN _t."UNIT_MEASURE"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."UNIT_MEASURE" END AS VARCHAR) AS "UNIT_MEASURE",
+  TRY_CAST(CASE WHEN _t."OBS_VALUE"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."OBS_VALUE" END AS DOUBLE) AS "OBS_VALUE",
+  TRY_CAST(CASE WHEN _t."ASSESSMENT_CODE"::VARCHAR IN ('-', 'x', '') THEN NULL ELSE _t."ASSESSMENT_CODE" END AS BIGINT) AS "ASSESSMENT_CODE"
+FROM read_csv(['https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/secondary/2025.csv', 'https://www.jodidata.org/_resources/files/downloads/oil-data/annual-csv/secondary/secondaryyear2026.csv']) AS _t;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO neso_generation_mix("limit" := 17520, "offset" := NULL) AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata neso_generation_mix: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
+         WHEN json_type(_body, '$."result"."records"') = 'ARRAY' THEN from_json(_body->'$."result"."records"', '["JSON"]') WHEN json_type(_body, '$."result"."records"') = 'NULL' THEN [] ELSE [_body->'$."result"."records"'] END) AS _r
+  FROM _opendata_pages(
+    CASE WHEN "limit"::DOUBLE < 1 THEN error('opendata neso_generation_mix: limit must be >= 1') WHEN "limit"::DOUBLE > 40000 THEN error('opendata neso_generation_mix: limit must be <= 40000') WHEN "offset"::DOUBLE < 0 THEN error('opendata neso_generation_mix: offset must be >= 0') ELSE _opendata_url('https://api.neso.energy/api/3/action/datastore_search', '&resource_id=f93d1835-75bc-43e5-84ad-12472b180a98&sort=DATETIME%20desc' || COALESCE('&limit=' || url_encode("limit"::VARCHAR), '') || COALESCE('&offset=' || url_encode("offset"::VARCHAR), '')) END,
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, ['result', 'records']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."DATETIME"', '$."GAS"', '$."COAL"', '$."NUCLEAR"', '$."WIND"', '$."WIND_EMB"', '$."HYDRO"', '$."IMPORTS"', '$."BIOMASS"', '$."OTHER"', '$."SOLAR"', '$."STORAGE"', '$."GENERATION"', '$."CARBON_INTENSITY"', '$."LOW_CARBON"', '$."ZERO_CARBON"', '$."RENEWABLE"', '$."FOSSIL"', '$."GAS_perc"', '$."COAL_perc"', '$."NUCLEAR_perc"', '$."WIND_perc"', '$."WIND_EMB_perc"', '$."HYDRO_perc"', '$."IMPORTS_perc"', '$."BIOMASS_perc"', '$."OTHER_perc"', '$."SOLAR_perc"', '$."STORAGE_perc"', '$."LOW_CARBON_perc"', '$."ZERO_CARBON_perc"', '$."RENEWABLE_perc"', '$."FOSSIL_perc"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "DATETIME",
+  TRY_CAST(_s[2] AS DOUBLE) AS "GAS",
+  TRY_CAST(_s[3] AS DOUBLE) AS "COAL",
+  TRY_CAST(_s[4] AS DOUBLE) AS "NUCLEAR",
+  TRY_CAST(_s[5] AS DOUBLE) AS "WIND",
+  TRY_CAST(_s[6] AS DOUBLE) AS "WIND_EMB",
+  TRY_CAST(_s[7] AS DOUBLE) AS "HYDRO",
+  TRY_CAST(_s[8] AS DOUBLE) AS "IMPORTS",
+  TRY_CAST(_s[9] AS DOUBLE) AS "BIOMASS",
+  TRY_CAST(_s[10] AS DOUBLE) AS "OTHER",
+  TRY_CAST(_s[11] AS DOUBLE) AS "SOLAR",
+  TRY_CAST(_s[12] AS DOUBLE) AS "STORAGE",
+  TRY_CAST(_s[13] AS DOUBLE) AS "GENERATION",
+  TRY_CAST(_s[14] AS DOUBLE) AS "CARBON_INTENSITY",
+  TRY_CAST(_s[15] AS DOUBLE) AS "LOW_CARBON",
+  TRY_CAST(_s[16] AS DOUBLE) AS "ZERO_CARBON",
+  TRY_CAST(_s[17] AS DOUBLE) AS "RENEWABLE",
+  TRY_CAST(_s[18] AS DOUBLE) AS "FOSSIL",
+  TRY_CAST(_s[19] AS DOUBLE) AS "GAS_perc",
+  TRY_CAST(_s[20] AS DOUBLE) AS "COAL_perc",
+  TRY_CAST(_s[21] AS DOUBLE) AS "NUCLEAR_perc",
+  TRY_CAST(_s[22] AS DOUBLE) AS "WIND_perc",
+  TRY_CAST(_s[23] AS DOUBLE) AS "WIND_EMB_perc",
+  TRY_CAST(_s[24] AS DOUBLE) AS "HYDRO_perc",
+  TRY_CAST(_s[25] AS DOUBLE) AS "IMPORTS_perc",
+  TRY_CAST(_s[26] AS DOUBLE) AS "BIOMASS_perc",
+  TRY_CAST(_s[27] AS DOUBLE) AS "OTHER_perc",
+  TRY_CAST(_s[28] AS DOUBLE) AS "SOLAR_perc",
+  TRY_CAST(_s[29] AS DOUBLE) AS "STORAGE_perc",
+  TRY_CAST(_s[30] AS DOUBLE) AS "LOW_CARBON_perc",
+  TRY_CAST(_s[31] AS DOUBLE) AS "ZERO_CARBON_perc",
+  TRY_CAST(_s[32] AS DOUBLE) AS "RENEWABLE_perc",
+  TRY_CAST(_s[33] AS DOUBLE) AS "FOSSIL_perc"
+FROM _values;
+)__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO nifc_fire_incidents("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata nifc_fire_incidents: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata nifc_fire_incidents: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata nifc_fire_incidents: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata nifc_fire_incidents: page_size must be <= 2000') ELSE _opendata_url('https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
 ),
-_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."SourceOID"', '$."SourceOID"', '$."properties"."ABCDMisc"', '$."ABCDMisc"', '$."properties"."ADSPermissionState"', '$."ADSPermissionState"', '$."properties"."ContainmentDateTime"', '$."ContainmentDateTime"', '$."properties"."ControlDateTime"', '$."ControlDateTime"', '$."properties"."CreatedBySystem"', '$."CreatedBySystem"', '$."properties"."IncidentSize"', '$."IncidentSize"', '$."properties"."DiscoveryAcres"', '$."DiscoveryAcres"', '$."properties"."DispatchCenterID"', '$."DispatchCenterID"', '$."properties"."EstimatedCostToDate"', '$."EstimatedCostToDate"', '$."properties"."FinalAcres"', '$."FinalAcres"', '$."properties"."FinalFireReportApprovedByTitle"', '$."FinalFireReportApprovedByTitle"', '$."properties"."FinalFireReportApprovedByUnit"', '$."FinalFireReportApprovedByUnit"', '$."properties"."FinalFireReportApprovedDate"', '$."FinalFireReportApprovedDate"', '$."properties"."FireBehaviorGeneral"', '$."FireBehaviorGeneral"', '$."properties"."FireBehaviorGeneral1"', '$."FireBehaviorGeneral1"', '$."properties"."FireBehaviorGeneral2"', '$."FireBehaviorGeneral2"', '$."properties"."FireBehaviorGeneral3"', '$."FireBehaviorGeneral3"', '$."properties"."FireCause"', '$."FireCause"', '$."properties"."FireCauseGeneral"', '$."FireCauseGeneral"', '$."properties"."FireCauseSpecific"', '$."FireCauseSpecific"', '$."properties"."FireCode"', '$."FireCode"', '$."properties"."FireDepartmentID"', '$."FireDepartmentID"', '$."properties"."FireDiscoveryDateTime"', '$."FireDiscoveryDateTime"', '$."properties"."FireMgmtComplexity"', '$."FireMgmtComplexity"', '$."properties"."FireOutDateTime"', '$."FireOutDateTime"', '$."properties"."FireStrategyConfinePercent"', '$."FireStrategyConfinePercent"', '$."properties"."FireStrategyFullSuppPercent"', '$."FireStrategyFullSuppPercent"', '$."properties"."FireStrategyMonitorPercent"', '$."FireStrategyMonitorPercent"', '$."properties"."FireStrategyPointZonePercent"', '$."FireStrategyPointZonePercent"', '$."properties"."FSJobCode"', '$."FSJobCode"', '$."properties"."FSOverrideCode"', '$."FSOverrideCode"', '$."properties"."GACC"', '$."GACC"', '$."properties"."ICS209ReportDateTime"', '$."ICS209ReportDateTime"', '$."properties"."ICS209ReportForTimePeriodFrom"', '$."ICS209ReportForTimePeriodFrom"', '$."properties"."ICS209ReportForTimePeriodTo"', '$."ICS209ReportForTimePeriodTo"', '$."properties"."ICS209ReportStatus"', '$."ICS209ReportStatus"', '$."properties"."IncidentManagementOrganization"', '$."IncidentManagementOrganization"', '$."properties"."IncidentName"', '$."IncidentName"', '$."properties"."IncidentShortDescription"', '$."IncidentShortDescription"', '$."properties"."IncidentTypeCategory"', '$."IncidentTypeCategory"', '$."properties"."IncidentTypeKind"', '$."IncidentTypeKind"', '$."properties"."InitialLatitude"', '$."InitialLatitude"', '$."properties"."InitialLongitude"', '$."InitialLongitude"', '$."properties"."InitialResponseAcres"', '$."InitialResponseAcres"', '$."properties"."InitialResponseDateTime"', '$."InitialResponseDateTime"', '$."properties"."IrwinID"', '$."IrwinID"', '$."properties"."IsFireCauseInvestigated"', '$."IsFireCauseInvestigated"', '$."properties"."IsFireCodeRequested"', '$."IsFireCodeRequested"', '$."properties"."IsFSAssisted"', '$."IsFSAssisted"', '$."properties"."IsMultiJurisdictional"', '$."IsMultiJurisdictional"', '$."properties"."IsReimbursable"', '$."IsReimbursable"', '$."properties"."IsTrespass"', '$."IsTrespass"', '$."properties"."IsUnifiedCommand"', '$."IsUnifiedCommand"', '$."properties"."LocalIncidentIdentifier"', '$."LocalIncidentIdentifier"', '$."properties"."ModifiedBySystem"', '$."ModifiedBySystem"', '$."properties"."PercentContained"', '$."PercentContained"', '$."properties"."PercentPerimeterToBeContained"', '$."PercentPerimeterToBeContained"', '$."properties"."POOCity"', '$."POOCity"', '$."properties"."POOCounty"', '$."POOCounty"', '$."properties"."POODispatchCenterID"', '$."POODispatchCenterID"', '$."properties"."POOFips"', '$."POOFips"', '$."properties"."POOJurisdictionalAgency"', '$."POOJurisdictionalAgency"', '$."properties"."POOJurisdictionalUnit"', '$."POOJurisdictionalUnit"', '$."properties"."POOJurisdictionalUnitParentUnit"', '$."POOJurisdictionalUnitParentUnit"', '$."properties"."POOLandownerCategory"', '$."POOLandownerCategory"', '$."properties"."POOLandownerKind"', '$."POOLandownerKind"', '$."properties"."POOLegalDescPrincipalMeridian"', '$."POOLegalDescPrincipalMeridian"', '$."properties"."POOLegalDescQtr"', '$."POOLegalDescQtr"', '$."properties"."POOLegalDescQtrQtr"', '$."POOLegalDescQtrQtr"', '$."properties"."POOLegalDescRange"', '$."POOLegalDescRange"', '$."properties"."POOLegalDescSection"', '$."POOLegalDescSection"', '$."properties"."POOLegalDescTownship"', '$."POOLegalDescTownship"', '$."properties"."POOPredictiveServiceAreaID"', '$."POOPredictiveServiceAreaID"', '$."properties"."POOProtectingAgency"', '$."POOProtectingAgency"', '$."properties"."POOProtectingUnit"', '$."POOProtectingUnit"', '$."properties"."POOState"', '$."POOState"', '$."properties"."PredominantFuelGroup"', '$."PredominantFuelGroup"', '$."properties"."PredominantFuelModel"', '$."PredominantFuelModel"', '$."properties"."PrimaryFuelModel"', '$."PrimaryFuelModel"', '$."properties"."SecondaryFuelModel"', '$."SecondaryFuelModel"', '$."properties"."TotalIncidentPersonnel"', '$."TotalIncidentPersonnel"', '$."properties"."UniqueFireIdentifier"', '$."UniqueFireIdentifier"', '$."properties"."WFDSSDecisionStatus"', '$."WFDSSDecisionStatus"', '$."properties"."EstimatedFinalCost"', '$."EstimatedFinalCost"', '$."properties"."OrganizationalAssessment"', '$."OrganizationalAssessment"', '$."properties"."StrategicDecisionPublishDate"', '$."StrategicDecisionPublishDate"', '$."properties"."CreatedOnDateTime_dt"', '$."CreatedOnDateTime_dt"', '$."properties"."ModifiedOnDateTime_dt"', '$."ModifiedOnDateTime_dt"', '$."properties"."ActiveFireCandidate"', '$."ActiveFireCandidate"', '$."properties"."IsCpxChild"', '$."IsCpxChild"', '$."properties"."CpxName"', '$."CpxName"', '$."properties"."CpxID"', '$."CpxID"', '$."properties"."SourceGlobalID"', '$."SourceGlobalID"', '$."properties"."GlobalID"', '$."GlobalID"', '$."properties"."IncidentComplexityLevel"', '$."IncidentComplexityLevel"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']))__opendata__"
-    R"__opendata__( AS _j FROM _records)
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."SourceOID"', '$."SourceOID"', '$."properties"."ABCDMisc"', '$."ABCDMisc"', '$."properties"."ADSPermissionState"', '$."ADSPermissionState"', '$."properties"."ContainmentDateTime"', '$."ContainmentDateTime"', '$."properties"."ControlDateTime"', '$."ControlDateTime"', '$."properties"."CreatedBySystem"', '$."CreatedBySystem"', '$."properties"."IncidentSize"', '$."IncidentSize"', '$."properties"."DiscoveryAcres"', '$."DiscoveryAcres"', '$."properties"."DispatchCenterID"', '$."DispatchCenterID"', '$."properties"."EstimatedCostToDate"', '$."EstimatedCostToDate"', '$."properties"."FinalAcres"', '$."FinalAcres"', '$."properties"."FinalFireReportApprovedByTitle"', '$."FinalFireReportApprovedByTitle"', '$."properties"."FinalFireReportApprovedByUnit"', '$."FinalFireReportApprovedByUnit"', '$."properties"."FinalFireReportApprovedDate"', '$."FinalFireReportApprovedDate"', '$."properties"."FireBehaviorGeneral"', '$."FireBehaviorGeneral"', '$."properties"."FireBehaviorGeneral1"', '$."FireBehaviorGeneral1"', '$."properties"."FireBehaviorGeneral2"', '$."FireBehaviorGeneral2"', '$."properties"."FireBehaviorGeneral3"', '$."FireBehaviorGeneral3"', '$."properties"."FireCause"', '$."FireCause"', '$."properties"."FireCauseGeneral"', '$."FireCauseGeneral"', '$."properties"."FireCauseSpecific"', '$."FireCauseSpecific"', '$."properties"."FireCode"', '$."FireCode"', '$."properties"."FireDepartmentID"', '$."FireDepartmentID"', '$."properties"."FireDiscoveryDateTime"', '$."FireDiscoveryDateTime"', '$."properties"."FireMgmtComplexity"', '$."FireMgmtComplexity"', '$."properties"."FireOutDateTime"', '$."FireOutDateTime"', '$."properties"."FireStrategyConfinePercent"', '$."FireStrategyConfinePercent"', '$."properties"."FireStrategyFullSuppPercent"', '$."FireStrategyFullSuppPercent"', '$."properties"."FireStrategyMonitorPercent"', '$."FireStrategyMonitorPercent"', '$."properties"."FireStrategyPointZonePercent"', '$."FireStrategyPointZonePercent"', '$."properties"."FSJobCode"', '$."FSJobCode"', '$."properties"."FSOverrideCode"', '$."FSOverrideCode"', '$."properties"."GACC"', '$."GACC"', '$."properties"."ICS209ReportDateTime"', '$."ICS209ReportDateTime"', '$."properties"."ICS209ReportForTimePeriodFrom"', '$."ICS209ReportForTimePeriodFrom"', '$."properties"."ICS209ReportForTimePeriodTo"', '$."ICS209ReportForTimePeriodTo"', '$."properties"."ICS209ReportStatus"', '$."ICS209ReportStatus"', '$."properties"."IncidentManagementOrganization"', '$."IncidentManagementOrganization"', '$."properties"."IncidentName"', '$."IncidentName"', '$."properties"."IncidentShortDescription"', '$."IncidentShortDescription"', '$."properties"."IncidentTypeCategory"', '$."IncidentTypeCategory"', '$."properties"."IncidentTypeKind"', '$."IncidentTypeKind"', '$."properties"."InitialLatitude"', '$."InitialLatitude"', '$."properties"."InitialLongitude"', '$."InitialLongitude"', '$."properties"."InitialResponseAcres"', '$."InitialResponseAcres"', '$."properties"."InitialResponseDateTime"', '$."InitialResponseDateTime"', '$."properties"."IrwinID"', '$."IrwinID"', '$."properties"."IsFireCauseInvestigated"', '$."IsFireCauseInvestigated"', '$."properties"."IsFireCodeRequested"', '$."IsFireCodeRequested"', '$."properties"."IsFSAssisted"', '$."IsFSAssisted"', '$."properties"."IsMultiJurisdictional"', '$."IsMultiJurisdictional"', '$."properties"."IsReimbursable"', '$."IsReimbursable"', '$."properties"."IsTrespass"', '$."IsTrespass"', '$."properties"."IsUnifiedCommand"', '$."IsUnifiedCommand"', '$."properties"."LocalIncidentIdentifier"', '$."LocalIncidentIdentifier"', '$."properties"."ModifiedBySystem"', '$."ModifiedBySystem"', '$."properties"."PercentContained"', '$."PercentContained"', '$."properties"."PercentPerimeterToBeContained"', '$."PercentPerimeterToBeContained"', '$."properties"."POOCity"', '$."POOCity"', '$."properties"."POOCounty"', '$."POOCounty"', '$."properties"."POODispatchCenterID"', '$."POODispatchCenterID"', '$."properties"."POOFips"', '$."POOFips"', '$."properties"."POOJurisdictionalAgency"', '$."POOJurisdictionalAgency"', '$."properties"."POOJurisdictionalUnit"', '$."POOJurisdictionalUnit"', '$."properties"."POOJurisdictionalUnitParentUnit"', '$."POOJurisdictionalUnitParentUnit"', '$."properties"."POOLandownerCategory"', '$."POOLandownerCategory"', '$."properties"."POOLandownerKind"', '$."POOLandownerKind"', '$."properties"."POOLegalDescPrincipalMeridian"', '$."POOLegalDescPrincipalMeridian"', '$."properties"."POOLegalDescQtr"', '$."POOLegalDescQtr"', '$."properties"."POOLegalDescQtrQtr"', '$."POOLegalDescQtrQtr"', '$."properties"."POOLegalDescRange"', '$."POOLegalDescRange"', '$."properties"."POOLegalDescSection"', '$."POOLegalDescSection"', '$."properties"."POOLegalDescTownship"', '$."POOLegalDescTownship"', '$."properties"."POOPredictiveServiceAreaID"', '$."POOPredictiveServiceAreaID"', '$."properties"."POOProtectingAgency"', '$."POOProtectingAgency"', '$."properties"."POOProtectingUnit"', '$."POOProtectingUnit"', '$."properties"."POOState"', '$."POOState"', '$."properties"."PredominantFuelGroup"', '$."PredominantFuelGroup"', '$."properties"."PredominantFuelModel"', '$."PredominantFuelModel"', '$."properties"."PrimaryFuelModel"', '$."PrimaryFuelModel"', '$."properties"."SecondaryFuelModel"', '$."SecondaryFuelModel"', '$."properties"."TotalIncidentPersonnel"', '$."TotalIncidentPersonnel"', '$."properties"."UniqueFireIdentifier"', '$."UniqueFireIdentifier"', '$."properties"."WFDSSDecisionStatus"', '$."WFDSSDecisionStatus"', '$."properties"."EstimatedFinalCost"', '$."EstimatedFinalCost"', '$."properties"."OrganizationalAssessment"', '$."OrganizationalAssessment"', '$."properties"."StrategicDecisionPublishDate"', '$."StrategicDecisionPublishDate"', '$."properties"."CreatedOnDateTime_dt"', '$."CreatedOnDateTime_dt"', '$."properties"."ModifiedOnDateTime_dt"', '$."ModifiedOnDateTime_dt"', '$."properties"."ActiveFireCandidate"', '$."ActiveFireCandidate"', '$."properties"."IsCpxChild"', '$."IsCpxChild"', '$."properties"."CpxName"', '$."CpxName"', '$."properties"."CpxID"', '$."CpxID"', '$."properties"."SourceGlobalID"', '$."SourceGlobalID"', '$."properties"."GlobalID"', '$."GlobalID"', '$."properties"."IncidentComplexityLevel"', '$."IncidentComplexityLevel"']) AS _s, json_ext)__opendata__"
+    R"__opendata__(ract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
 SELECT
   TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "OBJECTID",
   TRY_CAST(COALESCE(_s[3], _s[4]) AS BIGINT) AS "SourceOID",
@@ -1348,13 +1715,13 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO nifc_fire_perimeters("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata nifc_fire_perimeters: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata nifc_fire_perimeters: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata nifc_fire_perimeters: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata nifc_fire_perimeters: page_size must be <= 2000') ELSE _opendata_url('https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
 ),
-_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."poly_SourceOID"', '$."poly_SourceOID"', '$."properties"."poly_IncidentName"', '$."poly_IncidentName"', '$."properties"."poly_FeatureCategory"', '$."poly_FeatureCategory"', '$."properties"."poly_MapMethod"', '$."poly_MapMethod"', '$."properties"."poly_GISAcres"', '$."poly_GISAcres"', '$."properties"."poly_DeleteThis"', '$."poly_DeleteThis"', '$."properties"."poly_FeatureAccess"', '$."poly_FeatureAccess"', '$."properties"."poly_FeatureStatus"', '$."poly_FeatureStatus"', '$."properties"."poly_IsVisible"', '$."poly_IsVisible"', '$."properties"."poly_CreateDate"', '$."poly_CreateDate"', '$."properties"."poly_DateCurrent"', '$."poly_DateCurrent"', '$."properties"."poly_PolygonDateTime"', '$."poly_PolygonDateTime"', '$."properties"."poly_IRWINID"', '$."poly_IRWINID"', '$."properties"."poly_FORID"', '$."poly_FORID"', '$."properties"."poly_Acres_AutoCalc"', '$."poly_Acres_AutoCalc"', '$."properties"."poly_SourceGlobalID"', '$."poly_SourceGlobalID"', '$."properties"."poly_Source"', '$."poly_Source"', '$."properties"."attr_SourceOID"', '$."attr_SourceOID"', '$."properties"."attr_ABCDMisc"', '$."attr_ABCDMisc"', '$."properties"."attr_ADSPermissionState"', '$."attr_ADSPermissionState"', '$."properties"."attr_CalculatedAcres"', '$."attr_CalculatedAcres"', '$."properties"."attr_ContainmentDateTime"', '$."attr_ContainmentDateTime"', '$."properties"."attr_ControlDateTime"', '$."attr_ControlDateTime"', '$."properties"."attr_CreatedBySystem"', '$."attr_CreatedBySystem"', '$."properties"."attr_IncidentSize"', '$."attr_IncidentSize"', '$."properties"."attr_DiscoveryAcres"', '$."attr_DiscoveryAcres"', '$."properties"."attr_DispatchCenterID"', '$."attr_DispatchCenterID"', '$."properties"."attr_EstimatedCostToDate"', '$."attr_EstimatedCostToDate"', '$."properties"."attr_FinalAcres"', '$."attr_FinalAcres"', '$."properties"."attr_FFReportApprovedByTitle"', '$."attr_FFReportApprovedByTitle"', '$."properties"."attr_FFReportApprovedByUnit"', '$."attr_FFReportApprovedByUnit"', '$."properties"."attr_FFReportApprovedDate"', '$."attr_FFReportApprovedDate"', '$."properties"."attr_FireBehaviorGeneral"', '$."attr_FireBehaviorGeneral"', '$."properties"."attr_FireBehaviorGeneral1"', '$."attr_FireBehaviorGeneral1"', '$."properties"."attr_FireBehaviorGeneral2"', '$."attr_FireBehaviorGeneral2"', '$."properties"."attr_FireBehaviorGeneral3"', '$."attr_FireBehaviorGeneral3"', '$."properties"."attr_FireCause"', '$."attr_FireCause"', '$."properties"."attr_FireCauseGeneral"', '$."attr_FireCauseGeneral"', '$."properties"."attr_FireCauseSpecific"', '$."attr_FireCauseSpecific"', '$."properties"."attr_FireCode"', '$."attr_FireCode"', '$."properties"."attr_FireDepartmentID"', '$."attr_FireDepartmentID"', '$."properties"."attr_FireDiscoveryDateTime"', '$."attr_FireDiscoveryDateTime"', '$."properties"."attr_FireMgmtComplexity"', '$."attr_FireMgmtComplexity"', '$."properties"."attr_FireOutDateTime"', '$."attr_FireOutDateTime"', '$."properties"."attr_FireStrategyConfinePercent"', '$."attr_FireStrategyConfinePercent"', '$."properties"."attr_FireStrategyFullSuppPrcnt"', '$."attr_FireStrategyFullSuppPrcnt"', '$."properties"."attr_FireStrategyMonitorPercent"', '$."attr_FireStrategyMonitorPercent"', '$."properties"."attr_FireStrategyPointZonePrcnt"', '$."attr_FireStrategyPointZonePrcnt"', '$."properties"."attr_FSJobCode"', '$."attr_FSJobCode"', '$."properties"."attr_FSOverrideCode"', '$."attr_FSOverrideCode"', '$."properties"."attr_GACC"', '$."attr_GACC"', '$."properties"."attr_ICS209ReportDateTime"', '$."attr_ICS209ReportDateTime"', '$."properties"."attr_ICS209RptForTimePeriodFrom"', '$."attr_ICS209RptForTimePeriodFrom"', '$."properties"."attr_ICS209RptForTimePeriodTo"', '$."attr_ICS209RptForTimePeriodTo"', '$."properties"."attr_ICS209ReportStatus"', '$."attr_ICS209ReportStatus"', '$."properties"."attr_IncidentManagementOrg"', '$."attr_IncidentManagementOrg"', '$."properties"."attr_IncidentName"', '$."attr_IncidentName"', '$."properties"."attr_IncidentShortDescription"', '$."attr_IncidentShortDescription"', '$."properties"."attr_IncidentTypeCategory"', '$."attr_IncidentTypeCategory"', '$."properties"."attr_IncidentTypeKind"', '$."attr_IncidentTypeKind"', '$."properties"."attr_InitialLatitude"', '$."attr_InitialLatitude"', '$."properties"."attr_InitialLongitude"', '$."attr_InitialLongitude"', '$."properties"."attr_InitialResponseAcres"', '$."attr_InitialResponseAcres"', '$."properties"."attr_InitialResponseDateTime"', '$."attr_InitialResponseDateTime"', '$."properties"."attr_IrwinID"', '$."attr_IrwinID"', '$."properties"."attr_IsFireCauseInvestigated"', '$."attr_IsFireCauseInvestigated"', '$."properties"."attr_IsFireCodeRequested"', '$."attr_IsFireCodeRequested"', '$."properties"."attr_IsFSAssisted"', '$."attr_IsFSAssisted"', '$."properties"."attr_IsMultiJurisdictional"', '$."attr_IsMultiJurisdictional"', '$."properties"."attr_IsReimbursable"', '$."attr_IsReimbursable"', '$."properties"."attr_IsTrespass"', '$."attr_IsTrespass"', '$."properties"."attr_IsUnifiedCommand"', '$."attr_IsUnifiedCommand"', '$."properties"."attr_LocalIncidentIdentifier"', '$."attr_LocalIncidentIdentifier"', '$."properties"."attr_ModifiedBySystem"', '$."attr_ModifiedBySystem"', '$."properties"."attr_PercentContained"', '$."attr_PercentContained"', '$."properties"."attr_PercentPerimToBeContained"', '$."attr_PercentPerimToBeContained"', '$."properties"."attr_POOCity"', '$."attr_POOCity"', '$."properties"."attr_POOCounty"', '$."attr_POOCounty"', '$."properties"."attr_POODispatchCenterID"', '$."attr_POODispatchCenterID"', '$."properties"."attr_POOFips"', '$."attr_POOFips"', '$."properties"."attr_POOJurisdictionalAgency"', '$."attr_POOJurisdictionalAgency"', '$."properties"."attr_POOJurisdictionalUnit"', '$."attr_POOJurisdictionalUnit"', '$."properties"."attr_POOJurisdictUnitParentUnit"', '$."attr_POOJurisdictUnitParentUnit"', '$."properties"."attr_POOLandownerCategory"', '$."attr_POOLandownerCategory"', '$."properties"."attr_POOLandownerKind"', '$."attr_POOLandownerKind"', '$."properties"."attr_POOLegalDescPrincipalMerid"', '$."attr_POOLegalDescPrincipalMerid"', '$."properties"."attr_POOLegalDescQtr"', '$."attr_POOLegalDescQtr"', '$."properties"."attr_POOLegalDescQtrQtr"', '$."attr_POOLegalDescQtrQtr"', '$."properties"."attr_POOLegalDescRange"', ')__opendata__"
-    R"__opendata__($."attr_POOLegalDescRange"', '$."properties"."attr_POOLegalDescSection"', '$."attr_POOLegalDescSection"', '$."properties"."attr_POOLegalDescTownship"', '$."attr_POOLegalDescTownship"', '$."properties"."attr_POOPredictiveServiceAreaID"', '$."attr_POOPredictiveServiceAreaID"', '$."properties"."attr_POOProtectingAgency"', '$."attr_POOProtectingAgency"', '$."properties"."attr_POOProtectingUnit"', '$."attr_POOProtectingUnit"', '$."properties"."attr_POOState"', '$."attr_POOState"', '$."properties"."attr_PredominantFuelGroup"', '$."attr_PredominantFuelGroup"', '$."properties"."attr_PredominantFuelModel"', '$."attr_PredominantFuelModel"', '$."properties"."attr_PrimaryFuelModel"', '$."attr_PrimaryFuelModel"', '$."properties"."attr_SecondaryFuelModel"', '$."attr_SecondaryFuelModel"', '$."properties"."attr_TotalIncidentPersonnel"', '$."attr_TotalIncidentPersonnel"', '$."properties"."attr_UniqueFireIdentifier"', '$."attr_UniqueFireIdentifier"', '$."properties"."attr_FORID"', '$."attr_FORID"', '$."properties"."attr_WFDSSDecisionStatus"', '$."attr_WFDSSDecisionStatus"', '$."properties"."attr_EstimatedFinalCost"', '$."attr_EstimatedFinalCost"', '$."properties"."attr_OrganizationalAssessment"', '$."attr_OrganizationalAssessment"', '$."properties"."attr_StratDecisionPublishDate"', '$."attr_StratDecisionPublishDate"', '$."properties"."attr_CreatedOnDateTime_dt"', '$."attr_CreatedOnDateTime_dt"', '$."properties"."attr_ModifiedOnDateTime_dt"', '$."attr_ModifiedOnDateTime_dt"', '$."properties"."attr_Source"', '$."attr_Source"', '$."properties"."attr_ActiveFireCandidate"', '$."attr_ActiveFireCandidate"', '$."properties"."attr_IsCpxChild"', '$."attr_IsCpxChild"', '$."properties"."attr_CpxName"', '$."attr_CpxName"', '$."properties"."attr_CpxID"', '$."attr_CpxID"', '$."properties"."attr_SourceGlobalID"', '$."attr_SourceGlobalID"', '$."properties"."GlobalID"', '$."GlobalID"', '$."properties"."Shape__Area"', '$."Shape__Area"', '$."properties"."Shape__Length"', '$."Shape__Length"', '$."properties"."attr_IncidentComplexityLevel"', '$."attr_IncidentComplexityLevel"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."properties"."OBJECTID"', '$."OBJECTID"', '$."properties"."poly_SourceOID"', '$."poly_SourceOID"', '$."properties"."poly_IncidentName"', '$."poly_IncidentName"', '$."properties"."poly_FeatureCategory"', '$."poly_FeatureCategory"', '$."properties"."poly_MapMethod"', '$."poly_MapMethod"', '$."properties"."poly_GISAcres"', '$."poly_GISAcres"', '$."properties"."poly_DeleteThis"', '$."poly_DeleteThis"', '$."properties"."poly_FeatureAccess"', '$."poly_FeatureAccess"', '$."properties"."poly_FeatureStatus"', '$."poly_FeatureStatus"', '$."properties"."poly_IsVisible"', '$."poly_IsVisible"', '$."properties"."poly_CreateDate"', '$."poly_CreateDate"', '$."properties"."poly_DateCurrent"', '$."poly_DateCurrent"', '$."properties"."poly_PolygonDateTime"', '$."poly_PolygonDateTime"', '$."properties"."poly_IRWINID"', '$."poly_IRWINID"', '$."properties"."poly_FORID"', '$."poly_FORID"', '$."properties"."poly_Acres_AutoCalc"', '$."poly_Acres_AutoCalc"', '$."properties"."poly_SourceGlobalID"', '$."poly_SourceGlobalID"', '$."properties"."poly_Source"', '$."poly_Source"', '$."properties"."attr_SourceOID"', '$."attr_SourceOID"', '$."properties"."attr_ABCDMisc"', '$."attr_ABCDMisc"', '$."properties"."attr_ADSPermissionState"', '$."attr_ADSPermissionState"', '$."properties"."attr_CalculatedAcres"', '$."attr_CalculatedAcres"', '$."properties"."attr_ContainmentDateTime"', '$."attr_ContainmentDateTime"', '$."properties"."attr_ControlDateTime"', '$."attr_ControlDateTime"', '$."properties"."attr_CreatedBySystem"', '$."attr_CreatedBySystem"', '$."properties"."attr_IncidentSize"', '$."attr_IncidentSize"', '$."properties"."attr_DiscoveryAcres"', '$."attr_DiscoveryAcres"', '$."properties"."attr_DispatchCenterID"', '$."attr_DispatchCenterID"', '$."properties"."attr_EstimatedCostToDate"', '$."attr_EstimatedCostToDate"', '$."properties"."attr_FinalAcres"', '$."attr_FinalAcres"', '$."properties"."attr_FFReportApprovedByTitle"', '$."attr_FFReportApprovedByTitle"', '$."properties"."attr_FFReportApprovedByUnit"', '$."attr_FFReportApprovedByUnit"', '$."properties"."attr_FFReportApprovedDate"', '$."attr_FFReportApprovedDate"', '$."properties"."attr_FireBehaviorGeneral"', '$."attr_FireBehaviorGeneral"', '$."properties"."attr_FireBehaviorGeneral1"', '$."attr_FireBehaviorGeneral1"', '$."properties"."attr_FireBehaviorGeneral2"', '$."attr_FireBehaviorGeneral2"', '$."properties"."attr_FireBehaviorGeneral3"', '$."attr_FireBehaviorGeneral3"', '$."properties"."attr_FireCause"', '$."attr_FireCause"', '$."properties"."attr_FireCauseGeneral"', '$."attr_FireCauseGeneral"', '$."properties"."attr_FireCauseSpecific"', '$."attr_FireCauseSpecific"', '$."properties"."attr_FireCode"', '$."attr_FireCode"', '$."properties"."attr_FireDepartmentID"', '$."attr_FireDepartmentID"', '$."properties"."attr_FireDiscoveryDateTime"', '$."attr_FireDiscoveryDateTime"', '$."properties"."attr_FireMgmtComplexity"', '$."attr_FireMgmtComplexity"', '$."properties"."attr_FireOutDateTime"', '$."attr_FireOutDateTime"', '$."properties"."attr_FireStrategyConfinePercent"', '$."attr_FireStrategyConfinePercent"', '$."properties"."attr_FireStrategyFullSuppPrcnt"', '$."attr_FireStrategyFullSuppPrcnt"', '$."properties"."attr_FireStrategyMonitorPercent"', '$."attr_FireStrategyMonitorPercent"', '$."properties"."attr_FireStrategyPointZonePrcnt"', '$."attr_FireStrategyPointZonePrcnt"', '$."properties"."attr_FSJobCode"', '$."attr_FSJobCode"', '$."properties"."attr_FSOverrideCode"', '$."attr_FSOverrideCode"', '$."properties"."attr_GACC"', '$."attr_GACC"', '$."properties"."attr_ICS209ReportDateTime"', '$."attr_ICS209ReportDateTime"', '$."properties"."attr_ICS209RptForTimePeriodFrom"', '$."attr_ICS209RptForTimePeriodFrom"', '$."properties"."attr_ICS209RptForTimePeriodTo"', '$."attr_ICS209RptForTimePeriodTo"', '$."properties"."attr_ICS209ReportStatus"', '$."attr_ICS209ReportStatus"', '$."properties"."attr_IncidentManagementOrg"', '$."attr_IncidentManagementOrg"', '$."properties"."attr_IncidentName"', '$."attr_IncidentName"', '$."properties"."attr_IncidentShortDescription"', '$."attr_IncidentShortDescription"', '$."properties"."attr_IncidentTypeCategory"', '$."attr_IncidentTypeCategory"', '$."properties"."attr_IncidentTypeKind"', '$."attr_IncidentTypeKind"', '$."properties"."attr_InitialLatitude"', '$."attr_InitialLatitude"', '$."properties"."attr_InitialLongitude"', '$."attr_InitialLongitude"', '$."properties"."attr_InitialResponseAcres"', '$."attr_InitialResponseAcres"', '$."properties"."attr_InitialResponseDateTime"', '$."attr_InitialResponseDateTime"', '$."properties"."attr_IrwinID"', '$."attr_IrwinID"', '$."properties"."attr_IsFireCauseInvestigated"', '$."attr_IsFireCauseInvestigated"', '$."properties"."attr_IsFireCodeRequested"', '$."attr_IsFireCodeRequested"', '$."properties"."attr_IsFSAssisted"', '$."attr_IsFSAssisted"', '$."properties"."attr_IsMultiJurisdictional"', '$."attr_IsMultiJurisdictional"', '$."properties"."attr_IsReimbursable"', '$."attr_IsReimbursable"', '$."properties"."attr_IsTrespass"', '$."attr_IsTrespass"', '$."properties"."attr_IsUnifiedCommand"', '$."attr_IsUnifiedCommand"', '$."properties"."attr_LocalIncidentIdentifier"', '$."attr_LocalIncidentIdentifier"', '$."properties"."attr_ModifiedBySystem"', '$."attr_ModifiedBySystem"', '$."properties"."attr_PercentContained"', '$."attr_PercentContained"', '$."properties"."attr_PercentPerimToBeContained"', '$."attr_PercentPerimToBeContained"', '$."properties"."attr_POOCity"', '$."attr_POOCity"', '$."properties"."attr_POOCounty"', '$."attr_POOCounty"', '$."properties"."attr_POODispatchCenterID"', '$."attr_POODispatchCenterID"', '$."properties"."attr_POOFips"', '$."attr_POOFips"', '$."properties"."attr_POOJurisdictionalAgency"', '$."attr_POOJurisdictionalAgency"', '$."properties"."attr_POOJurisdictionalUnit"', '$."attr_POOJurisdictionalUnit"', '$."properties"."attr_POOJurisdictUnitParentUnit"', '$."attr_POOJurisdictUnitParentUnit"', '$."properties"."attr_POOLandownerCategory"', '$."attr_POOLandownerCategory"', '$."properties"."attr_POOLandownerKind"', '$."attr_POOLandownerKind"', '$."properties"."attr_POOLegalDescPrincipalMerid"', '$."attr_POOLegalDescPrincipalMerid"', '$."properties"."attr_POOLegalDescQtr"', '$."attr_POOLegalDescQtr"', '$."properties"."attr_POOLegalDescQtrQtr"', '$."attr_POOLegalDes)__opendata__"
+    R"__opendata__(cQtrQtr"', '$."properties"."attr_POOLegalDescRange"', '$."attr_POOLegalDescRange"', '$."properties"."attr_POOLegalDescSection"', '$."attr_POOLegalDescSection"', '$."properties"."attr_POOLegalDescTownship"', '$."attr_POOLegalDescTownship"', '$."properties"."attr_POOPredictiveServiceAreaID"', '$."attr_POOPredictiveServiceAreaID"', '$."properties"."attr_POOProtectingAgency"', '$."attr_POOProtectingAgency"', '$."properties"."attr_POOProtectingUnit"', '$."attr_POOProtectingUnit"', '$."properties"."attr_POOState"', '$."attr_POOState"', '$."properties"."attr_PredominantFuelGroup"', '$."attr_PredominantFuelGroup"', '$."properties"."attr_PredominantFuelModel"', '$."attr_PredominantFuelModel"', '$."properties"."attr_PrimaryFuelModel"', '$."attr_PrimaryFuelModel"', '$."properties"."attr_SecondaryFuelModel"', '$."attr_SecondaryFuelModel"', '$."properties"."attr_TotalIncidentPersonnel"', '$."attr_TotalIncidentPersonnel"', '$."properties"."attr_UniqueFireIdentifier"', '$."attr_UniqueFireIdentifier"', '$."properties"."attr_FORID"', '$."attr_FORID"', '$."properties"."attr_WFDSSDecisionStatus"', '$."attr_WFDSSDecisionStatus"', '$."properties"."attr_EstimatedFinalCost"', '$."attr_EstimatedFinalCost"', '$."properties"."attr_OrganizationalAssessment"', '$."attr_OrganizationalAssessment"', '$."properties"."attr_StratDecisionPublishDate"', '$."attr_StratDecisionPublishDate"', '$."properties"."attr_CreatedOnDateTime_dt"', '$."attr_CreatedOnDateTime_dt"', '$."properties"."attr_ModifiedOnDateTime_dt"', '$."attr_ModifiedOnDateTime_dt"', '$."properties"."attr_Source"', '$."attr_Source"', '$."properties"."attr_ActiveFireCandidate"', '$."attr_ActiveFireCandidate"', '$."properties"."attr_IsCpxChild"', '$."attr_IsCpxChild"', '$."properties"."attr_CpxName"', '$."attr_CpxName"', '$."properties"."attr_CpxID"', '$."attr_CpxID"', '$."properties"."attr_SourceGlobalID"', '$."attr_SourceGlobalID"', '$."properties"."GlobalID"', '$."GlobalID"', '$."properties"."Shape__Area"', '$."Shape__Area"', '$."properties"."Shape__Length"', '$."Shape__Length"', '$."properties"."attr_IncidentComplexityLevel"', '$."attr_IncidentComplexityLevel"']) AS _s, json_extract(_r, ['$."properties"."geometry"', '$."geometry"']) AS _j FROM _records)
 SELECT
   TRY_CAST(COALESCE(_s[1], _s[2]) AS BIGINT) AS "OBJECTID",
   TRY_CAST(COALESCE(_s[3], _s[4]) AS BIGINT) AS "poly_SourceOID",
@@ -1432,8 +1799,8 @@ SELECT
   TRY_CAST(COALESCE(_s[147], _s[148]) AS VARCHAR) AS "attr_LocalIncidentIdentifier",
   TRY_CAST(COALESCE(_s[149], _s[150]) AS VARCHAR) AS "attr_ModifiedBySystem",
   TRY_CAST(COALESCE(_s[151], _s[152]) AS DOUBLE) AS "attr_PercentContained",
-  TRY_CAST(COALESCE(_s[153], _s[154]) AS DOUBLE) AS "attr_PercentPerimToBeContai)__opendata__"
-    R"__opendata__(ned",
+  TRY_CAST(COALESCE(_s[15)__opendata__"
+    R"__opendata__(3], _s[154]) AS DOUBLE) AS "attr_PercentPerimToBeContained",
   TRY_CAST(COALESCE(_s[155], _s[156]) AS VARCHAR) AS "attr_POOCity",
   TRY_CAST(COALESCE(_s[157], _s[158]) AS VARCHAR) AS "attr_POOCounty",
   TRY_CAST(COALESCE(_s[159], _s[160]) AS VARCHAR) AS "attr_POODispatchCenterID",
@@ -1479,10 +1846,96 @@ SELECT
   CASE WHEN json_type(COALESCE(_j[1], _j[2])) = 'OBJECT' THEN ST_GeomFromGeoJSON(COALESCE(_j[1], _j[2])) END AS "geometry"
 FROM _values;
 )__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO swpc_kp_index() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    'https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json',
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."time_tag"', '$."Kp"', '$."a_running"', '$."station_count"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "time_tag",
+  TRY_CAST(_s[2] AS DOUBLE) AS "Kp",
+  TRY_CAST(_s[3] AS BIGINT) AS "a_running",
+  TRY_CAST(_s[4] AS BIGINT) AS "station_count"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO swpc_kp_forecast() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    'https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json',
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."time_tag"', '$."kp"', '$."observed"', '$."noaa_scale"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "time_tag",
+  TRY_CAST(_s[2] AS DOUBLE) AS "kp",
+  TRY_CAST(_s[3] AS VARCHAR) AS "observed",
+  TRY_CAST(_s[4] AS VARCHAR) AS "noaa_scale"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO swpc_alerts() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    'https://services.swpc.noaa.gov/products/alerts.json',
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."product_id"', '$."issue_datetime"', '$."message"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "product_id",
+  TRY_CAST(_s[2] AS VARCHAR) AS "issue_datetime",
+  TRY_CAST(_s[3] AS VARCHAR) AS "message"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO nve_reservoirs() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    'https://biapi.nve.no/magasinstatistikk/api/Magasinstatistikk/HentOffentligData',
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."dato_Id"', '$."omrType"', '$."omrnr"', '$."iso_aar"', '$."iso_uke"', '$."fyllingsgrad"', '$."kapasitet_TWh"', '$."fylling_TWh"', '$."fyllingsgrad_forrige_uke"', '$."endring_fyllingsgrad"', '$."neste_Publiseringsdato"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "dato_Id",
+  TRY_CAST(_s[2] AS VARCHAR) AS "omrType",
+  TRY_CAST(_s[3] AS BIGINT) AS "omrnr",
+  TRY_CAST(_s[4] AS BIGINT) AS "iso_aar",
+  TRY_CAST(_s[5] AS BIGINT) AS "iso_uke",
+  TRY_CAST(_s[6] AS DOUBLE) AS "fyllingsgrad",
+  TRY_CAST(_s[7] AS DOUBLE) AS "kapasitet_TWh",
+  TRY_CAST(_s[8] AS DOUBLE) AS "fylling_TWh",
+  TRY_CAST(_s[9] AS DOUBLE) AS "fyllingsgrad_forrige_uke",
+  TRY_CAST(_s[10] AS DOUBLE) AS "endring_fyllingsgrad",
+  TRY_CAST(_s[11] AS VARCHAR) AS "neste_Publiseringsdato"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO nve_reservoir_ranges() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    'https://biapi.nve.no/magasinstatistikk/api/Magasinstatistikk/HentOffentligDataMinMaxMedian',
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."omrType"', '$."omrnr"', '$."iso_uke"', '$."minFyllingsgrad"', '$."minFyllingTWH"', '$."medianFyllingsGrad"', '$."medianFylling_TWH"', '$."maxFyllingsgrad"', '$."maxFyllingTWH"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "omrType",
+  TRY_CAST(_s[2] AS BIGINT) AS "omrnr",
+  TRY_CAST(_s[3] AS BIGINT) AS "iso_uke",
+  TRY_CAST(_s[4] AS DOUBLE) AS "minFyllingsgrad",
+  TRY_CAST(_s[5] AS DOUBLE) AS "minFyllingTWH",
+  TRY_CAST(_s[6] AS DOUBLE) AS "medianFyllingsGrad",
+  TRY_CAST(_s[7] AS DOUBLE) AS "medianFylling_TWH",
+  TRY_CAST(_s[8] AS DOUBLE) AS "maxFyllingsgrad",
+  TRY_CAST(_s[9] AS DOUBLE) AS "maxFyllingTWH"
+FROM _values;
+)__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO nws_warnings("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata nws_warnings: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata nws_warnings: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata nws_warnings: page_size must be >= 1') WHEN "page_size"::DOUBLE > 4000 THEN error('opendata nws_warnings: page_size must be <= 4000') ELSE _opendata_url('https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1/query', '&f=geojson&outSR=4326&inSR=4326&outFields=objectid,prod_type,msg_type,phenom,url,expiration,onset,ends,issuance,event,sig,wfo,idp_filedate,idp_ingestdate,cap_id&orderByFields=objectid&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1507,10 +1960,70 @@ SELECT
   CASE WHEN json_type(COALESCE(_j[1], _j[2])) = 'OBJECT' THEN ST_GeomFromGeoJSON(COALESCE(_j[1], _j[2])) END AS "geometry"
 FROM _values;
 )__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "ofac_sdn"() AS TABLE
+SELECT
+  TRY_CAST(CASE WHEN _t."ent_num"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."ent_num" END AS BIGINT) AS "ent_num",
+  TRY_CAST(CASE WHEN _t."sdn_name"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."sdn_name" END AS VARCHAR) AS "sdn_name",
+  TRY_CAST(CASE WHEN _t."sdn_type"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."sdn_type" END AS VARCHAR) AS "sdn_type",
+  TRY_CAST(CASE WHEN _t."program"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."program" END AS VARCHAR) AS "program",
+  TRY_CAST(CASE WHEN _t."title"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."title" END AS VARCHAR) AS "title",
+  TRY_CAST(CASE WHEN _t."call_sign"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."call_sign" END AS VARCHAR) AS "call_sign",
+  TRY_CAST(CASE WHEN _t."vess_type"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."vess_type" END AS VARCHAR) AS "vess_type",
+  TRY_CAST(CASE WHEN _t."tonnage"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."tonnage" END AS VARCHAR) AS "tonnage",
+  TRY_CAST(CASE WHEN _t."grt"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."grt" END AS VARCHAR) AS "grt",
+  TRY_CAST(CASE WHEN _t."vess_flag"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."vess_flag" END AS VARCHAR) AS "vess_flag",
+  TRY_CAST(CASE WHEN _t."vess_owner"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."vess_owner" END AS VARCHAR) AS "vess_owner",
+  TRY_CAST(CASE WHEN _t."remarks"::VARCHAR IN ('-0- ', '-0-') THEN NULL ELSE _t."remarks" END AS VARCHAR) AS "remarks"
+FROM read_csv(['https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV'], header = false, names = ['ent_num', 'sdn_name', 'sdn_type', 'program', 'title', 'call_sign', 'vess_type', 'tonnage', 'grt', 'vess_flag', 'vess_owner', 'remarks'], comment = chr(26)) AS _t;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO "ons_reservoirs"() AS TABLE
+SELECT
+  TRY_CAST(_t."id_subsistema" AS VARCHAR) AS "id_subsistema",
+  TRY_CAST(_t."nom_subsistema" AS VARCHAR) AS "nom_subsistema",
+  TRY_CAST(_t."ear_data" AS DATE) AS "ear_data",
+  TRY_CAST(_t."ear_max_subsistema" AS DOUBLE) AS "ear_max_subsistema",
+  TRY_CAST(_t."ear_verif_subsistema_mwmes" AS DOUBLE) AS "ear_verif_subsistema_mwmes",
+  TRY_CAST(_t."ear_verif_subsistema_percentual" AS DOUBLE) AS "ear_verif_subsistema_percentual"
+FROM read_parquet(['https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2000.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2001.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2002.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2003.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2004.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2005.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2006.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2007.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2008.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2009.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2010.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2011.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2012.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2013.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2014.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2015.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2016.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2017.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2018.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2019.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2020.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2021.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2022.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2023.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2024.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2025.parquet', 'https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/ear_subsistema_di/EAR_DIARIO_SUBSISTEMA_2026.parquet']) AS _t;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO pegelonline_stations() AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations.json', '&includeTimeseries=true&includeCurrentMeasurement=true'),
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."uuid"', '$."number"', '$."shortname"', '$."longname"', '$."km"', '$."agency"', '$."longitude"', '$."latitude"']) AS _s, json_extract(_r, ['$."water"', '$."timeseries"']) AS _j FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "uuid",
+  TRY_CAST(_s[2] AS VARCHAR) AS "number",
+  TRY_CAST(_s[3] AS VARCHAR) AS "shortname",
+  TRY_CAST(_s[4] AS VARCHAR) AS "longname",
+  TRY_CAST(_s[5] AS DOUBLE) AS "km",
+  TRY_CAST(_s[6] AS VARCHAR) AS "agency",
+  TRY_CAST(_s[7] AS DOUBLE) AS "longitude",
+  TRY_CAST(_s[8] AS DOUBLE) AS "latitude",
+  _j[1] AS "water",
+  _j[2] AS "timeseries"
+FROM _values;
+)__opendata__",
+    R"__opendata__(CREATE OR REPLACE MACRO pegelonline_measurements("station", "timeseries" := 'W', "start" := 'P31D', "end" := NULL) AS TABLE
+WITH _records AS NOT MATERIALIZED (
+  SELECT unnest(CASE WHEN json_type(_body, '$') = 'ARRAY' THEN from_json(_body->'$', '["JSON"]') WHEN json_type(_body, '$') = 'NULL' THEN [] ELSE [_body->'$'] END) AS _r
+  FROM _opendata_pages(
+    _opendata_url('https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/' || "station"::VARCHAR || '/' || "timeseries"::VARCHAR || '/measurements.json', COALESCE('&start=' || url_encode("start"::VARCHAR), '') || COALESCE('&end=' || url_encode("end"::VARCHAR), '')),
+    NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, []::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
+),
+_values AS NOT MATERIALIZED (SELECT _r, json_extract_string(_r, ['$."timestamp"', '$."value"']) AS _s FROM _records)
+SELECT
+  TRY_CAST(_s[1] AS VARCHAR) AS "timestamp",
+  TRY_CAST(_s[2] AS DOUBLE) AS "value"
+FROM _values;
+)__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO road511_events("jurisdiction" := NULL, "bbox" := NULL, "type" := NULL, "severity" := NULL, "status" := NULL, "api_key" := NULL, "page_size" := 100) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata road511_events: Road511 error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') ELSE [_body->'$."data"'] END) AS _r
+         WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') WHEN json_type(_body, '$."data"') = 'NULL' THEN [] ELSE [_body->'$."data"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "type"::VARCHAR NOT IN ('incident', 'construction', 'closure', 'weather', 'special_event', 'advisory', 'restriction') THEN error('opendata road511_events: type must be one of incident, construction, closure, weather, special_event, advisory, restriction') WHEN "severity"::VARCHAR NOT IN ('minor', 'moderate', 'major', 'critical') THEN error('opendata road511_events: severity must be one of minor, moderate, major, critical') WHEN "status"::VARCHAR NOT IN ('active', 'archived', 'all') THEN error('opendata road511_events: status must be one of active, archived, all') WHEN "page_size"::DOUBLE < 1 THEN error('opendata road511_events: page_size must be >= 1') WHEN "page_size"::DOUBLE > 100 THEN error('opendata road511_events: page_size must be <= 100') ELSE _opendata_url('https://api.road511.com/api/v1/events', COALESCE('&jurisdiction=' || url_encode("jurisdiction"::VARCHAR), '') || COALESCE('&bbox=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&type=' || url_encode("type"::VARCHAR), '') || COALESCE('&severity=' || url_encode("severity"::VARCHAR), '') || COALESCE('&status=' || url_encode("status"::VARCHAR), '') || '&limit=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     map_from_entries(list_filter([{'k': 'X-API-Key', 'v': ("api_key"::VARCHAR)::VARCHAR}], lambda e: e.v IS NOT NULL))::MAP(VARCHAR, VARCHAR), 'offset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['data']::VARCHAR[], []::VARCHAR[], 1) AS _pages(_body)
@@ -1539,7 +2052,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO road511_features("feature_type", "jurisdiction" := NULL, "bbox" := NULL, "active" := NULL, "api_key" := NULL, "page_size" := 100) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata road511_features: Road511 error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') ELSE [_body->'$."data"'] END) AS _r
+         WHEN json_type(_body, '$."data"') = 'ARRAY' THEN from_json(_body->'$."data"', '["JSON"]') WHEN json_type(_body, '$."data"') = 'NULL' THEN [] ELSE [_body->'$."data"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "page_size"::DOUBLE < 1 THEN error('opendata road511_features: page_size must be >= 1') WHEN "page_size"::DOUBLE > 100 THEN error('opendata road511_features: page_size must be <= 100') ELSE _opendata_url('https://api.road511.com/api/v1/features', COALESCE('&type=' || url_encode("feature_type"::VARCHAR), '') || COALESCE('&jurisdiction=' || url_encode("jurisdiction"::VARCHAR), '') || COALESCE('&bbox=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&active=' || url_encode("active"::VARCHAR), '') || '&limit=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     map_from_entries(list_filter([{'k': 'X-API-Key', 'v': ("api_key"::VARCHAR)::VARCHAR}], lambda e: e.v IS NOT NULL))::MAP(VARCHAR, VARCHAR), 'offset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['data']::VARCHAR[], []::VARCHAR[], 1) AS _pages(_body)
@@ -1562,7 +2075,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_dams("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_dams: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_dams: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_dams: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_dams: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NID_v1/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=*&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1592,8 +2105,8 @@ SELECT
   TRY_CAST(COALESCE(_s[41], _s[42]) AS DOUBLE) AS "LATITUDE",
   TRY_CAST(COALESCE(_s[43], _s[44]) AS DOUBLE) AS "LONGITUDE",
   TRY_CAST(COALESCE(_s[45], _s[46]) AS VARCHAR) AS "STATE",
-  TRY_CAST(COALESCE(_s[47], _s[48]) AS VARCHAR) AS "COUNTYSTATE)__opendata__"
-    R"__opendata__(",
+  TRY_CA)__opendata__"
+    R"__opendata__(ST(COALESCE(_s[47], _s[48]) AS VARCHAR) AS "COUNTYSTATE",
   TRY_CAST(COALESCE(_s[49], _s[50]) AS VARCHAR) AS "CITY",
   TRY_CAST(COALESCE(_s[51], _s[52]) AS DOUBLE) AS "DISTANCE",
   TRY_CAST(COALESCE(_s[53], _s[54]) AS VARCHAR) AS "RIVER_OR_STREAM",
@@ -1656,7 +2169,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_boreholes("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_boreholes: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_boreholes: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_boreholes: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_boreholes: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,BOREHOLE_ID,LEVEE_STATION_CODE,START_DATE,COMPLETION_DATE,REFERENCE_PT_ELEVATION,REFERENCE_PT_DESCRIPTION,GROUND_SURF_ELEVATION,TOTAL_DEPTH,FEATURE_DESC,SURVEY_DATE,DATA_SOURCE,TYPE,BORING_METHOD,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1688,7 +2201,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_levee_stations("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_levee_stations: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_levee_stations: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_levee_stations: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_levee_stations: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/1/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,LEVEE_STATION_ID,LEVEE_STATION_CODE,STATION_ELEVATION,CAPTURE_STATION_ELEVATION,DATA_SOURCE,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1712,7 +2225,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_piezometers("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_piezometers: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_piezometers: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_piezometers: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_piezometers: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/2/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,PIEZOM_NAME,PIEZOM_ID,LEVEE_STATION_CODE,TOP_ELEVATION_FEET,TUBE_TIP_ELEVATION_FEET,SURVEY_DATE,DATA_SOURCE,LOCATION_OFFSET,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1739,7 +2252,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_pipe_gates("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_pipe_gates: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_pipe_gates: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_pipe_gates: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_pipe_gates: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/3/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,GATE_ID,PIPE_ID,LEVEE_STATION_CODE,GATE_TYPE,SURVEY_DATE,DATA_SOURCE,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1764,7 +2277,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_pump_stations("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_pump_stations: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_pump_stations: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_pump_stations: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_pump_stations: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/4/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,PUMPSTATION_NAME,PUMPSTATION_ID,NUMBER_PUMPS,CONSTRUCTION_YEAR,PUMP_CAPACITY,BACKUP_POWER,SURVEY_DATE,DATA_SOURCE,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1791,7 +2304,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_relief_wells("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_relief_wells: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_relief_wells: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_relief_wells: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_relief_wells: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/5/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,WELL_NAME,RELIEF_WELL_ID,CONSTRUCTION_YEAR,WELL_DEPTH_FEET,TOP_ELEVATION_FEET,WELL_DIAMETER_INCHES,SURVEY_DATE,DATA_SOURCE,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1818,7 +2331,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_crossings("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_crossings: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_crossings: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_crossings: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_crossings: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/6/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,CROSSING_ID,LEVEE_STATION_CODE,DATE_BUILT,WIDTH,CLEARANCE,PERMITTED_IND,PERMIT_DATE,PERMIT_NUM,CROSSING_TYPE,CROSSING_PATH,SURVEY_DATE,DATA_SOURCE,RESPONSIBLE_ORGANIZATION&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1849,7 +2362,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_alignment_lines("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_alignment_lines: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_alignment_lines: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_alignment_lines: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_alignment_lines: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/7/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,ALIGN_ID,ALIGN_TYPE,NONPROJFEATURE,SYSTEM_TYPE,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,SYSTEM_IS_USACE,SEGMENT_IS_USACE,FLOOD_SOURCES,RESPONSIBLE_ORGANIZATION,MRT_PROJECT,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1888,7 +2401,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_closure_structures("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_closure_structures: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_closure_structures: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_closure_structures: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_closure_structures: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/8/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,CLOSURE_ID,CLOSURE_NAME,HEIGHT_FEET,WIDTH_FEET,CLOSURE_USE,CLOSURE_TYPE,SURVEY_DATE,DATA_SOURCE,GAGE_CODE,GAGE_OWNER,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,FLOOD_SOURCES,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1930,7 +2443,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_cross_sections("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_cross_sections: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_cross_sections: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_cross_sections: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_cross_sections: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/9/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,CROSS_SEC_ID,DATA_SOURCE,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1952,7 +2465,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_embankments("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_embankments: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_embankments: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_embankments: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_embankments: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/10/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,EMBANK_ID,SLOPE_LANDSIDE,SLOPE_WATERSIDE,PRIMARY_MATERIAL,SURVEY_DATE,DATA_SOURCE,GAGE_CODE,GAGE_OWNER,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,FLOOD_SOURCES,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -1992,7 +2505,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_floodwalls("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_floodwalls: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_floodwalls: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_floodwalls: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_floodwalls: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/11/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,FLOODWALL_ID,WALL_HEIGHT_FEET,WALL_DEPTH_FEET,WALL_WIDTH_FEET,WALLTYPE,PRIMARY_MATERIAL,SURVEY_DATE,DATA_SOURCE,GAGE_CODE,GAGE_OWNER,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,FLOOD_SOURCES,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2034,7 +2547,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_frm_lines("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_frm_lines: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_frm_lines: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_frm_lines: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_frm_lines: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/12/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,FRM_ID,STRUCTURE_TYPE,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,FLOOD_SOURCES,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2068,7 +2581,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_pipes("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_pipes: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_pipes: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_pipes: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_pipes: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/13/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,PIPE_ID,LEVEE_STATION_CODE,MATERIAL,DIAMETER_INCHES,GRAV_V_PRESS,FUNCTION_,CONSTRUCTION_YEAR,INLET_INVERT_ELEVATION_FEET,OUTLET_INVERT_ELEVATION_FEET,SURVEY_DATE,DATA_SOURCE,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2099,7 +2612,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_system_routes("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_system_routes: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_system_routes: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_system_routes: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_system_routes: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/14/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SYSTEM_ID,SYSTEM_NAME,ROUTE_ID,SYSTEM_TYPE,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,SYSTEM_AUTHORIZATION,SYSTEM_IS_USACE,OVERTOPPING_ACE,REHAB_PROGRAM_STATUS,RESPONSIBLE_ORGANIZATION,FEMA_ACCREDITATION_RATING,FLOOD_SOURCES,MIN_HEIGHT,MAX_HEIGHT,AVERAGE_HEIGHT,SEG_COUNT,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2140,7 +2653,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_toe_drains("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_toe_drains: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_toe_drains: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_toe_drains: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_toe_drains: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/15/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SEGMENT_ID,SEGMENT_NAME,SYSTEM_ID,SYSTEM_NAME,TOE_DRAIN_ID,DRAIN_LENGTH_FEET,CONSTRUCTION_YEAR,SURVEY_DATE,DATA_SOURCE,RESPONSIBLE_ORGANIZATION,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2165,7 +2678,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_berms("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_berms: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_berms: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_berms: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_berms: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/16/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,BERM_ID,FC_SEGMENT_ID,SLOPE,WIDTH,DEPTH,BERMMAT,COMMENTS,STATUS_IND,LAST_EDITED_DATE,CREATED_USER,CREATED_DATE,LAST_EDITED_USER,BERM_TYPE,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2193,7 +2706,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_levees_leveed_areas("bbox", "where" := NULL, "max_allowable_offset" := NULL, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_levees_leveed_areas: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_levees_leveed_areas: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_levees_leveed_areas: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_levees_leveed_areas: page_size must be <= 2000') ELSE _opendata_url('https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer/17/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,SYSTEM_ID,SYSTEM_NAME,LEVEED_ID,STATES,COUNTIES,COMMUNITY_NAMES,DIVISIONS,DISTRICTS,FEMA_REGION_NAMES,CONGRESSIONAL_DISTRICTS,AIANNH_NAMES,SPONSORS,SPONSOR_ROLE,SPONSOR_TYPE,LEVEED_AREA_METHOD,COMPUTED_TERRAIN_SOURCE,TERRAIN_SOURCE_YEAR,EGRESS_NUMBER,WARNING_SYSTEM,OVERTOPPING_ACE,REHAB_PROGRAM_STATUS,RESPONSIBLE_ORGANIZATION,LEVEED_AREA_SQ_MI,FEMA_ACCREDITATION_RATING,FLOOD_SOURCES,SEG_COUNT,MRT_PROJECT,Shape__Area,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2236,7 +2749,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_locks("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_locks: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_locks: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_locks: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_locks: page_size must be <= 2000') ELSE _opendata_url('https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/Locks/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,ID,NDCCODE,REGION,RIVERCD,LOCKCD,CHMBCD,NOCHMB,PMSDATA,NAVSTR,CHAMBN,CHB1,STR1,PMSNAME,STATUS,RIVER,RIVERMI,BANK,LIFT,LENGTH,CHMBUL,WIDTH,CHMBUW,AUDPA,AUDPB,UPDPTHMS,LWDPTHMS,YEAROPEN,GATETYPE,GATE,CHNLGTH,CHNDPTHA,CHNDPTHB,CHNWDTHA,CHNWDTHB,WWPRJCT,MOORING,MULTI,DIVISION,DISTRICT,STATE,MAINT1,OPER1,OWNER1,TOWN,COUNTY1,MOORING_R&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2296,7 +2809,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usace_ports("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usace_ports: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usace_ports: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usace_ports: page_size must be >= 1') WHEN "page_size"::DOUBLE > 2000 THEN error('opendata usace_ports: page_size must be <= 2000') ELSE _opendata_url('https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/Principal_Ports/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,RANK,PORT,TYPE,PORTNAME,TOTAL,DOMESTIC,FOREIGN_,IMPORTS,EXPORTS,Shape__Area,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2321,7 +2834,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usfws_critical_habitat_final_critical_habitat_features("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usfws_critical_habitat_final_critical_habitat_features: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usfws_critical_habitat_final_critical_habitat_features: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usfws_critical_habitat_final_critical_habitat_features: page_size must be >= 1') WHEN "page_size"::DOUBLE > 1000 THEN error('opendata usfws_critical_habitat_final_critical_habitat_features: page_size must be <= 1000') ELSE _opendata_url('https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,singlmulti,comname,sciname,spcode,vipcode,entity_id,unit,subunit,unitname,subunitname,status,leadoffice,coopoffice,coopofmore,fedreg,pubdate,effectdate,vacatedate,accuracy,source_id,objectid_1,listing_status,GlobalID,Shape__Area,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2360,7 +2873,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usfws_critical_habitat_proposed_critical_habitat_features("bbox", "where" := NULL, "max_allowable_offset" := 0.0001, "page_size" := 1000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usfws_critical_habitat_proposed_critical_habitat_features: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "max_allowable_offset"::DOUBLE < 0 THEN error('opendata usfws_critical_habitat_proposed_critical_habitat_features: max_allowable_offset must be >= 0') WHEN "page_size"::DOUBLE < 1 THEN error('opendata usfws_critical_habitat_proposed_critical_habitat_features: page_size must be >= 1') WHEN "page_size"::DOUBLE > 1000 THEN error('opendata usfws_critical_habitat_proposed_critical_habitat_features: page_size must be <= 1000') ELSE _opendata_url('https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer/2/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,singlmulti,comname,sciname,spcode,vipcode,unit,subunit,unitname,status,leadoffice,coopoffice,coopofmore,fedreg,pubdate,effectdate,vacatedate,accuracy,source_id,entity_id,subunitname,objectid_1,listing_status,GlobalID,Shape__Area,Shape__Length&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || COALESCE('&maxAllowableOffset=' || url_encode("max_allowable_offset"::VARCHAR), '') || '&geometryPrecision=6' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2399,7 +2912,7 @@ FROM _values;
     R"__opendata__(CREATE OR REPLACE MACRO usfws_wetlands("bbox", "where" := NULL, "page_size" := 500) AS TABLE
 WITH _records AS NOT MATERIALIZED (
   SELECT unnest(CASE WHEN json_exists(_body, '$."error"') THEN error('opendata usfws_wetlands: API error: ' || left((_body->'$."error"')::VARCHAR, 300))
-         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+         WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     CASE WHEN "page_size"::DOUBLE < 1 THEN error('opendata usfws_wetlands: page_size must be >= 1') WHEN "page_size"::DOUBLE > 500 THEN error('opendata usfws_wetlands: page_size must be <= 500') ELSE _opendata_url('https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0/query', '&f=geojson&outSR=4326&inSR=4326&outFields=OBJECTID,WETLAND_TYPE,ATTRIBUTE,ACRES&orderByFields=OBJECTID&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects' || COALESCE('&geometry=' || url_encode(_opendata_bbox("bbox")), '') || COALESCE('&where=' || url_encode("where"::VARCHAR), '') || '&maxAllowableOffset=0.00005' || '&resultRecordCount=' || ("page_size"::VARCHAR)::BIGINT::VARCHAR) END,
     NULL::MAP(VARCHAR, VARCHAR), 'resultOffset', false, 0, false, ("page_size"::VARCHAR)::BIGINT::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2415,7 +2928,7 @@ FROM _values;
 )__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO usgs_earthquakes("starttime", "endtime" := NULL, "minmagnitude" := NULL, "maxmagnitude" := NULL, "minlatitude" := NULL, "maxlatitude" := NULL, "minlongitude" := NULL, "maxlongitude" := NULL, "limit" := 20000) AS TABLE
 WITH _records AS NOT MATERIALIZED (
-  SELECT unnest(CASE WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') ELSE [_body->'$."features"'] END) AS _r
+  SELECT unnest(CASE WHEN json_type(_body, '$."features"') = 'ARRAY' THEN from_json(_body->'$."features"', '["JSON"]') WHEN json_type(_body, '$."features"') = 'NULL' THEN [] ELSE [_body->'$."features"'] END) AS _r
   FROM _opendata_pages(
     _opendata_url('https://earthquake.usgs.gov/fdsnws/event/1/query', '&format=geojson&orderby=time' || COALESCE('&starttime=' || url_encode("starttime"::VARCHAR), '') || COALESCE('&endtime=' || url_encode("endtime"::VARCHAR), '') || COALESCE('&minmagnitude=' || url_encode("minmagnitude"::VARCHAR), '') || COALESCE('&maxmagnitude=' || url_encode("maxmagnitude"::VARCHAR), '') || COALESCE('&minlatitude=' || url_encode("minlatitude"::VARCHAR), '') || COALESCE('&maxlatitude=' || url_encode("maxlatitude"::VARCHAR), '') || COALESCE('&minlongitude=' || url_encode("minlongitude"::VARCHAR), '') || COALESCE('&maxlongitude=' || url_encode("maxlongitude"::VARCHAR), '') || COALESCE('&limit=' || url_encode("limit"::VARCHAR), '')),
     NULL::MAP(VARCHAR, VARCHAR), NULL, false, 0, false, NULL::BIGINT, ['features']::VARCHAR[], []::VARCHAR[], 8) AS _pages(_body)
@@ -2447,19 +2960,43 @@ SELECT * FROM (VALUES
   ('bts_tunnels', 'bts_tunnels', 'national_tunnel_inventory', 'National Tunnel Inventory', 'bts_tunnels(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'Federal Highway Administration, National Tunnel Inventory, via U.S. DOT Bureau of Transportation Statistics, National Transportation Atlas Database (NTAD)', 'https://www.arcgis.com/home/item.html?id=77879ddb06eb49d4a4a57298177bcd87', ['transportation', 'infrastructure', 'tunnels']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('census_tracts', 'census', 'tracts', 'Census tracts (TIGERweb, current)', 'census_tracts(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Census Bureau TIGERweb', 'https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html', ['boundaries', 'census']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('census_block_groups', 'census', 'block_groups', 'Census block groups (TIGERweb, current)', 'census_block_groups(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Census Bureau TIGERweb', 'https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html', ['boundaries', 'census']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('climatetrace_sources', 'climatetrace', 'sources', 'Climate TRACE emissions by source', 'climatetrace_sources(subsector, year, country := NULL, gas := ''co2e_100yr'')', 'CC BY 4.0', 'Climate TRACE', 'https://climatetrace.org/', ['climate', 'emissions', 'energy', 'power-plants', 'industry']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('climatewatch_historical_emissions', 'climatewatch', 'historical_emissions', 'Historical greenhouse gas emissions by country, sector and gas', 'climatewatch_historical_emissions(country := NULL)', 'CC BY 4.0 (the sources Climate Watch redistributes have their own terms)', 'Climate Watch, World Resources Institute', 'https://www.climatewatchdata.org/', ['climate', 'emissions', 'greenhouse-gases']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('climatewatch_ndc_content', 'climatewatch', 'ndc_content', 'National climate pledges (NDCs): content by indicator', 'climatewatch_ndc_content(iso_code3)', 'CC BY 4.0 (the sources Climate Watch redistributes have their own terms)', 'Climate Watch, World Resources Institute', 'https://www.climatewatchdata.org/', ['climate', 'emissions', 'policy']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('eia_petroleum_terminals', 'eia_petroleum_terminals', 'petroleum_terminals', 'U.S. petroleum product terminals', 'eia_petroleum_terminals(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Energy Information Administration (Form EIA-815), via HIFLD', 'https://www.eia.gov/survey/', ['energy', 'oil', 'infrastructure']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHA)__opendata__"
+    R"__opendata__(R),
+  ('elexon_interconnector_flows', 'elexon', 'interconnector_flows', 'GB electricity interconnector flows', 'elexon_interconnector_flows(start_date, end_date)', 'BMRS Data Licence Terms (commercial use allowed, attribution required)', 'Contains BMRS data © Elexon Limited copyright and database right [year]', 'https://bmrs.elexon.co.uk/', ['energy', 'electricity', 'united-kingdom', 'interconnectors']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('elexon_generation_by_fuel', 'elexon', 'generation_by_fuel', 'GB half-hourly generation by fuel type', 'elexon_generation_by_fuel(start_date, end_date)', 'BMRS Data Licence Terms (commercial use allowed, attribution required)', 'Contains BMRS data © Elexon Limited copyright and database right [year]', 'https://bmrs.elexon.co.uk/', ['energy', 'electricity', 'united-kingdom', 'generation']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('ember_electricity_yearly', 'ember', 'electricity_yearly', 'Electricity generation, capacity and emissions by country and year', 'ember_electricity_yearly()', 'CC BY 4.0', 'Ember, Yearly Electricity Data', 'https://ember-energy.org/data/yearly-electricity-data/', ['energy', 'electricity', 'climate', 'generation', 'emissions']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('entsog_operational_data', 'entsog', 'operational_data', 'ENTSOG gas flows and capacities by point', 'entsog_operational_data(start_date, end_date, indicator := ''Physical Flow'', period_type := ''day'', operator := NULL, point := NULL, direction := NULL)', 'ENTSOG Transparency Platform terms (free, attribution required)', 'ENTSOG Transparency Platform', 'https://transparency.entsog.eu/', ['energy', 'gas', 'europe', 'pipelines']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('entsog_interconnections', 'entsog', 'interconnections', 'ENTSOG gas network interconnections', 'entsog_interconnections()', 'ENTSOG Transparency Platform terms (free, attribution required)', 'ENTSOG Transparency Platform', 'https://transparency.entsog.eu/', ['energy', 'gas', 'europe', 'pipelines']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('epoch_data_centers', 'epoch', 'data_centers', 'Frontier AI data centers', 'epoch_data_centers()', 'CC BY 4.0', 'Epoch AI, AI data centers', 'https://epoch.ai/data/ai-data-centers', ['energy', 'data-centers', 'artificial-intelligence']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('epoch_data_center_timelines', 'epoch', 'data_center_timelines', 'Frontier AI data centers: build-out over time', 'epoch_data_center_timelines()', 'CC BY 4.0', 'Epoch AI, AI data centers', 'https://epoch.ai/data/ai-data-centers', ['energy', 'data-centers', 'artificial-intelligence']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('fema_flood_zones', 'fema', 'flood_zones', 'FEMA flood hazard zones (NFHL)', 'fema_flood_zones(bbox, where := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'FEMA National Flood Hazard Layer', 'https://www.fema.gov/flood-maps/national-flood-hazard-layer', ['hazards', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hifld_transmission_lines', 'hifld', 'transmission_lines', 'Electric transmission lines', 'hifld_transmission_lines(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'energy']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hifld_antenna_structures', 'hifld', 'antenna_structures', 'FCC antenna structures (subset of the ASR)', 'hifld_antenna_structures(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'telecom']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hifld_cellular_towers', 'hifld', 'cellular_towers', 'FCC cellular licence sites', 'hifld_cellular_towers(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'telecom']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
-  ('hifld_hospitals', 'hifld', 'hospitals', 'Hospitals', 'hifld_hospitals(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Sourc)__opendata__"
-    R"__opendata__(e Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'health']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('hifld_hospitals', 'hifld', 'hospitals', 'Hospitals', 'hifld_hospitals(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'health']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hifld_ems_stations', 'hifld', 'ems_stations', 'Fire and EMS stations', 'hifld_ems_stations(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'health', 'emergency-services']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hifld_electric_retail_territories', 'hifld', 'electric_retail_territories', 'Electric retail service territories', 'hifld_electric_retail_territories(bbox := NULL)', 'Public Domain (U.S. Government work)', 'HIFLD Open archive (snapshot 2025-08-25, SeerAI / Source Cooperative)', 'https://source.coop/seerai/hifld', ['infrastructure', 'energy', 'boundaries']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hud_lihtc', 'hud_lihtc', 'low_income_housing_tax_credit_properties', 'Low_Income_Housing_Tax_Credit_Properties', 'hud_lihtc(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Department of Housing and Urban Development', 'https://www.arcgis.com/home/item.html?id=810ccb34dd464ec4ad4697d35fff21a5', ['housing', 'affordable-housing']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('hud_public_housing', 'hud_public_housing', 'public_housing_building', 'PUBLIC_HOUSING_BUILDING', 'hud_public_housing(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Department of Housing and Urban Development', 'https://www.arcgis.com/home/item.html?id=52a6a3a2ef1e4489837f97dcedaf8e27', ['housing', 'public-housing']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('jodi_oil_primary', 'jodi', 'oil_primary', 'JODI oil: crude oil and NGL by country and month', 'jodi_oil_primary()', 'Free to use with attribution (JODI terms)', 'Joint Organisations Data Initiative (JODI), JODI-Oil World Database', 'https://www.jodidata.org/oil/', ['energy', 'oil', 'crude-oil']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('jodi_oil_secondary', 'jodi', 'oil_secondary', 'JODI oil: refined products by country and month', 'jodi_oil_secondary()', 'Free to use with attribution (JODI terms)', 'Joint Organisations Data Initiative (JODI), JODI-Oil World Database', 'https://www.jodidata.org/oil/', ['energy', 'oil', 'oil-products']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('neso_generation_mix', 'neso', 'generation_mix', 'GB generation mix and carbon intensity (NESO)', 'neso_generation_mix(limit := 17520, offset := NULL)', 'NESO Open Data Licence', 'Supported by National Energy SO Open Data', 'https://www.neso.energy/data-portal/historic-generation-mix', ['energy', 'electricity', 'united-kingdom', 'generation', 'emissions']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('nifc_fire_incidents', 'nifc_fire_incidents', 'incidents', 'Incidents', 'nifc_fire_incidents(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'National Interagency Fire Center, Wildland Fire Interagency Geospatial Services (WFIGS)', 'https://data-nifc.opendata.arcgis.com/', ['hazards', 'wildfire']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
-  ('nifc_fire_perimeters', 'nifc_fire_perimeters', 'perimeters', 'Perimeters', 'nifc_fire_perimeters(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'National Interagency Fire Center, Wildland Fire Interagency Geospatial Services (WFIGS)', 'https://data-nifc.opendata.arcgis.com/', ['hazards', 'wildfire']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('nifc_fire_perimeters', 'nifc_fire_perimeters', 'perimeters', 'Perimeters', 'nifc_fire_perimeters(bbox, where := NULL, )__opendata__"
+    R"__opendata__(max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'National Interagency Fire Center, Wildland Fire Interagency Geospatial Services (WFIGS)', 'https://data-nifc.opendata.arcgis.com/', ['hazards', 'wildfire']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('swpc_kp_index', 'swpc', 'kp_index', 'Planetary K index, last 7 days', 'swpc_kp_index()', 'Public Domain (U.S. Government work)', 'NOAA Space Weather Prediction Center', 'https://www.swpc.noaa.gov/', ['hazards', 'space-weather', 'geomagnetic']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('swpc_kp_forecast', 'swpc', 'kp_forecast', 'Planetary K index: observed and 3-day forecast', 'swpc_kp_forecast()', 'Public Domain (U.S. Government work)', 'NOAA Space Weather Prediction Center', 'https://www.swpc.noaa.gov/', ['hazards', 'space-weather', 'geomagnetic']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('swpc_alerts', 'swpc', 'alerts', 'Space weather alerts, watches and warnings', 'swpc_alerts()', 'Public Domain (U.S. Government work)', 'NOAA Space Weather Prediction Center', 'https://www.swpc.noaa.gov/', ['hazards', 'space-weather', 'alerts']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('nve_reservoirs', 'nve', 'reservoirs', 'Norway hydro reservoir filling by week', 'nve_reservoirs()', 'Norwegian Licence for Open Government Data (NLOD) 2.0', 'Norwegian Water Resources and Energy Directorate (NVE)', 'https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/', ['energy', 'hydropower', 'water', 'norway', 'reservoirs']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('nve_reservoir_ranges', 'nve', 'reservoir_ranges', 'Norway hydro reservoir filling: minimum, median and maximum by week', 'nve_reservoir_ranges()', 'Norwegian Licence for Open Government Data (NLOD) 2.0', 'Norwegian Water Resources and Energy Directorate (NVE)', 'https://www.nve.no/energi/analyser-og-statistikk/magasinstatistikk/', ['energy', 'hydropower', 'water', 'norway', 'reservoirs']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('nws_warnings', 'nws_warnings', 'watcheswarnings', 'WatchesWarnings', 'nws_warnings(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'NOAA National Weather Service', 'https://www.weather.gov/alerts', ['hazards', 'weather', 'alerts']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('ofac_sdn', 'ofac', 'sdn', 'OFAC Specially Designated Nationals (SDN) list', 'ofac_sdn()', 'Public Domain (U.S. Government work)', 'U.S. Department of the Treasury, Office of Foreign Assets Control (OFAC)', 'https://ofac.treasury.gov/sanctions-list-service', ['sanctions', 'shipping']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('ons_reservoirs', 'ons', 'reservoirs', 'Brazil stored hydro energy by subsystem and day', 'ons_reservoirs()', 'CC BY 4.0', 'Operador Nacional do Sistema Elétrico (ONS)', 'https://dados.ons.org.br/dataset/ear-diario-por-subsistema', ['energy', 'hydropower', 'water', 'brazil', 'reservoirs']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('pegelonline_stations', 'pegelonline', 'stations', 'German waterway gauges and their current readings', 'pegelonline_stations()', 'Data licence Germany – Zero – Version 2.0 (DL-DE→Zero-2.0)', 'Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE', 'https://www.pegelonline.wsv.de/', ['water', 'rivers', 'germany', 'gauges']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('pegelonline_measurements', 'pegelonline', 'measurements', 'German waterway gauge readings, last 31 days', 'pegelonline_measurements(station, timeseries := ''W'', start := ''P31D'', end := NULL)', 'Data licence Germany – Zero – Version 2.0 (DL-DE→Zero-2.0)', 'Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE', 'https://www.pegelonline.wsv.de/', ['water', 'rivers', 'germany', 'gauges', 'shipping']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('road511_events', 'road511', 'events', 'Road511 traffic events', 'road511_events(jurisdiction := NULL, bbox := NULL, type := NULL, severity := NULL, status := NULL, api_key := NULL, page_size := 100)', 'Road511 Terms of Service (commercial; free trial)', 'Road511 (aggregating state 511, WZDx, FHWA and NBI sources)', 'https://road511.com/docs.html', ['transportation', 'traffic', 'incidents', 'closures']::VARCHAR[], 'header X-API-Key', 'https://api.road511.com/', 'CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {''X-API-Key'': ''your-key''}, SCOPE ''https://api.road511.com/'')'),
   ('road511_features', 'road511', 'features', 'Road511 road features', 'road511_features(feature_type, jurisdiction := NULL, bbox := NULL, active := NULL, api_key := NULL, page_size := 100)', 'Road511 Terms of Service (commercial; free trial)', 'Road511 (aggregating state 511, WZDx, FHWA and NBI sources)', 'https://road511.com/docs.html', ['transportation', 'traffic', 'cameras']::VARCHAR[], 'header X-API-Key', 'https://api.road511.com/', 'CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {''X-API-Key'': ''your-key''}, SCOPE ''https://api.road511.com/'')'),
   ('usace_dams', 'usace_dams', 'dams', 'Dams', 'usace_dams(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Inventory of Dams, via Esri''s U.S. federal data layers', 'https://nid.sec.usace.army.mil/', ['infrastructure', 'water', 'dams']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
@@ -2468,10 +3005,10 @@ SELECT * FROM (VALUES
   ('usace_levees_piezometers', 'usace_levees', 'piezometers', 'Piezometers', 'usace_levees_piezometers(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usace_levees_pipe_gates', 'usace_levees', 'pipe_gates', 'Pipe_Gates', 'usace_levees_pipe_gates(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usace_levees_pump_stations', 'usace_levees', 'pump_stations', 'Pump_Stations', 'usace_levees_pump_stations(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
-  ('usace_levees_relief_wells', 'usace_levees', 'relief_wells', 'Relief_Wells', 'usace_levees_relief_wells(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('usace_levees_relief_wells', 'usace_levees', 'relief_wells', 'Relief_Wells', 'usace_levees_relief_wells(bbox, where := NULL, max_allowable_offset := NULL, p)__opendata__"
+    R"__opendata__(age_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usace_levees_crossings', 'usace_levees', 'crossings', 'Crossings', 'usace_levees_crossings(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
-  ('usace_levees_alignment_lines', 'usace_levees', 'alignment_lines', 'Alignment_Lines', 'usace_levees_alignment_lines(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National)__opendata__"
-    R"__opendata__( Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('usace_levees_alignment_lines', 'usace_levees', 'alignment_lines', 'Alignment_Lines', 'usace_levees_alignment_lines(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usace_levees_closure_structures', 'usace_levees', 'closure_structures', 'Closure_Structures', 'usace_levees_closure_structures(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usace_levees_cross_sections', 'usace_levees', 'cross_sections', 'Cross_Sections', 'usace_levees_cross_sections(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usace_levees_embankments', 'usace_levees', 'embankments', 'Embankments', 'usace_levees_embankments(bbox, where := NULL, max_allowable_offset := NULL, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'https://levees.sec.usace.army.mil/', ['infrastructure', 'water', 'flood']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
@@ -2486,7 +3023,8 @@ SELECT * FROM (VALUES
   ('usace_ports', 'usace_ports', 'principal_ports', 'Principal_Ports', 'usace_ports(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Army Corps of Engineers, Waterborne Commerce Statistics Center', 'https://www.arcgis.com/home/item.html?id=16d570a7aa054943aabf52b0032a3b57', ['transportation', 'maritime']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usfws_critical_habitat_final_critical_habitat_features', 'usfws_critical_habitat', 'final_critical_habitat_features', 'Final Critical Habitat Features', 'usfws_critical_habitat_final_critical_habitat_features(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species', 'https://ecos.fws.gov/ecp/report/table/critical-habitat.html', ['environment', 'wildlife', 'endangered-species']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'usfws_critical_habitat', 'proposed_critical_habitat_features', 'Proposed Critical Habitat Features', 'usfws_critical_habitat_proposed_critical_habitat_features(bbox, where := NULL, max_allowable_offset := 0.0001, page_size := 1000)', 'Public Domain (U.S. Government work)', 'U.S. Fish and Wildlife Service, Critical Habitat for Threatened and Endangered Species', 'https://ecos.fws.gov/ecp/report/table/critical-habitat.html', ['environment', 'wildlife', 'endangered-species']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
-  ('usfws_wetlands', 'usfws', 'wetlands', 'National Wetlands Inventory', 'usfws_wetlands(bbox, where := NULL, page_size := 500)', 'Public Domain (U.S. Government work)', 'U.S. Fish & Wildlife Service National Wetlands Inventory', 'https://www.fws.gov/program/national-wetlands-inventory', ['environment', 'wetlands', 'water']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR),
+  ('usfws_wetlands', 'usfws', 'wetlands', 'National Wetlands Inventory', 'usfws_wetlands(bbox, where := NULL, page_size := 500)', 'Public Domain (U.S. Government work)', 'U.S. Fish & Wildlife Service National Wetlands Inventory', 'https://www.fws.gov/program/national-wetlands-inventory', ['environment', 'wetlands', 'water']::VARCHAR[], NULL::VARCHAR, NULL::VARCH)__opendata__"
+    R"__opendata__(AR, NULL::VARCHAR),
   ('usgs_earthquakes', 'usgs', 'earthquakes', 'USGS earthquake catalog', 'usgs_earthquakes(starttime, endtime := NULL, minmagnitude := NULL, maxmagnitude := NULL, minlatitude := NULL, maxlatitude := NULL, minlongitude := NULL, maxlongitude := NULL, limit := 20000)', 'Public Domain (U.S. Government work)', 'U.S. Geological Survey Earthquake Hazards Program', 'https://earthquake.usgs.gov/fdsnws/event/1/', ['hazards', 'earthquakes']::VARCHAR[], NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR)
 ) AS t(macro, recipe, stream, title, usage, license, attribution, homepage, tags, auth, auth_scope, auth_secret);)__opendata__",
     R"__opendata__(CREATE OR REPLACE MACRO opendata_describe(fn) AS TABLE
@@ -3101,6 +3639,230 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('census_block_groups', 'column', 'AREALAND', 'DOUBLE', '', '', 'land area, m²', '', ''),
   ('census_block_groups', 'column', 'AREAWATER', 'DOUBLE', '', '', 'water area, m²', '', ''),
   ('census_block_groups', 'column', 'geometry', 'GEOMETRY', '', '', 'polygon, EPSG:4326', '', ''),
+  ('climatetrace_sources', 'argument', 'subsector', 'VARCHAR', 'yes', '', 'kind of source, e.g. electricity-generation, oil-and-gas-refining, oil-and-gas-production, coal-mining, cement, iron-and-steel (the full list: https://api.climatetrace.org/v6/definitions/subsectors)', '', 'oil-and-gas-refining'),
+  ('climatetrace_sources', 'argument', 'year', 'BIGINT', 'yes', '', 'year of the emissions, e.g. 2024', '', '2024'),
+  ('climatetrace_sources', 'argument', 'country', 'VARCHAR', 'no', '', 'ISO 3166 alpha-3 country code, or a GADM id for a smaller area, e.g. USA or IND.12_1', '', 'USA'),
+  ('climatetrace_sources', 'argument', 'gas', 'VARCHAR', 'no', 'co2e_100yr', 'gas; co2e_* is all gases as CO2 equivalent over 100 or 20 years', 'one of [''co2e_100yr'', ''co2e_20yr'', ''co2'', ''ch4'', ''n2o'']', ''),
+  ('climatetrace_sources', 'column', 'id', 'BIGINT', '', '', 'Climate TRACE id of the source.', '', ''),
+  ('climatetrace_sources', 'column', 'name', 'VARCHAR', '', '', 'Name of the source.', '', ''),
+  ('climatetrace_sources', 'column', 'sector', 'VARCHAR', '', '', 'Sector, e.g. power.', '', ''),
+  ('climatetrace_sources', 'column', 'subsector', 'VARCHAR', '', '', 'Subsector, e.g. electricity-generation.', '', ''),
+  ('climatetrace_sources', 'column', 'country', 'VARCHAR', '', '', 'ISO 3166 alpha-3 country code.', '', ''),
+  ('climatetrace_sources', 'column', 'assetType', 'VARCHAR', '', '', 'Type within the subsector, e.g. the fuels of a power plant.', '', ''),
+  ('climatetrace_sources', 'column', 'sourceType', 'VARCHAR', '', '', 'point-source for a single facility, or the kind of area the emissions are summed over.', '', ''),
+  ('climatetrace_sources', 'column', 'longitude', 'DOUBLE', '', '', 'Longitude of the source''s centre, decimal degrees (EPSG:4326).', '', ''),
+  ('climatetrace_sources', 'column', 'latitude', 'DOUBLE', '', '', 'Latitude of the source''s centre, decimal degrees (EPSG:)__opendata__"
+    R"__opendata__(4326).', '', ''),
+  ('climatetrace_sources', 'column', 'gas', 'VARCHAR', '', '', 'Gas the emissions are of.', '', ''),
+  ('climatetrace_sources', 'column', 'emissionsQuantity', 'DOUBLE', '', '', 'Modelled emissions in the year, tonnes of the gas.', '', ''),
+  ('climatetrace_sources', 'column', 'emissionsFactor', 'DOUBLE', '', '', 'Emissions per unit of activity.', '', ''),
+  ('climatetrace_sources', 'column', 'emissionsFactorUnits', 'VARCHAR', '', '', 'Unit of the emissions factor.', '', ''),
+  ('climatetrace_sources', 'column', 'activity', 'DOUBLE', '', '', 'Activity in the year, e.g. electricity generated.', '', ''),
+  ('climatetrace_sources', 'column', 'activityUnits', 'VARCHAR', '', '', 'Unit of the activity, e.g. MWh.', '', ''),
+  ('climatetrace_sources', 'column', 'capacity', 'DOUBLE', '', '', 'Capacity of the source.', '', ''),
+  ('climatetrace_sources', 'column', 'capacityUnits', 'VARCHAR', '', '', 'Unit of the capacity, e.g. MW.', '', ''),
+  ('climatetrace_sources', 'column', 'capacityFactor', 'DOUBLE', '', '', 'Activity relative to capacity, as Climate TRACE reports it.', '', ''),
+  ('climatetrace_sources', 'column', 'year', 'BIGINT', '', '', 'Year of the emissions.', '', ''),
+  ('climatewatch_historical_emissions', 'argument', 'country', 'VARCHAR', 'no', '', 'ISO 3166 alpha-3 country code, e.g. USA; every country when left out (about 24 requests)', '', 'USA'),
+  ('climatewatch_historical_emissions', 'column', 'id', 'BIGINT', '', '', 'Record id.', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'iso_code3', 'VARCHAR', '', '', 'ISO 3166 alpha-3 country code, or a region''s code.', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'country', 'VARCHAR', '', '', 'Country or region.', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'data_source', 'VARCHAR', '', '', 'Dataset the series comes from, e.g. Climate Watch, PIK. Each covers its own sectors, gases and years: compare within one.', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'sector', 'VARCHAR', '', '', 'Sector of the emissions.', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'gas', 'VARCHAR', '', '', 'Gas, or All GHG for all of them.', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'unit', 'VARCHAR', '', '', 'Unit of the values, e.g. MtCO₂e (million tonnes of CO2 equivalent).', '', ''),
+  ('climatewatch_historical_emissions', 'column', 'emissions', 'JSON', '', '', 'The yearly series: a list of {year, value}.', '', ''),
+  ('climatewatch_ndc_content', 'argument', 'iso_code3', 'VARCHAR', 'yes', '', 'ISO 3166 alpha-3 country code, e.g. USA', '', 'USA'),
+  ('climatewatch_ndc_content', 'column', 'id', 'BIGINT', '', '', 'Record id.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'iso_code3', 'VARCHAR', '', '', 'ISO 3166 alpha-3 country code.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'country', 'VARCHAR', '', '', 'Country.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'source', 'VARCHAR', '', '', 'Who compiled the indicator.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'global_category', 'VARCHAR', '', '', 'Top-level category of the indicator.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'overview_category', 'VARCHAR', '', '', 'Category of the indicator within the top level.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'sector', 'VARCHAR', '', '', 'Sector the value is about; NULL when it is about the whole pledge.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'subsector', 'VARCHAR', '', '', 'Subsector the value is about.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'indicator_id', 'VARCHAR', '', '', 'Short name of the indicator.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'indicator_name', 'VARCHAR', '', '', 'Name of the indicator.', '', ''),
+  ('climatewatch_ndc_content', 'column', 'value', 'VARCHAR', '', '', 'The pledge''s value for the indicator, as text.', '', ''),
+  ('eia_petroleum_terminals', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-95.6,29.4,-94.8,30.0'),
+  ('eia_petroleum_terminals', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
+  ('eia_petroleum_terminals', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),
+  ('eia_petroleum_terminals', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
+  ('eia_petroleum_terminals', 'column', 'OBJECTID_1', 'BIGINT', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'OBJECTID', 'BIGINT', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'TERM_ID', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'NAME', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'ADDRESS', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'CITY', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'STATE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'ZIP', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'ZIP4', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'TELEPHONE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'TYPE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'STATUS', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'POPULATION', 'BIGINT', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'COUNTY', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'COUNTYFIPS', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'COUNTRY', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'LATITUDE', 'DOUBLE', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'LONGITUDE', 'DOUBLE', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'NAICS_CODE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'NAICS_DESC', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'SOURCE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'SOURCEDATE', 'BIGINT', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'VAL_METHOD', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'VAL_DATE', 'BIGINT', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'WEBSITE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'EXSTARS_I', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'OWNER', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'OPERATOR', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'POSREL', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'COMMODITY', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'CAPACITY', 'DOUBLE', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'TRUCK_IN', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'TRUCK_OUT', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'PIPE_IN', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'PIPE_OUT', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'MARINE_IN', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'MARINE_OUT', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'RAIL_IN', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'RAIL_OUT', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'ASPHALT', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', )__opendata__"
+    R"__opendata__('CHEMICALS', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'PROPANE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'BUTANE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'REFINED', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'ETHANOL', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'BIODIESEL', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'CRUDE_OIL', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'JETFUEL', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'GASOLINE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'DISTILLATE', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'AVGAS', 'VARCHAR', '', '', '', '', ''),
+  ('eia_petroleum_terminals', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPoint, EPSG:4326', '', ''),
+  ('elexon_interconnector_flows', 'argument', 'start_date', 'VARCHAR', 'yes', '', 'first settlement date, e.g. 2026-12-01', '', '2026-12-01'),
+  ('elexon_interconnector_flows', 'argument', 'end_date', 'VARCHAR', 'yes', '', 'last settlement date; at most 7 days in all', '', '2026-12-02'),
+  ('elexon_interconnector_flows', 'column', 'interconnectorName', 'VARCHAR', '', '', 'Interconnector, with its BMRS code, e.g. Eleclink (INTELEC).', '', ''),
+  ('elexon_interconnector_flows', 'column', 'generation', 'DOUBLE', '', '', 'Average flow over the settlement period, MW: positive into Great Britain (import), negative out (export).', '', ''),
+  ('elexon_interconnector_flows', 'column', 'startTime', 'VARCHAR', '', '', 'Start of the settlement period, ISO 8601 UTC.', '', ''),
+  ('elexon_interconnector_flows', 'column', 'settlementDate', 'VARCHAR', '', '', 'Settlement date, in UK local time.', '', ''),
+  ('elexon_interconnector_flows', 'column', 'settlementPeriod', 'BIGINT', '', '', 'Half-hour of the settlement date, from 1 (00:00 to 00:30 UK local time).', '', ''),
+  ('elexon_interconnector_flows', 'column', 'publishTime', 'VARCHAR', '', '', 'When the value was published, ISO 8601 UTC.', '', ''),
+  ('elexon_generation_by_fuel', 'argument', 'start_date', 'VARCHAR', 'yes', '', 'first settlement date, e.g. 2026-12-01', '', '2026-12-01'),
+  ('elexon_generation_by_fuel', 'argument', 'end_date', 'VARCHAR', 'yes', '', 'last settlement date; at most 7 days in all', '', '2026-12-02'),
+  ('elexon_generation_by_fuel', 'column', 'fuelType', 'VARCHAR', '', '', 'Fuel type, e.g. CCGT (combined-cycle gas), OCGT (open-cycle gas), NUCLEAR, WIND, NPSHYD (hydro, not pumped storage), PS (pumped storage); INT* codes are interconnectors.', '', ''),
+  ('elexon_generation_by_fuel', 'column', 'generation', 'DOUBLE', '', '', 'Average output over the settlement period, MW.', '', ''),
+  ('elexon_generation_by_fuel', 'column', 'startTime', 'VARCHAR', '', '', 'Start of the settlement period, ISO 8601 UTC.', '', ''),
+  ('elexon_generation_by_fuel', 'column', 'settlementDate', 'VARCHAR', '', '', 'Settlement date, in UK local time.', '', ''),
+  ('elexon_generation_by_fuel', 'column', 'settlementPeriod', 'BIGINT', '', '', 'Half-hour of the settlement date, from 1 (00:00 to 00:30 UK local time).', '', ''),
+  ('elexon_generation_by_fuel', 'column', 'publishTime', 'VARCHAR', '', '', 'When the value was published, ISO 8601 UTC.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Area', 'VARCHAR', '', '', 'Country, economy or region.', '', ''),
+  ('ember_electricity_yearly', 'column', 'ISO 3 code', 'VARCHAR', '', '', 'ISO 3166 alpha-3 country code; NULL for regions.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Year', 'INTEGER', '', '', 'Calendar year.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Area type', 'VARCHAR', '', '', 'Whether the area is a country or economy, or a region.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Electricity source', 'VARCHAR', '', '', 'Fuel or group of fuels, or Demand, Net imports and Total generation.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Is aggregated source', 'BOOLEAN', '', '', 'Whether the source is a total of other sources.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Generation (TWh)', 'DOUBLE', '', '', 'Electricity generated (or demand, or net imports), TWh.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Generation YoY change (TWh)', 'DOUBLE', '', '', 'Change since the year before, TWh.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Generation YoY change (%)', 'DOUBLE', '', '', 'Change since the year before, %.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Share of generation (%)', 'DOUBLE', '', '', 'Share of the area''s total generation, %.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Share of generation YoY change (% points)', 'DOUBLE', '', '', 'Change in the share since the year before, percentage points.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Capacity (GW)', 'DOUBLE', '', '', 'Installed capacity, GW.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Emissions (MtCO2e)', 'DOUBLE', '', '', 'Lifecycle emissions of the generation, million tonnes of CO2 equivalent.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Emissions YoY change (MtCO2e)', 'DOUBLE', '', '', 'Change in emissions since the year before, million tonnes of CO2 equivalent.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Emissions YoY change (%)', 'DOUBLE', '', '', 'Change in emissions since the year before, %.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Share of emissions (%)', 'DOUBLE', '', '', 'Share of the area''s power sector emissions, %.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Emissions intensity (gCO2e/kWh)', 'DOUBLE', '', '', 'Emissions per unit of electricity generated, gCO2e/kWh.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Continent', 'VARCHAR', '', '', 'Continent.', '', ''),
+  ('ember_electricity_yearly', 'column', 'Ember region', 'VARCHAR', '', '', 'Region in Ember''s grouping.', '', ''),
+  ('ember_electricity_yearly', 'column', 'EU member', 'BOOLEAN', '', '', 'Member of the European Union.', '', ''),
+  ('ember_electricity_yearly', 'column', 'OECD member', 'BOOLEAN', '', '', 'Member of the OECD.', '', ''),
+  ('ember_electricity_yearly', 'column', 'G20 member', 'BOOLEAN', '', '', 'Member of the G20.', '', ''),
+  ('ember_electricity_yearly', 'column', 'G7 member', 'BOOLEAN', '', '', 'Member of the G7.', '', ''),
+  ('ember_electricity_yearly', 'column', 'ASEAN member', 'BOOLEAN', '', '', 'Member of ASEAN.', '', ''),
+  ('entsog_operational_data', 'argument', 'start_date', 'VARCHAR', 'yes', '', 'first gas day, e.g. 2026-12-01', '', '2026-12-01'),
+  ('entsog_operational_data', 'argument', 'end_date', 'VARCHAR', 'yes', '', 'last gas day, e.g. 2026-12-07', '', '2026-12-07'),
+  ('entsog_operational_data', 'argument', 'indicator', 'VARCHAR', 'no', 'Physical Flow', 'what to read, e.g. Physical Flow, Nomination, Renomination, Allocation, GCV, Firm Technical, Firm Booked, Firm Available', '', 'Physical Flow'),
+  ('entsog_operational_data', 'argument', 'period_type', 'VARCHAR', 'no', 'day', 'one row per gas day or per hour', 'one of [''day'', ''hour'']', ''),
+  ('entsog_operational_data', 'argument', 'operator', 'VARCHAR', 'no', '', 'operator key, e.g. DE-TSO-0001', '', 'DE-TSO-0001'),
+  ('entsog_operational_data', 'argument', 'point', 'VARCHAR', 'no', '', 'point key, e.g. ITP-00008', '', 'ITP-00008'),
+  ('entsog_operational_data', 'argument', 'direction', 'VARCHAR', 'no', '', 'entry into or exit from the operator''s network', 'one of [''entry'', ''exit'']', ''),
+  ('entsog_operational_data', 'column', 'id', 'VARCHAR', '', '', 'Record id.', '', ''),
+  ('entsog_operational_data', 'column', 'indicator', 'VARCHAR', '', '', 'What the value measures, e.g. Physical Flow.', '', ''),
+  ('entsog_operational_data', 'column', 'periodType', 'VARCHAR', '', '', 'Length of the period: day or hour.', '', ''),
+  )__opendata__"
+    R"__opendata__(('entsog_operational_data', 'column', 'periodFrom', 'VARCHAR', '', '', 'Start of the period, ISO 8601 with offset. A gas day starts at 06:00 CET.', '', ''),
+  ('entsog_operational_data', 'column', 'periodTo', 'VARCHAR', '', '', 'End of the period, ISO 8601 with offset.', '', ''),
+  ('entsog_operational_data', 'column', 'operatorKey', 'VARCHAR', '', '', 'Key of the transmission system, storage or LNG operator that reports the value.', '', ''),
+  ('entsog_operational_data', 'column', 'operatorLabel', 'VARCHAR', '', '', 'Name of the operator.', '', ''),
+  ('entsog_operational_data', 'column', 'tsoEicCode', 'VARCHAR', '', '', 'Energy Identification Code (EIC) of the operator.', '', ''),
+  ('entsog_operational_data', 'column', 'pointKey', 'VARCHAR', '', '', 'Key of the network point.', '', ''),
+  ('entsog_operational_data', 'column', 'pointLabel', 'VARCHAR', '', '', 'Name of the network point.', '', ''),
+  ('entsog_operational_data', 'column', 'tsoItemIdentifier', 'VARCHAR', '', '', 'EIC of the point, as the operator reports it.', '', ''),
+  ('entsog_operational_data', 'column', 'pointType', 'VARCHAR', '', '', 'Type of the network point.', '', ''),
+  ('entsog_operational_data', 'column', 'directionKey', 'VARCHAR', '', '', 'entry: gas enters the operator''s network; exit: gas leaves it.', '', ''),
+  ('entsog_operational_data', 'column', 'value', 'DOUBLE', '', '', 'The value, in the unit of the unit column. NULL when not reported.', '', ''),
+  ('entsog_operational_data', 'column', 'unit', 'VARCHAR', '', '', 'Unit of the value, e.g. kWh/d.', '', ''),
+  ('entsog_operational_data', 'column', 'flowStatus', 'VARCHAR', '', '', 'Whether the value is provisional or confirmed.', '', ''),
+  ('entsog_operational_data', 'column', 'capacityType', 'VARCHAR', '', '', 'Type of capacity, for capacity indicators.', '', ''),
+  ('entsog_operational_data', 'column', 'isCamRelevant', 'BOOLEAN', '', '', 'Whether the EU capacity allocation rules (CAM network code) apply to the point.', '', ''),
+  ('entsog_operational_data', 'column', 'isCmpRelevant', 'BOOLEAN', '', '', 'Whether the EU congestion management procedures (CMP) apply to the point.', '', ''),
+  ('entsog_operational_data', 'column', 'itemRemarks', 'VARCHAR', '', '', 'The operator''s remarks on the point.', '', ''),
+  ('entsog_operational_data', 'column', 'generalRemarks', 'VARCHAR', '', '', 'The operator''s general remarks.', '', ''),
+  ('entsog_operational_data', 'column', 'lastUpdateDateTime', 'VARCHAR', '', '', 'When the record was last updated, ISO 8601.', '', ''),
+  ('entsog_interconnections', 'column', 'id', 'VARCHAR', '', '', 'Record id.', '', ''),
+  ('entsog_interconnections', 'column', 'pointKey', 'VARCHAR', '', '', 'Key of the network point (pointKey of the operational data).', '', ''),
+  ('entsog_interconnections', 'column', 'pointLabel', 'VARCHAR', '', '', 'Name of the network point.', '', ''),
+  ('entsog_interconnections', 'column', 'fromCountryKey', 'VARCHAR', '', '', 'ISO 3166 alpha-2 code of the country the gas leaves.', '', ''),
+  ('entsog_interconnections', 'column', 'fromCountryLabel', 'VARCHAR', '', '', 'Country the gas leaves.', '', ''),
+  ('entsog_interconnections', 'column', 'fromBzLabel', 'VARCHAR', '', '', 'Balancing zone the gas leaves.', '', ''),
+  ('entsog_interconnections', 'column', 'fromSystemLabel', 'VARCHAR', '', '', 'System the gas leaves.', '', ''),
+  ('entsog_interconnections', 'column', 'fromInfrastructureTypeLabel', 'VARCHAR', '', '', 'Kind of infrastructure the gas leaves, e.g. Transmission.', '', ''),
+  ('entsog_interconnections', 'column', 'fromOperatorKey', 'VARCHAR', '', '', 'Key of the operator on the leaving side.', '', ''),
+  ('entsog_interconnections', 'column', 'fromOperatorLabel', 'VARCHAR', '', '', 'Operator on the leaving side.', '', ''),
+  ('entsog_interconnections', 'column', 'fromDirectionKey', 'VARCHAR', '', '', 'Direction at the leaving operator: entry or exit.', '', ''),
+  ('entsog_interconnections', 'column', 'toCountryKey', 'VARCHAR', '', '', 'ISO 3166 alpha-2 code of the country the gas enters.', '', ''),
+  ('entsog_interconnections', 'column', 'toCountryLabel', 'VARCHAR', '', '', 'Country the gas enters.', '', ''),
+  ('entsog_interconnections', 'column', 'toBzLabel', 'VARCHAR', '', '', 'Balancing zone the gas enters.', '', ''),
+  ('entsog_interconnections', 'column', 'toSystemLabel', 'VARCHAR', '', '', 'System the gas enters.', '', ''),
+  ('entsog_interconnections', 'column', 'toInfrastructureTypeLabel', 'VARCHAR', '', '', 'Kind of infrastructure the gas enters, e.g. Transmission, Storage.', '', ''),
+  ('entsog_interconnections', 'column', 'toOperatorKey', 'VARCHAR', '', '', 'Key of the operator on the receiving side.', '', ''),
+  ('entsog_interconnections', 'column', 'toOperatorLabel', 'VARCHAR', '', '', 'Operator on the receiving side.', '', ''),
+  ('entsog_interconnections', 'column', 'toDirectionKey', 'VARCHAR', '', '', 'Direction at the receiving operator: entry or exit.', '', ''),
+  ('entsog_interconnections', 'column', 'validFrom', 'VARCHAR', '', '', 'Start of the interconnection''s validity.', '', ''),
+  ('entsog_interconnections', 'column', 'validto', 'VARCHAR', '', '', 'End of the interconnection''s validity.', '', ''),
+  ('entsog_interconnections', 'column', 'isInvalid', 'BOOLEAN', '', '', 'Whether the interconnection is no longer valid.', '', ''),
+  ('epoch_data_centers', 'column', 'Name', 'VARCHAR', '', '', 'Name of the data center.', '', ''),
+  ('epoch_data_centers', 'column', 'Current H100 equivalents', 'DOUBLE', '', '', 'Computing capacity today, as a number of NVIDIA H100 chips of the same performance.', '', ''),
+  ('epoch_data_centers', 'column', 'Current power (MW)', 'DOUBLE', '', '', 'Facility power capacity today, MW.', '', ''),
+  ('epoch_data_centers', 'column', 'Current total capital cost (2025 USD billions)', 'DOUBLE', '', '', 'Capital cost so far, billions of 2025 US dollars.', '', ''),
+  ('epoch_data_centers', 'column', 'Owner', 'VARCHAR', '', '', 'Who owns the data center.', '', ''),
+  ('epoch_data_centers', 'column', 'Users', 'VARCHAR', '', '', 'Who uses its computing capacity.', '', ''),
+  ('epoch_data_centers', 'column', 'Project', 'VARCHAR', '', '', 'Project the data center belongs to.', '', ''),
+  ('epoch_data_centers', 'column', 'Current chip types', 'VARCHAR', '', '', 'AI chips in operation today.', '', ''),
+  ('epoch_data_centers', 'column', 'All chip types', 'VARCHAR', '', '', 'AI chips in operation or planned.', '', ''),
+  ('epoch_data_centers', 'column', 'Investors', 'VARCHAR', '', '', 'Who finances it.', '', ''),
+  ('epoch_data_centers', 'column', 'Construction companies', 'VARCHAR', '', '', 'Who builds it.', '', ''),
+  ('epoch_data_centers', 'column', 'Energy companies', 'VARCHAR', '', '', 'Who supplies its power or power equipment.', '', ''),
+  ('epoch_data_centers', 'column', 'Country', 'VARCHAR', '', '', 'Country.', '', ''),
+  ('epoch_data_centers', 'column', 'Address', 'VARCHAR', '', '', 'Street address or location.', '', ''),
+  ('epoch_data_centers', 'column', 'Selected Sources', 'VARCHAR', '', '', 'Sources, as Markdown links.', '', ''),
+  ('epoch_data_centers', 'column', 'Calculations sheet', 'VARCHAR', '', '', 'Link to the calculations behind the estimates.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Data center', 'VARCHAR', '', '', 'Name of the data center (Name of epoch_data_centers).', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Date', 'DATE', '', '', 'Date of the observation, or of the planned stage.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Construction status', 'VARCHAR', '', '', 'What is built or under way at that date.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Buildings operational', 'DOUBLE', '', '', 'Buildings in operation.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'IT power (MW)', 'DOUBLE', '', '', 'Power capacity of the computing equipment, MW.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Power (MW)', 'DOUBLE', '', '', 'Facility)__opendata__"
+    R"__opendata__( power capacity, cooling and other overheads included, MW.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'H100 equivalents', 'DOUBLE', '', '', 'Computing capacity, as a number of NVIDIA H100 chips of the same performance.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Performance (8-bit OP/s)', 'DOUBLE', '', '', 'Computing capacity, 8-bit operations per second.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Total capital cost (2025 USD billions)', 'DOUBLE', '', '', 'Capital cost up to that date, billions of 2025 US dollars.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Compute cost (2025 USD billions)', 'DOUBLE', '', '', 'Part of the capital cost spent on computing equipment.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Construction cost (2025 USD billions)', 'DOUBLE', '', '', 'Part of the capital cost spent on construction.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Annual operating cost (2025 USD billions)', 'DOUBLE', '', '', 'Operating cost per year, billions of 2025 US dollars.', '', ''),
+  ('epoch_data_center_timelines', 'column', 'Water use (MGD)', 'DOUBLE', '', '', 'Water use, million US gallons a day.', '', ''),
   ('fema_flood_zones', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, e.g. -90.35,32.20,-90.05,32.45, or a GEOMETRY whose bounding box is used', '', ''),
   ('fema_flood_zones', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause. Use A = ''x'' OR A = ''y'', never IN (...): FEMA''s firewall resets IN lists', '', 'SFHA_TF = ''T''; FLD_ZONE = ''A'' OR FLD_ZONE = ''AE'''),
   ('fema_flood_zones', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request; must not exceed the layer''s maxRecordCount', '', ''),
@@ -3115,8 +3877,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_transmission_lines', 'column', 'ID', 'VARCHAR', '', '', '', '', ''),
   ('hifld_transmission_lines', 'column', 'INFERRED', 'VARCHAR', '', '', '', '', ''),
   ('hifld_transmission_lines', 'column', 'NAICS_CODE', 'VARCHAR', '', '', 'NAICS industry code; 221121 (electric bulk power transmission and control) for every line.', '', ''),
-  ('hifld_transmission_lines', 'column', 'NAICS_DESC', 'VA)__opendata__"
-    R"__opendata__(RCHAR', '', '', 'NAICS industry description matching NAICS_CODE.', '', ''),
+  ('hifld_transmission_lines', 'column', 'NAICS_DESC', 'VARCHAR', '', '', 'NAICS industry description matching NAICS_CODE.', '', ''),
   ('hifld_transmission_lines', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('hifld_transmission_lines', 'column', 'OWNER', 'VARCHAR', '', '', 'owner', '', ''),
   ('hifld_transmission_lines', 'column', 'SOURCE', 'VARCHAR', '', '', 'Source the record''s attributes were taken from (agency, document or URL).', '', ''),
@@ -3155,7 +3916,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_antenna_structures', 'column', 'LonMin', 'DOUBLE', '', '', 'Longitude minutes of the structure.', '', ''),
   ('hifld_antenna_structures', 'column', 'LonSec', 'DOUBLE', '', '', 'Longitude seconds of the structure.', '', ''),
   ('hifld_antenna_structures', 'column', 'RegNum', 'BIGINT', '', '', 'ASR registration number', '', ''),
-  ('hifld_antenna_structures', 'column', 'StatusCode', 'VARCHAR', '', '', 'registration status', '', ''),
+  )__opendata__"
+    R"__opendata__(('hifld_antenna_structures', 'column', 'StatusCode', 'VARCHAR', '', '', 'registration status', '', ''),
   ('hifld_antenna_structures', 'column', 'Strucht', 'DOUBLE', '', '', 'structure height, m', '', ''),
   ('hifld_antenna_structures', 'column', 'UniqSysID', 'BIGINT', '', '', 'FCC Unique System Identifier of the ASR registration; joins to the FCC ULS tower files.', '', ''),
   ('hifld_antenna_structures', 'column', 'latdec', 'DOUBLE', '', '', 'Latitude in decimal degrees (negative = south).', '', ''),
@@ -3180,8 +3942,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_cellular_towers', 'column', 'LonDeg', 'BIGINT', '', '', 'Longitude degrees of the location.', '', ''),
   ('hifld_cellular_towers', 'column', 'LonDir', 'VARCHAR', '', '', 'Longitude direction: W or E.', '', ''),
   ('hifld_cellular_towers', 'column', 'LonMin', 'BIGINT', '', '', 'Longitude minutes of the location.', '', ''),
-  ('hifld_cellular_towers', 'column', 'LonSec', 'DOUBLE', '', '', 'Longitude seconds of the l)__opendata__"
-    R"__opendata__(ocation.', '', ''),
+  ('hifld_cellular_towers', 'column', 'LonSec', 'DOUBLE', '', '', 'Longitude seconds of the location.', '', ''),
   ('hifld_cellular_towers', 'column', 'Nepa', 'VARCHAR', '', '', 'ULS NEPA flag for the location: Y or N; empty when not given.', '', ''),
   ('hifld_cellular_towers', 'column', 'QZone', 'VARCHAR', '', '', 'ULS quiet zone field of the antenna location record.', '', ''),
   ('hifld_cellular_towers', 'column', 'StrucType', 'VARCHAR', '', '', 'structure type', '', ''),
@@ -3222,7 +3983,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_hospitals', 'column', 'TYPE', 'VARCHAR', '', '', 'hospital type', '', ''),
   ('hifld_hospitals', 'column', 'VAL_DATE', 'BIGINT', '', '', 'Date the record''s review (validation) step took place.', '', ''),
   ('hifld_hospitals', 'column', 'VAL_METHOD', 'VARCHAR', '', '', 'How the record''s location was validated: IMAGERY, IMAGERY/OTHER, GEOCODE, OTHER, or UNVERIFIED.', '', ''),
-  ('hifld_hospitals', 'column', 'WEBSITE', 'VARCHAR', '', '', 'Hospital website URL. NOT AVAILABLE when missing.', '', ''),
+  ('hifld_hospitals', 'column', 'WEBSITE', 'VARCHAR', '', '', 'Hospital website URL. NOT A)__opendata__"
+    R"__opendata__(VAILABLE when missing.', '', ''),
   ('hifld_hospitals', 'column', 'ZIP', 'VARCHAR', '', '', '5-digit ZIP code.', '', ''),
   ('hifld_hospitals', 'column', 'ZIP4', 'VARCHAR', '', '', 'ZIP+4 extension. NOT AVAILABLE when missing.', '', ''),
   ('hifld_hospitals', 'column', 'geometry', 'GEOMETRY', '', '', 'EPSG:4326', '', ''),
@@ -3250,8 +4012,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_ems_stations', 'column', 'SOURCE_DATASETID', 'VARCHAR', '', '', '', '', ''),
   ('hifld_ems_stations', 'column', 'SOURCE_FEATUREID', 'VARCHAR', '', '', '', '', ''),
   ('hifld_ems_stations', 'column', 'SOURCE_ORIGINATOR', 'VARCHAR', '', '', 'Organization that supplied the record, e.g. U.S. Geological Survey.', '', ''),
-  ('hifld_ems_stations', 'column', 'STATE', 'VARCHAR', '', '', )__opendata__"
-    R"__opendata__('State of the station address.', '', ''),
+  ('hifld_ems_stations', 'column', 'STATE', 'VARCHAR', '', '', 'State of the station address.', '', ''),
   ('hifld_ems_stations', 'column', 'ZIPCODE', 'VARCHAR', '', '', 'ZIP code of the station address.', '', ''),
   ('hifld_ems_stations', 'column', 'geometry', 'GEOMETRY', '', '', 'EPSG:4326', '', ''),
   ('hifld_electric_retail_territories', 'argument', 'bbox', 'VARCHAR', 'no', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used; NULL reads everything', '', '-90.4,32.2,-90.0,32.5'),
@@ -3292,7 +4053,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hifld_electric_retail_territories', 'column', 'YEAR', 'VARCHAR', '', '', '', '', ''),
   ('hifld_electric_retail_territories', 'column', 'ZIP', 'VARCHAR', '', '', 'ZIP code of the utility''s address.', '', ''),
   ('hifld_electric_retail_territories', 'column', 'geometry', 'GEOMETRY', '', '', 'EPSG:4326', '', ''),
-  ('hud_lihtc', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-95.6,29.6,-95.2,29.9'),
+  ('hud_lihtc', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,)__opendata__"
+    R"__opendata__(east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-95.6,29.6,-95.2,29.9'),
   ('hud_lihtc', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('hud_lihtc', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),
   ('hud_lihtc', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
@@ -3320,8 +4082,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_lihtc', 'column', 'N_3BR', 'BIGINT', '', '', 'Number of 3 bedroom units', '', ''),
   ('hud_lihtc', 'column', 'N_4BR', 'BIGINT', '', '', 'Number of 4 bedroom units', '', ''),
   ('hud_lihtc', 'column', 'INC_CEIL', 'VARCHAR', '', '', 'Elected rent/income ceiling for low income units', '', ''),
-  ('hud_lihtc', 'column', 'LOW_CEIL', 'VARCHAR', '', '', 'Units set aside with rents lower than el)__opendata__"
-    R"__opendata__(ected rent/income ceiling', '', ''),
+  ('hud_lihtc', 'column', 'LOW_CEIL', 'VARCHAR', '', '', 'Units set aside with rents lower than elected rent/income ceiling', '', ''),
   ('hud_lihtc', 'column', 'CEILUNIT', 'BIGINT', '', '', 'Number of units set aside with rents lower than elected rent/income ceiling', '', ''),
   ('hud_lihtc', 'column', 'YR_PIS', 'VARCHAR', '', '', 'Year placed in service', '', ''),
   ('hud_lihtc', 'column', 'YR_ALLOC', 'VARCHAR', '', '', 'Allocation year', '', ''),
@@ -3363,7 +4124,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_lihtc', 'column', 'STATE2KX', 'VARCHAR', '', '', 'Census 2010 FIPS State Code', '', ''),
   ('hud_lihtc', 'column', 'CNTY_NM2KX', 'VARCHAR', '', '', '', '', ''),
   ('hud_lihtc', 'column', 'CNTY2KX', 'VARCHAR', '', '', 'Census 2010 FIPS County Code', '', ''),
-  ('hud_lihtc', 'column', 'TRACT2KX', 'VARCHAR', '', '', 'Census 2010 Tract', '', ''),
+  ('hud_lihtc', 'column', 'TRACT2KX', 'VARCHAR', '', '', 'Census 2)__opendata__"
+    R"__opendata__(010 Tract', '', ''),
   ('hud_lihtc', 'column', 'BG2KX', 'VARCHAR', '', '', 'Census 2010 Block Group', '', ''),
   ('hud_lihtc', 'column', 'BLOCK2KX', 'VARCHAR', '', '', 'Census 2010 Block ID', '', ''),
   ('hud_lihtc', 'column', 'CURCNTY_NM', 'VARCHAR', '', '', 'Current FIPS County Name', '', ''),
@@ -3395,8 +4157,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_lihtc', 'column', 'STD_ZIP11', 'VARCHAR', '', '', 'Postnet Bar Code', '', ''),
   ('hud_lihtc', 'column', 'ADDR_TYPE', 'VARCHAR', '', '', 'USPS Address Type "" - no match, "S" - House/Street match, "H" - Highrise, "P" - PO Box, "G" - General Delivery, "R" - Rural Route/Highway Contract', '', ''),
   ('hud_lihtc', 'column', 'APT_NO', 'VARCHAR', '', '', '', '', ''),
-  ('hud_lihtc', 'column)__opendata__"
-    R"__opendata__(', 'APT_TYPE', 'VARCHAR', '', '', 'Apartment Type; Contains the secondary address type abbreviation (Apt = Apartment, Ste = Suite, # = Apartment, RM = Room, FL = Floor, etc..)', '', ''),
+  ('hud_lihtc', 'column', 'APT_TYPE', 'VARCHAR', '', '', 'Apartment Type; Contains the secondary address type abbreviation (Apt = Apartment, Ste = Suite, # = Apartment, RM = Room, FL = Floor, etc..)', '', ''),
   ('hud_lihtc', 'column', 'C1PGRC', 'VARCHAR', '', '', 'General Return Code', '', ''),
   ('hud_lihtc', 'column', 'C1PPRB', 'VARCHAR', '', '', 'Address Match Probability', '', ''),
   ('hud_lihtc', 'column', 'C1PDRC', 'VARCHAR', '', '', 'Directional Return Code', '', ''),
@@ -3432,7 +4193,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'BUILDING_NAME', 'VARCHAR', '', '', 'The name of the building.', '', ''),
   ('hud_public_housing', 'column', 'BUILDING_NUMBER', 'VARCHAR', '', '', 'A number, which uniquely identifies the building.', '', ''),
   ('hud_public_housing', 'column', 'BUILDING_TYPE_CODE', 'VARCHAR', '', '', 'A code uniquely identifying the type of building structure and includes ES (Elevator Structure), NDS (Non Dwelling Structure), RW, SD, SF, WU and MX (Mixed Type).', '', ''),
-  ('hud_public_housing', 'column', 'BUILDING_STATUS_TYPE_CODE', 'VARCHAR', '', '', 'A code, which uniquely identifies the status of a building entrance. The different building_status_type_codes include (“DDAPRD” – Demo/Dispo Approved "DDDRFT" – Demo/Dispo Draft "DDPROP" – Demo/Dispo Proposed "INAPCP" – Initial Approval Completed "INUPLD" – Initial Upload "RMI" – Removed from Inven…', '', ''),
+  ('hud_public_housing', 'column', 'BUILDING_STATUS_TYPE_CODE', 'VARCHAR', '', '', 'A code, which uniquely identifies the status of a building entrance. The different building_status_type_codes include (“DDAPRD” – Demo/Dispo Approved "DDDRFT" – Demo/Dispo Draft "DDPROP" – Demo/Dispo Proposed "INAPCP" – Initial Approval C)__opendata__"
+    R"__opendata__(ompleted "INUPLD" – Initial Upload "RMI" – Removed from Inven…', '', ''),
   ('hud_public_housing', 'column', 'NATIONAL_BLDG_ID', 'VARCHAR', '', '', 'A unique ID assigned to each building.', '', ''),
   ('hud_public_housing', 'column', 'CONSTRUCT_DATE', 'BIGINT', '', '', 'Construction Date of Building', '', ''),
   ('hud_public_housing', 'column', 'DOFA_ACTUAL_DT', 'BIGINT', '', '', 'Actual date the physical development reached the Date of Full Availability (DOFA).', '', ''),
@@ -3449,8 +4211,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'PEOPLE_PER_UNIT', 'DOUBLE', '', '', 'Average size of household (with decimal point and place, e.g., 2.5). (Excludes zerovalues and missing values.)', '', ''),
   ('hud_public_housing', 'column', 'PEOPLE_TOTAL', 'BIGINT', '', '', 'Total number of people (shown in thousands).', '', ''),
   ('hud_public_housing', 'column', 'RENT_PER_MONTH', 'BIGINT', '', '', 'Average gross household contribution towards rent per month (includes payment toward rent and utilities). (Excludes zero values and missing values.)', '', ''),
-  ('hud_public_housing', 'column', 'SPENDING_PER_MONTH', 'BIGINT', '', '', 'Average federal spending per unit per month (not fully comparable across programs). For public housing, sum of t)__opendata__"
-    R"__opendata__(he operating subsidy and capital improvement cost is divided by the total number of occupied units (such spending data is available at the PHA level only). For tenant-based Section 8, Sec…', '', ''),
+  ('hud_public_housing', 'column', 'SPENDING_PER_MONTH', 'BIGINT', '', '', 'Average federal spending per unit per month (not fully comparable across programs). For public housing, sum of the operating subsidy and capital improvement cost is divided by the total number of occupied units (such spending data is available at the PHA level only). For tenant-based Section 8, Sec…', '', ''),
   ('hud_public_housing', 'column', 'SPENDING_PER_MONTH_PREV_YR', 'BIGINT', '', '', 'Previous Year Spending per Month', '', ''),
   ('hud_public_housing', 'column', 'HH_INCOME', 'BIGINT', '', '', 'Average total household income per year (shown in thousands of dollars per year with decimal point). (Numerator includes zero income but excludes missing income; denominator includes all households.)', '', ''),
   ('hud_public_housing', 'column', 'PERSON_INCOME', 'BIGINT', '', '', 'Average household income per person per year (shown in thousands of dollars per year with decimal point). (Numerator includes zero income but excludes missing income; denominator includes all members of households.)', '', ''),
@@ -3477,7 +4238,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'PCT_AGE51_61', 'DOUBLE', '', '', '% 51 to 61 years: household head or spouse (whoever is older).', '', ''),
   ('hud_public_housing', 'column', 'PCT_AGE62PLUS', 'DOUBLE', '', '', '% age 62 and older.', '', ''),
   ('hud_public_housing', 'column', 'PCT_AGE85PLUS', 'DOUBLE', '', '', '% age 85 and older.', '', ''),
-  ('hud_public_housing', 'column', 'PCT_MINORITY', 'DOUBLE', '', '', '% Minority. Percent of reported households that are designated as minority', '', ''),
+  ('hud_public_housing', 'column', 'PCT_MINORITY', 'DOUBL)__opendata__"
+    R"__opendata__(E', '', '', '% Minority. Percent of reported households that are designated as minority', '', ''),
   ('hud_public_housing', 'column', 'PCT_BLACK', 'DOUBLE', '', '', '% Black, non-Hispanic. Percent of reported households who are black and non-Hispanic', '', ''),
   ('hud_public_housing', 'column', 'PCT_NATIVE_AMERICAN', 'DOUBLE', '', '', '% Native American, non-Hispanic. Percent of reported households who are Native Amercican and non-Hispanic', '', ''),
   ('hud_public_housing', 'column', 'PCT_ASIAN', 'DOUBLE', '', '', '% Asian or Pacific Islander, non-Hispanic. Percent of reported households who are Asian and non-Hispanic', '', ''),
@@ -3495,8 +4257,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'TPCT_OWNSFD', 'DOUBLE', '', '', '% of households who are owner-occupants of single-family detached homes in the census tract that surrounds the project.', '', ''),
   ('hud_public_housing', 'column', 'CHLDRN_MBR_CNT', 'BIGINT', '', '', 'Total Number of Children', '', ''),
   ('hud_public_housing', 'column', 'ELDLY_PRCNT', 'DOUBLE', '', '', '% of household members age 62 or older', '', ''),
-  ('hud_public_housing', 'column', 'PCT_DISABLED_LT62_ALL', 'DOUBLE', '', '', '% o)__opendata__"
-    R"__opendata__(f all household members below age 62 with a disability', '', ''),
+  ('hud_public_housing', 'column', 'PCT_DISABLED_LT62_ALL', 'DOUBLE', '', '', '% of all household members below age 62 with a disability', '', ''),
   ('hud_public_housing', 'column', 'PCT_LT80_MEDIAN', 'DOUBLE', '', '', '% of households with income below 80% of local area median family income, as defined by HUD, adjusted for household size', '', ''),
   ('hud_public_housing', 'column', 'MEDIAN_INC_AMNT', 'BIGINT', '', '', 'Median of Total Annual Income for the households served', '', ''),
   ('hud_public_housing', 'column', 'STATE2KX', 'VARCHAR', '', '', 'Census 2010 FIPS State Code', '', ''),
@@ -3540,7 +4301,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'STD_ZIP11', 'VARCHAR', '', '', 'Postnet Bar Code', '', ''),
   ('hud_public_housing', 'column', 'ADDR_TYPE', 'VARCHAR', '', '', 'USPS Address Type "" - no match, "S" - House/Street match, "H" - Highrise, "P" - PO Box, "G" - General Delivery, "R" - Rural Route/Highway Contract', '', ''),
   ('hud_public_housing', 'column', 'APT_NO', 'VARCHAR', '', '', 'Apartment Number', '', ''),
-  ('hud_public_housing', 'column', 'APT_TYPE', 'VARCHAR', '', '', 'Apartment Type; Contains the secondary address type abbreviation (Apt = Apartment, Ste = Suite, # = Apartment, RM = Room, FL = Floor, etc..)', '', ''),
+  ('hud_public_housing', 'column', 'APT_TYPE', 'VARCHA)__opendata__"
+    R"__opendata__(R', '', '', 'Apartment Type; Contains the secondary address type abbreviation (Apt = Apartment, Ste = Suite, # = Apartment, RM = Room, FL = Floor, etc..)', '', ''),
   ('hud_public_housing', 'column', 'C1PGRC', 'VARCHAR', '', '', 'General Return Code', '', ''),
   ('hud_public_housing', 'column', 'C1PPRB', 'VARCHAR', '', '', 'Address Match Probability', '', ''),
   ('hud_public_housing', 'column', 'C1PDRC', 'VARCHAR', '', '', 'Directional Return Code', '', ''),
@@ -3564,8 +4326,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'LAST_UPDT_DTTM', 'BIGINT', '', '', 'Not Defined in codebook', '', ''),
   ('hud_public_housing', 'column', 'ANNL_EXPNS_AMNT', 'DOUBLE', '', '', 'Annual Expenditure amount for the current Fiscal year', '', ''),
   ('hud_public_housing', 'column', 'ANNL_EXPNS_AMNT_PREV_YR', 'DOUBLE', '', '', 'Annual Expenditure amount for the previous Fiscal year', '', ''),
-  ('hud_public_housing', 'column', 'PHA_TOTAL_UNITS)__opendata__"
-    R"__opendata__(', 'BIGINT', '', '', 'Number of units under contract for federal subsidy and available for occupancy', '', ''),
+  ('hud_public_housing', 'column', 'PHA_TOTAL_UNITS', 'BIGINT', '', '', 'Number of units under contract for federal subsidy and available for occupancy', '', ''),
   ('hud_public_housing', 'column', 'DEV_BUIL_NU_ENTRANCE', 'VARCHAR', '', '', 'Concatenation of development code, building number, building number entrance with the maximum number of ACC units and high quality of address', '', ''),
   ('hud_public_housing', 'column', 'HA_PHN_NUM', 'VARCHAR', '', '', '', '', ''),
   ('hud_public_housing', 'column', 'HA_FAX_NUM', 'VARCHAR', '', '', '', '', ''),
@@ -3574,6 +4335,56 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('hud_public_housing', 'column', 'EXEC_DIR_FAX', 'VARCHAR', '', '', '', '', ''),
   ('hud_public_housing', 'column', 'EXEC_DIR_EMAIL', 'VARCHAR', '', '', '', '', ''),
   ('hud_public_housing', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPoint, EPSG:4326', '', ''),
+  ('jodi_oil_primary', 'column', 'REF_AREA', 'VARCHAR', '', '', 'ISO 3166 alpha-2 country code.', '', ''),
+  ('jodi_oil_primary', 'column', 'TIME_PERIOD', 'VARCHAR', '', '', 'Month, YYYY-MM.', '', ''),
+  ('jodi_oil_primary', 'column', 'ENERGY_PRODUCT', 'VARCHAR', '', '', 'CRUDEOIL (crude oil), NGL (natural gas liquids), OTHERCRUDE (other primary oils) or TOTCRUDE (their total).', '', ''),
+  ('jodi_oil_primary', 'column', 'FLOW_BREAKDOWN', 'VARCHAR', '', '', 'INDPROD production, OSOURCES from other sources, TOTIMPSB imports, TOTEXPSB exports, TRANSBAK products transferred or backflows, DIRECUSE direct use, STOCKCH stock change, STATDIFF statistical difference, REFINOBS refinery intake, CLOSTLV closing stocks.', '', ''),
+  ('jodi_oil_primary', 'column', 'UNIT_MEASURE', 'VARCHAR', '', '', 'Unit: KBD (thousand barrels a day), KBBL (thousand barrels), KL (thousand kilolitres), KTONS (thousand metric tons), CONVBBL (conversion factor, barrels per thousand metric tons).', '', ''),
+  ('jodi_oil_primary', 'column', 'OBS_VALUE', 'DOUBLE', '', '', 'The value. NULL when not available or not applicable to the unit.', '', ''),
+  ('jodi_oil_primary', 'column', 'ASSESSMENT_CODE', 'BIGINT', '', '', 'JODI''s assessment of the value: 1 reasonable levels of comparability, 2 consult the metadata or use with caution, 3 not assessed, 4 under verification.', '', ''),
+  ('jodi_oil_secondary', 'column', 'REF_AREA', 'VARCHAR', '', '', 'ISO 3166 alpha-2 country code.', '', ''),
+  ('jodi_oil_secondary', 'column', 'TIME_PERIOD', 'VARCHAR', '', '', 'Month, YYYY-MM.', '', ''),
+  ('jodi_oil_secondary', 'column', 'ENERGY_PRODUCT', 'VARCHAR', '', '', 'LPG, NAPHTHA, GASOLINE (motor and aviation), KEROSENE (all kerosenes), JETKERO (the part of KEROSENE that is jet fuel), GASDIES (gas/diesel oil), RESFUEL (fuel oil), ONONSPEC (other products) or TOTPRODS (total products).', '', ''),
+  ('jodi_oil_secondary', 'column', 'FLOW_BREAKDOWN', 'VARCHAR', '', '', 'REFGROUT refinery output, RECEIPTS receipts, TOTIMPSB imports, TOTEXPSB exports, PTRANSF products transferred, IPTRANSF interproduct transfers, STOCKCH stock change, STATDIFF statistical difference, TOTDEMO demand, CLOSTLV closing stocks.', '', ''),
+  ('jodi_oil_secondary', 'column', 'UNIT_MEASURE', 'VARCHAR', '', '', 'Unit: KBD (thousand barrels a day), KBBL (thousand barrels), KL (thousand kilolitres), KTONS (thousand metric tons), CONVBBL (conversion factor, barrels per thousand metric tons).', '', ''),
+  ('jodi_oil_secondary', 'column', 'OBS_VALUE', 'DOUBLE', '', '', 'The value. NULL when not available or not applicable to the unit.', '', ''),
+  ('jodi_oil_secondary', 'column', 'ASSESSMENT_CODE', 'BIGINT', '', '', 'JODI''s assessment of the value: 1 reasonable levels of comparability, 2 consult the metadata or use with caution, 3 not assessed, 4 under verification.', '', ''),
+  ('neso_generation_mix', 'argument', 'limit', 'BIGINT', 'no', '17520', 'half-hours to read, newest first (17520 is a year)', 'minimum 1, maximum 40000', ''),
+  ('neso_generation_mix', 'argument', 'offset', 'BIGINT', 'no', '', 'half-hours to skip, to read older ones', 'minimum 0', ''),
+  ('neso_generation_mix', 'column', 'DATETIME', 'VARCHAR', '', '', 'Start of the half-hour, UTC.', '', ''),
+  ('neso_generation_mix', 'column', 'GAS', 'DOUBLE', '', '', 'Generation from gas, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'COAL', 'DOUBLE', '', '', 'Generation from coal, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'NUCLEAR', 'DOUBLE', '', '', 'Generation from nuclear, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'WIND', 'DOUBLE', '', '', 'Generation from transmission-connected wind, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'WIND_EMB', 'DOUBLE', '', '', 'Generation from embedded wind (connected to distribution networks), MW.', '', ''),
+  ('neso_generation_mix', 'column', 'HYDRO', 'DOUBLE', '', '', 'Generation from hydro, MW.', '', ''),
+  ('neso)__opendata__"
+    R"__opendata__(_generation_mix', 'column', 'IMPORTS', 'DOUBLE', '', '', 'Generation from interconnector imports, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'BIOMASS', 'DOUBLE', '', '', 'Generation from biomass, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'OTHER', 'DOUBLE', '', '', 'Generation from other fuels, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'SOLAR', 'DOUBLE', '', '', 'Generation from solar, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'STORAGE', 'DOUBLE', '', '', 'Generation from storage, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'GENERATION', 'DOUBLE', '', '', 'Generation from all sources, imports and storage included, MW.', '', ''),
+  ('neso_generation_mix', 'column', 'CARBON_INTENSITY', 'DOUBLE', '', '', 'Carbon dioxide emitted per kilowatt hour of electricity consumed, gCO2/kWh.', '', ''),
+  ('neso_generation_mix', 'column', 'LOW_CARBON', 'DOUBLE', '', '', 'Generation from low-carbon sources (wind, solar, hydro, nuclear, biomass), MW.', '', ''),
+  ('neso_generation_mix', 'column', 'ZERO_CARBON', 'DOUBLE', '', '', 'Generation from zero-carbon sources (wind, solar, hydro, nuclear), MW.', '', ''),
+  ('neso_generation_mix', 'column', 'RENEWABLE', 'DOUBLE', '', '', 'Generation from renewable sources (wind, hydro, solar), MW.', '', ''),
+  ('neso_generation_mix', 'column', 'FOSSIL', 'DOUBLE', '', '', 'Generation from fossil fuels (coal, gas), MW.', '', ''),
+  ('neso_generation_mix', 'column', 'GAS_perc', 'DOUBLE', '', '', 'Share of generation from gas, %.', '', ''),
+  ('neso_generation_mix', 'column', 'COAL_perc', 'DOUBLE', '', '', 'Share of generation from coal, %.', '', ''),
+  ('neso_generation_mix', 'column', 'NUCLEAR_perc', 'DOUBLE', '', '', 'Share of generation from nuclear, %.', '', ''),
+  ('neso_generation_mix', 'column', 'WIND_perc', 'DOUBLE', '', '', 'Share of generation from transmission-connected wind, %.', '', ''),
+  ('neso_generation_mix', 'column', 'WIND_EMB_perc', 'DOUBLE', '', '', 'Share of generation from embedded wind (connected to distribution networks), %.', '', ''),
+  ('neso_generation_mix', 'column', 'HYDRO_perc', 'DOUBLE', '', '', 'Share of generation from hydro, %.', '', ''),
+  ('neso_generation_mix', 'column', 'IMPORTS_perc', 'DOUBLE', '', '', 'Share of generation from interconnector imports, %.', '', ''),
+  ('neso_generation_mix', 'column', 'BIOMASS_perc', 'DOUBLE', '', '', 'Share of generation from biomass, %.', '', ''),
+  ('neso_generation_mix', 'column', 'OTHER_perc', 'DOUBLE', '', '', 'Share of generation from other fuels, %.', '', ''),
+  ('neso_generation_mix', 'column', 'SOLAR_perc', 'DOUBLE', '', '', 'Share of generation from solar, %.', '', ''),
+  ('neso_generation_mix', 'column', 'STORAGE_perc', 'DOUBLE', '', '', 'Share of generation from storage, %.', '', ''),
+  ('neso_generation_mix', 'column', 'LOW_CARBON_perc', 'DOUBLE', '', '', 'Share of generation from low-carbon sources (wind, solar, hydro, nuclear, biomass), %.', '', ''),
+  ('neso_generation_mix', 'column', 'ZERO_CARBON_perc', 'DOUBLE', '', '', 'Share of generation from zero-carbon sources (wind, solar, hydro, nuclear), %.', '', ''),
+  ('neso_generation_mix', 'column', 'RENEWABLE_perc', 'DOUBLE', '', '', 'Share of generation from renewable sources (wind, hydro, solar), %.', '', ''),
+  ('neso_generation_mix', 'column', 'FOSSIL_perc', 'DOUBLE', '', '', 'Share of generation from fossil fuels (coal, gas), %.', '', ''),
   ('nifc_fire_incidents', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-125.0,24.0,-66.0,50.0'),
   ('nifc_fire_incidents', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('nifc_fire_incidents', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),
@@ -3599,7 +4410,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_incidents', 'column', 'FireBehaviorGeneral3', 'VARCHAR', '', '', 'More specific category further describing the general fire behavior (third of three).', '', ''),
   ('nifc_fire_incidents', 'column', 'FireCause', 'VARCHAR', '', '', 'Broad cause classification of the fire: Human, Natural, Undetermined.', '', ''),
   ('nifc_fire_incidents', 'column', 'FireCauseGeneral', 'VARCHAR', '', '', 'General cause of ignition, e.g. Arson, Debris and Open Burning, Equipment and Vehicle Use, Fireworks, Natural, Power Generation/Transmission/Distribution, Smoking, Undetermined, …', '', ''),
-  ('nifc_fire_incidents', 'column', 'FireCauseSpecific', 'VARCHAR', '', '', 'Specific cause within the general cause, indicating more precisely the agency or circumstance that started the fire (e.g. Burn Barrel, Aircraft).', '', ''),
+  ('nifc_fire_incidents', 'column', 'FireCauseSpecific', 'VARCHAR', '', '', 'Specific cause within the general cause, indicating more precisely the agency or )__opendata__"
+    R"__opendata__(circumstance that started the fire (e.g. Burn Barrel, Aircraft).', '', ''),
   ('nifc_fire_incidents', 'column', 'FireCode', 'VARCHAR', '', '', 'Interagency code used to track and compile emergency fire suppression costs for the incident.', '', ''),
   ('nifc_fire_incidents', 'column', 'FireDepartmentID', 'VARCHAR', '', '', 'U.S. Fire Administration (USFA) national fire department identifier, for departments that have no NWCG Unit ID.', '', ''),
   ('nifc_fire_incidents', 'column', 'FireDiscoveryDateTime', 'BIGINT', '', '', 'Date and time the fire was reported as discovered or confirmed to exist; may serve as the start date (ms since epoch, UTC).', '', ''),
@@ -3612,8 +4424,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_incidents', 'column', 'FSJobCode', 'VARCHAR', '', '', 'Forest Service job accounting code for the incident; usually shown as the 2-character prefix of the FireCode.', '', ''),
   ('nifc_fire_incidents', 'column', 'FSOverrideCode', 'VARCHAR', '', '', 'Forest Service override code for the incident, usually the 4-character suffix of the FireCode (e.g. 1502 when the FS assists DOI).', '', ''),
   ('nifc_fire_incidents', 'column', 'GACC', 'VARCHAR', '', '', 'Geographic Area Coordination Center at the point of origin, e.g. AICC (Alaska), EACC, GBCC, NRCC, NWCC, ONCC, OSCC, RMCC, SACC, SWCC, …', '', ''),
-  ('nifc_fire_incidents', 'column', 'ICS209ReportDateTime', 'BIGINT', '', '', 'Date and time of the latest approved ICS-209 report (ms since epoch)__opendata__"
-    R"__opendata__(, UTC).', '', ''),
+  ('nifc_fire_incidents', 'column', 'ICS209ReportDateTime', 'BIGINT', '', '', 'Date and time of the latest approved ICS-209 report (ms since epoch, UTC).', '', ''),
   ('nifc_fire_incidents', 'column', 'ICS209ReportForTimePeriodFrom', 'BIGINT', '', '', 'Start of the time period covered by the current ICS-209 submission (ms since epoch, UTC).', '', ''),
   ('nifc_fire_incidents', 'column', 'ICS209ReportForTimePeriodTo', 'BIGINT', '', '', 'End of the time period covered by the current ICS-209 submission (ms since epoch, UTC).', '', ''),
   ('nifc_fire_incidents', 'column', 'ICS209ReportStatus', 'VARCHAR', '', '', 'Version of the ICS-209 report: I = initial, U = update, F = final.', '', ''),
@@ -3644,7 +4455,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_incidents', 'column', 'POOFips', 'VARCHAR', '', '', '5-digit county FIPS code at the point of origin (2-digit state code + 3-digit county code).', '', ''),
   ('nifc_fire_incidents', 'column', 'POOJurisdictionalAgency', 'VARCHAR', '', '', 'Agency with land and resource management responsibility for the incident under federal, state or local law.', '', ''),
   ('nifc_fire_incidents', 'column', 'POOJurisdictionalUnit', 'VARCHAR', '', '', 'NWCG Unit ID of the unit with jurisdiction over the land at the point of origin.', '', ''),
-  ('nifc_fire_incidents', 'column', 'POOJurisdictionalUnitParentUnit', 'VARCHAR', '', '', 'Unit ID of the parent of the jurisdictional unit, such as a BLM State Office or USFS Regional Office.', '', ''),
+  ('nifc_fire_incidents', 'column', 'POOJurisdictionalUnitParentUnit', 'VARCHAR', '', '', 'Unit ID of the parent of the jurisdictional unit, such as a BLM State Office or USFS Regional )__opendata__"
+    R"__opendata__(Office.', '', ''),
   ('nifc_fire_incidents', 'column', 'POOLandownerCategory', 'VARCHAR', '', '', 'Deeded landowner at the point of origin, specific: USFS, BLM, NPS, FWS, BIA, DOD, State, County, City, Tribal, Private, ANC, …', '', ''),
   ('nifc_fire_incidents', 'column', 'POOLandownerKind', 'VARCHAR', '', '', 'Deeded landowner at the point of origin, broad: Federal, State, Local, Private, Sovereign, Foreign, Other.', '', ''),
   ('nifc_fire_incidents', 'column', 'POOLegalDescPrincipalMeridian', 'VARCHAR', '', '', 'Principal meridian of the PLSS legal description (section, township, range) at the point of origin.', '', ''),
@@ -3658,8 +4470,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_incidents', 'column', 'POOProtectingUnit', 'VARCHAR', '', '', 'NWCG Unit ID of the unit providing direct incident management at the point of origin, by jurisdiction, law, contract or agreement.', '', ''),
   ('nifc_fire_incidents', 'column', 'POOState', 'VARCHAR', '', '', 'State alpha code at the point of origin (e.g. US-CA).', '', ''),
   ('nifc_fire_incidents', 'column', 'PredominantFuelGroup', 'VARCHAR', '', '', 'Fuel group that best represents fire behavior in the incident area: Grass, Grass/Shrub, Shrub, Brush, Timber Understory, Timber Litter, Slash/Blow Down, Non-Burnable.', '', ''),
-  ('nifc_fire_incidents', 'column', 'PredominantFuelModel', 'VA)__opendata__"
-    R"__opendata__(RCHAR', '', '', 'Fuel model describing the fuels in most of the incident area (e.g. GS1, TL3).', '', ''),
+  ('nifc_fire_incidents', 'column', 'PredominantFuelModel', 'VARCHAR', '', '', 'Fuel model describing the fuels in most of the incident area (e.g. GS1, TL3).', '', ''),
   ('nifc_fire_incidents', 'column', 'PrimaryFuelModel', 'VARCHAR', '', '', 'Fuel model (Anderson 13, e.g. Short Grass, Chaparral, Closed Timber Litter) that best represents the primary carrier of the fire for the reporting period.', '', ''),
   ('nifc_fire_incidents', 'column', 'SecondaryFuelModel', 'VARCHAR', '', '', 'Fuel model that best represents the secondary carrier of the fire for the reporting period.', '', ''),
   ('nifc_fire_incidents', 'column', 'TotalIncidentPersonnel', 'BIGINT', '', '', 'Total number of personnel assigned, including overhead, crews, helicopter, engine and camp crew members.', '', ''),
@@ -3691,7 +4502,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'poly_DeleteThis', 'VARCHAR', '', '', 'Editing flag telling editors to remove a feature added in error: Yes, No.', '', ''),
   ('nifc_fire_perimeters', 'column', 'poly_FeatureAccess', 'VARCHAR', '', '', 'Who may view the feature: Public, Cooperators, Incident, Restricted. This service only includes Public polygons.', '', ''),
   ('nifc_fire_perimeters', 'column', 'poly_FeatureStatus', 'VARCHAR', '', '', 'Approval status of the source polygon; this service only includes Approved polygons.', '', ''),
-  ('nifc_fire_perimeters', 'column', 'poly_IsVisible', 'VARCHAR', '', '', 'Map display flag: Yes, No. This service only includes polygons set to Yes.', '', ''),
+  ('nifc_fire_perimeters', 'column', 'poly_IsVisible', 'VARCHAR', '', '', 'Map display flag: Yes, No. This service only includes polygons set to Yes.', )__opendata__"
+    R"__opendata__('', ''),
   ('nifc_fire_perimeters', 'column', 'poly_CreateDate', 'BIGINT', '', '', 'System date and time the source polygon record was created (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'poly_DateCurrent', 'BIGINT', '', '', 'System date and time the source polygon record was last edited (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'poly_PolygonDateTime', 'BIGINT', '', '', 'Date and time the polygon data was captured in the field (ms since epoch, UTC).', '', ''),
@@ -3705,8 +4517,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'attr_ADSPermissionState', 'VARCHAR', '', '', 'IRWIN authoritative-data-source permission state that decides which system may update the record: DEFAULT (CAD), ICS209, FIREREPORTING, CERTIFIED.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_CalculatedAcres', 'DOUBLE', '', '', 'Acres calculated by technical means (e.g. infrared) from the fire''s geospatial perimeter, including unburned and unburnable islands; minimum 0.1.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_ContainmentDateTime', 'BIGINT', '', '', 'Date and time the wildfire was declared contained (ms since epoch, UTC).', '', ''),
-  ('nifc_fire_perimeters', 'column', 'attr_ControlDateTime', 'BIGINT', '', '', 'Date and time the wildfire was declared under control (ms since epoch, UTC).')__opendata__"
-    R"__opendata__(, '', ''),
+  ('nifc_fire_perimeters', 'column', 'attr_ControlDateTime', 'BIGINT', '', '', 'Date and time the wildfire was declared under control (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_CreatedBySystem', 'VARCHAR', '', '', 'ArcGIS Server username of the system that created the IRWIN incident record (e.g. a CAD system, ics209, iffrs, IROC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IncidentSize', 'DOUBLE', '', '', 'Reported size of the fire in acres; minimum 0.1. Used by the service''s fall-off rules.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_DiscoveryAcres', 'DOUBLE', '', '', 'Estimated acres burning when the fire was first reported, including unburned and unburnable islands inside the perimeter.', '', ''),
@@ -3736,7 +4547,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'attr_FSOverrideCode', 'VARCHAR', '', '', 'Forest Service override code for the incident, usually the 4-character suffix of the FireCode (e.g. 1502 when the FS assists DOI).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_GACC', 'VARCHAR', '', '', 'Geographic Area Coordination Center at the point of origin, e.g. AICC (Alaska), EACC, GBCC, NRCC, NWCC, ONCC, OSCC, RMCC, SACC, SWCC, …', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_ICS209ReportDateTime', 'BIGINT', '', '', 'Date and time of the latest approved ICS-209 report (ms since epoch, UTC).', '', ''),
-  ('nifc_fire_perimeters', 'column', 'attr_ICS209RptForTimePeriodFrom', 'BIGINT', '', '', 'Start of the time period covered by the current ICS-209 submission (ms since epoch, UTC).', '', ''),
+  ('nifc_fire_perimeters', 'column', 'attr_ICS209RptForTimePeriodFrom)__opendata__"
+    R"__opendata__(', 'BIGINT', '', '', 'Start of the time period covered by the current ICS-209 submission (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_ICS209RptForTimePeriodTo', 'BIGINT', '', '', 'End of the time period covered by the current ICS-209 submission (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_ICS209ReportStatus', 'VARCHAR', '', '', 'Version of the ICS-209 report: I = initial, U = update, F = final.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IncidentManagementOrg', 'VARCHAR', '', '', 'Incident management organization assigned: Type 1/2/3 Team, Complex Incident Management Team, Type 3/4/5 IC, Area Command, NIMO, …; null if no team is assigned.', '', ''),
@@ -3749,8 +4561,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'attr_InitialResponseAcres', 'DOUBLE', '', '', 'Estimated acres burning when the incident commander arrived and did the initial size-up; minimum 0.1.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_InitialResponseDateTime', 'BIGINT', '', '', 'Date and time of the initial response, when the incident commander arrived and did the initial size-up (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IrwinID', 'VARCHAR', '', '', 'Unique identifier of the incident record in IRWIN (Integrated Reporting of Wildland Fire Information).', '', ''),
-  ('nifc_fire_perimeters', 'column', 'attr_IsFireCauseInvestigated', 'BIGINT', '', '', 'Whether)__opendata__"
-    R"__opendata__( an investigation to determine the fire''s cause is underway or completed (1 = yes, 0 = no).', '', ''),
+  ('nifc_fire_perimeters', 'column', 'attr_IsFireCauseInvestigated', 'BIGINT', '', '', 'Whether an investigation to determine the fire''s cause is underway or completed (1 = yes, 0 = no).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IsFireCodeRequested', 'BIGINT', '', '', 'Whether a FireCode needs to be generated for the incident (1 = yes, 0 = no).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IsFSAssisted', 'BIGINT', '', '', 'Whether the Forest Service assisted on an incident outside its jurisdiction (1 = yes, 0 = no).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IsMultiJurisdictional', 'BIGINT', '', '', 'Whether the incident covers multiple jurisdictions (1 = yes, 0 = no).', '', ''),
@@ -3780,7 +4591,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'attr_POOProtectingAgency', 'VARCHAR', '', '', 'Agency with protection responsibility at the point of origin.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_POOProtectingUnit', 'VARCHAR', '', '', 'NWCG Unit ID of the unit providing direct incident management at the point of origin, by jurisdiction, law, contract or agreement.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_POOState', 'VARCHAR', '', '', 'State alpha code at the point of origin (e.g. US-CA).', '', ''),
-  ('nifc_fire_perimeters', 'column', 'attr_PredominantFuelGroup', 'VARCHAR', '', '', 'Fuel group that best represents fire behavior in the incident area: Grass, Grass/Shrub, Shrub, Brush, Timber Understory, Timber Litter, Slash/Blow Down, Non-Burnable.', '', ''),
+  ('nifc_fire_perimeters', 'column', 'attr_PredominantFuelGroup', 'VARCHAR', '', '', 'Fuel group that best represents fire behavior in the incident area: Grass, Grass/Shrub, Shru)__opendata__"
+    R"__opendata__(b, Brush, Timber Understory, Timber Litter, Slash/Blow Down, Non-Burnable.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_PredominantFuelModel', 'VARCHAR', '', '', 'Fuel model describing the fuels in most of the incident area (e.g. GS1, TL3).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_PrimaryFuelModel', 'VARCHAR', '', '', 'Fuel model (Anderson 13, e.g. Short Grass, Chaparral, Closed Timber Litter) that best represents the primary carrier of the fire for the reporting period.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_SecondaryFuelModel', 'VARCHAR', '', '', 'Fuel model that best represents the secondary carrier of the fire for the reporting period.', '', ''),
@@ -3792,8 +4604,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'attr_OrganizationalAssessment', 'VARCHAR', '', '', 'Recommended management organization from the Risk and Complexity Assessment, e.g. Type 1/2/3 Team, Type 3/4/5 IC, Complex IMT, NIMO; may differ from the current organization.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_StratDecisionPublishDate', 'BIGINT', '', '', 'Date agency administrators published (approved) the strategic decision document (ms since epoch, UTC).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_CreatedOnDateTime_dt', 'BIGINT', '', '', 'Date and time the IRWIN incident record was created (ms since epoch, UTC).', '', ''),
-  ('nifc_fire_perimeters', 'column', 'attr_ModifiedOnDateTime_dt', 'BIGINT', '', '', 'Date and time the IR)__opendata__"
-    R"__opendata__(WIN incident record was last modified (ms since epoch, UTC); used by the service''s fall-off rules.', '', ''),
+  ('nifc_fire_perimeters', 'column', 'attr_ModifiedOnDateTime_dt', 'BIGINT', '', '', 'Date and time the IRWIN incident record was last modified (ms since epoch, UTC); used by the service''s fall-off rules.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_Source', 'VARCHAR', '', '', 'Source dataset of the record''s attribution (e.g. IRWIN).', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_ActiveFireCandidate', 'BIGINT', '', '', '', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IsCpxChild', 'BIGINT', '', '', 'Whether the incident is part of a complex (1 = yes, 0 = no).', '', ''),
@@ -3805,6 +4616,38 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nifc_fire_perimeters', 'column', 'Shape__Length', 'DOUBLE', '', '', 'Length of the geometry''s boundary in the service''s spatial reference units.', '', ''),
   ('nifc_fire_perimeters', 'column', 'attr_IncidentComplexityLevel', 'VARCHAR', '', '', 'Current management complexity level of the incident, from an incident complexity analysis: Type 1-5 Incident, Complex Incident.', '', ''),
   ('nifc_fire_perimeters', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolygon, EPSG:4326', '', ''),
+  ('swpc_kp_index', 'column', 'time_tag', 'VARCHAR', '', '', 'Start of the 3-hour period, UTC.', '', ''),
+  ('swpc_kp_index', 'column', 'Kp', 'DOUBLE', '', '', 'Planetary K index, 0 (quiet) to 9 (extreme storm). 5 and above is a geomagnetic storm (G1 to G5 on NOAA''s scale).', '', ''),
+  ('swpc_kp_index', 'column', 'a_running', 'BIGINT', '', '', 'Running A index: the linear equivalent of the K indices of the last 24 hours.', '', ''),
+  ('swpc_kp_index', 'column', 'station_count', 'BIGINT', '', '', 'Number of observatories behind the value.', '', ''),
+  ('swpc_kp_forecast', 'column', 'time_tag', 'VARCHAR', '', '', 'Start of the 3-hour period, UTC.', '', ''),
+  ('swpc_kp_forecast', 'column', 'kp', 'DOUBLE', '', '', 'Planetary K index, 0 to 9.', '', ''),
+  ('swpc_kp_forecast', 'column', 'observed', 'VARCHAR', '', '', 'observed, estimated or predicted.', '', ''),
+  ('swpc_kp_forecast', 'column', 'noaa_scale', 'VARCHAR', '', '', 'NOAA geomagnetic storm level, G1 (minor) to G5 (extreme); NULL below storm level.', '', ''),
+  ('swpc_alerts', 'column', 'product_id', 'VARCHAR', '', '', 'Code of the product, e.g. K04A (K index of 4, alert).', '', ''),
+  ('swpc_alerts', 'column', 'issue_datetime', 'VARCHAR', '', '', 'When it was issued, UTC.', '', ''),
+  ('swpc_alerts', 'column', 'message', 'VARCHAR', '', '', 'Full text of the message.', '', ''),
+  ('nve_reservoirs', 'column', 'dato_Id', 'VARCHAR', '', '', 'Date of the measurement: the Sunday that ends the week.', '', ''),
+  ('nve_reservoirs', 'column', 'omrType', 'VARCHAR', '', '', 'Kind of area: NO (all of Norway), EL (electricity price area) or VASS (watercourse area).', '', ''),
+  ('nve_reservoirs', 'column', 'omrnr', 'BIGINT', '', '', 'Number of the area within its kind, e.g. EL 2 is price area NO2; 0 for all of Norway.', '', ''),
+  ('nve_reservoirs', 'column', 'iso_aar', 'BIGINT', '', '', 'ISO year.', '', ''),
+  ('nve_reservoirs', 'column', 'iso_uke', 'BIGINT', '', '', 'ISO week.', '', ''),
+  ('nve_reservoirs', 'column', 'fyllingsgrad', 'DOUBLE', '', '', 'Filling as a fraction of capacity, 0 to 1.', '', ''),
+  ('nve_reservoirs', 'column', 'kapasitet_TWh', 'DOUBLE', '', '', 'Reservoir capacity, TWh.', '', ''),
+  ('nve_reservoirs', 'column', 'fylling_TWh', 'DOUBLE', '', '', 'Energy stored, TWh.', '', ''),
+  ('nve_reservoirs', 'column', 'fyllingsgrad_forrige_uke', 'DOUBLE', '', '', 'Filling the week before, as a fraction of capacity.', '', ''),
+  ('nve_reservoirs', 'column', 'endring_fyllingsgrad', 'DOUBLE', '', '', 'Change in filling since the week before, as a fraction of capacity.', '', ''),
+  ('nve_reservoirs', 'column', 'neste_Publiseringsdato', 'VARCHAR', '', '', 'When the next week''s figures are published.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'omrType', 'VARCHAR', '', '', 'Kind of area: NO (all of Norway), EL (electricity price area) or VASS (watercourse area).', '', ''),
+  ('nve_reservoir_ranges', 'column', 'omrnr', 'BIGINT', '', '', 'Number of the area within its kind, e.g. EL 2 is price area NO2; 0 for all of Norway.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'iso_uke', 'BIGINT', '', '', 'ISO week.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'minFyllingsgrad', 'DOUBLE', '', '', 'Lowest filling for the week, as a fraction of capacity.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'minFyllingTWH', 'DOUBLE', '', '', 'Lowest energy stored for the week, TWh.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'medianFyllingsGrad', 'DOUBLE', '', '', 'Median filling for the week, as a fraction of capacity.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'medianFylling_TWH', 'DOUBLE', '', '', 'Median energy stored for the week, TWh.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'maxFyllingsgrad', 'DOUBLE', '', '', 'Highest filling for the week, as a fraction of capacity.', '', ''),
+  ('nve_reservoir_ranges', 'column', 'maxFyllingTWH', 'DOUBLE', '', '', 'Highest energy)__opendata__"
+    R"__opendata__( stored for the week, TWh.', '', ''),
   ('nws_warnings', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-125.0,24.0,-66.0,50.0'),
   ('nws_warnings', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('nws_warnings', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),
@@ -3825,6 +4668,40 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('nws_warnings', 'column', 'idp_ingestdate', 'BIGINT', '', '', 'GIS Ingest Date', '', ''),
   ('nws_warnings', 'column', 'cap_id', 'VARCHAR', '', '', 'Message ID', '', ''),
   ('nws_warnings', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolygon, EPSG:4326', '', ''),
+  ('ofac_sdn', 'column', 'ent_num', 'BIGINT', '', '', 'Unique id of the listing.', '', ''),
+  ('ofac_sdn', 'column', 'sdn_name', 'VARCHAR', '', '', 'Name of the person, entity, vessel or aircraft.', '', ''),
+  ('ofac_sdn', 'column', 'sdn_type', 'VARCHAR', '', '', 'individual, vessel or aircraft; NULL for an entity such as a company.', '', ''),
+  ('ofac_sdn', 'column', 'program', 'VARCHAR', '', '', 'Sanctions program or programs the listing is under.', '', ''),
+  ('ofac_sdn', 'column', 'title', 'VARCHAR', '', '', 'Title of an individual.', '', ''),
+  ('ofac_sdn', 'column', 'call_sign', 'VARCHAR', '', '', 'Call sign of a vessel.', '', ''),
+  ('ofac_sdn', 'column', 'vess_type', 'VARCHAR', '', '', 'Type of a vessel.', '', ''),
+  ('ofac_sdn', 'column', 'tonnage', 'VARCHAR', '', '', 'Deadweight tonnage of a vessel.', '', ''),
+  ('ofac_sdn', 'column', 'grt', 'VARCHAR', '', '', 'Gross registered tonnage of a vessel.', '', ''),
+  ('ofac_sdn', 'column', 'vess_flag', 'VARCHAR', '', '', 'Flag of a vessel.', '', ''),
+  ('ofac_sdn', 'column', 'vess_owner', 'VARCHAR', '', '', 'Owner of a vessel.', '', ''),
+  ('ofac_sdn', 'column', 'remarks', 'VARCHAR', '', '', 'Other identifying information, e.g. IMO number, aliases, dates of birth.', '', ''),
+  ('ons_reservoirs', 'column', 'id_subsistema', 'VARCHAR', '', '', 'Code of the subsystem, two characters: ''N '' (north) and ''S '' (south), with a trailing space, ''NE'' (northeast), ''SE'' (southeast and centre-west).', '', ''),
+  ('ons_reservoirs', 'column', 'nom_subsistema', 'VARCHAR', '', '', 'Name of the subsystem.', '', ''),
+  ('ons_reservoirs', 'column', 'ear_data', 'DATE', '', '', 'Day of the measurement.', '', ''),
+  ('ons_reservoirs', 'column', 'ear_max_subsistema', 'DOUBLE', '', '', 'Most energy the subsystem''s reservoirs can store, MWmonth.', '', ''),
+  ('ons_reservoirs', 'column', 'ear_verif_subsistema_mwmes', 'DOUBLE', '', '', 'Energy stored on the day, MWmonth.', '', ''),
+  ('ons_reservoirs', 'column', 'ear_verif_subsistema_percentual', 'DOUBLE', '', '', 'Energy stored on the day, % of the most the reservoirs can store.', '', ''),
+  ('pegelonline_stations', 'column', 'uuid', 'VARCHAR', '', '', 'Unique id of the gauge.', '', ''),
+  ('pegelonline_stations', 'column', 'number', 'VARCHAR', '', '', 'Official number of the gauge (Pegelnummer).', '', ''),
+  ('pegelonline_stations', 'column', 'shortname', 'VARCHAR', '', '', 'Short name of the gauge, at most 40 characters.', '', ''),
+  ('pegelonline_stations', 'column', 'longname', 'VARCHAR', '', '', 'Name of the gauge, at most 255 characters.', '', ''),
+  ('pegelonline_stations', 'column', 'km', 'DOUBLE', '', '', 'Position of the gauge along the waterway, km.', '', ''),
+  ('pegelonline_stations', 'column', 'agency', 'VARCHAR', '', '', 'Waterways and shipping office that runs the gauge.', '', ''),
+  ('pegelonline_stations', 'column', 'longitude', 'DOUBLE', '', '', 'Longitude, decimal degrees (WGS84).', '', ''),
+  ('pegelonline_stations', 'column', 'latitude', 'DOUBLE', '', '', 'Latitude, decimal degrees (WGS84).', '', ''),
+  ('pegelonline_stations', 'column', 'water', 'JSON', '', '', 'The waterway: shortname and longname.', '', ''),
+  ('pegelonline_stations', 'column', 'timeseries', 'JSON', '', '', 'The gauge''s time series: shortname (W water level, Q discharge, ...), unit, equidistance (minutes between readings), currentMeasurement and gaugeZero (height of the gauge''s zero).', '', ''),
+  ('pegelonline_measurements', 'argument', 'station', 'VARCHAR', 'yes', '', 'the gauge''s uuid, number or short name (from pegelonline_stations), e.g. KAUB', '', 'KAUB'),
+  ('pegelonline_measurements', 'argument', 'timeseries', 'VARCHAR', 'no', 'W', 'short name of the gauge''s time series: W is the water level, Q the discharge, ...', '', 'W; Q'),
+  ('pegelonline_measurements', 'argument', 'start', 'VARCHAR', 'no', 'P31D', 'ISO 8601 time, or a period before now, e.g. P1D; at most 31 days back', '', 'P1D'),
+  ('pegelonline_measurements', 'argument', 'end', 'VARCHAR', 'no', '', 'ISO 8601 time; defaults to now', '', ''),
+  ('pegelonline_measurements', 'column', 'timestamp', 'VARCHAR', '', '', 'Time of the reading, ISO 8601 with offset.', '', ''),
+  ('pegelonline_measurements', 'column', 'value', 'DOUBLE', '', '', 'The reading, in the time series'' unit (cm for most water levels; see pegelonline_stations).', '', ''),
   ('road511_events', 'argument', 'jurisdiction', 'VARCHAR', 'no', '', 'state code, e.g. TX. Required on the Free plan (up to 2, comma-separated)', '', 'TX'),
   ('road511_events', 'argument', 'bbox', 'VARCHAR', 'no', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-97.8,30.2,-97.6,30.4'),
   ('road511_events', 'argument', 'type', 'VARCHAR', 'no', '', 'event type', 'one of [''incident'', ''construction'', ''closure'', ''weather'', ''special_event'', ''advisory'', ''restriction'']', ''),
@@ -3834,7 +4711,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('road511_events', 'argument', 'page_size', 'BIGINT', 'no', '100', 'features per request. 100 is the Free plan''s page; a larger plan allows more, but Road511 does not document whether it trims a larger page, and a trimmed page would end paging early.', 'minimum 1, maximum 100', ''),
   ('road511_events', 'column', 'id', 'VARCHAR', '', '', 'Road511 event id (source prefix plus upstream id), e.g. WA-691391.', '', ''),
   ('road511_events', 'column', 'source', 'VARCHAR', '', '', 'the 511 system or feed the event came from', '', ''),
-  ('road511_events', 'column', 'jurisdiction', 'VARCHAR', '', '', 'State or province code the event belongs to, e.g. WA, ON.', '', ''),
+  ('road511_events', 'column', )__opendata__"
+    R"__opendata__('jurisdiction', 'VARCHAR', '', '', 'State or province code the event belongs to, e.g. WA, ON.', '', ''),
   ('road511_events', 'column', 'type', 'VARCHAR', '', '', 'incident, construction, closure, weather, ...', '', ''),
   ('road511_events', 'column', 'severity', 'VARCHAR', '', '', 'minor, moderate, major or critical', '', ''),
   ('road511_events', 'column', 'status', 'VARCHAR', '', '', 'Event status: active or archived.', '', ''),
@@ -3854,8 +4732,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('road511_features', 'argument', 'bbox', 'VARCHAR', 'no', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-97.8,30.2,-97.6,30.4'),
   ('road511_features', 'argument', 'active', 'BOOLEAN', 'no', '', 'true for active features only', '', ''),
   ('road511_features', 'argument', 'api_key', 'VARCHAR', 'no', '', '(secret) Road511 API key, sent as the X-API-Key header. Leave it out to use a DuckDB secret (see the API Keys guide).', '', ''),
-  ('road511_features', 'argument', 'page_size', 'BIGINT', 'no', '100', 'features per request. 100 is the Free plan''s page; a larger plan allows mo)__opendata__"
-    R"__opendata__(re, but Road511 does not document whether it trims a larger page, and a trimmed page would end paging early.', 'minimum 1, maximum 100', ''),
+  ('road511_features', 'argument', 'page_size', 'BIGINT', 'no', '100', 'features per request. 100 is the Free plan''s page; a larger plan allows more, but Road511 does not document whether it trims a larger page, and a trimmed page would end paging early.', 'minimum 1, maximum 100', ''),
   ('road511_features', 'column', 'id', 'VARCHAR', '', '', 'Road511 feature id (source prefix plus upstream id), e.g. on-cam-401-yonge.', '', ''),
   ('road511_features', 'column', 'feature_type', 'VARCHAR', '', '', 'Kind of feature, e.g. cameras, weather_stations, signs, ev_charging, bridge_clearances, truck_parking, rest_areas, ….', '', ''),
   ('road511_features', 'column', 'name', 'VARCHAR', '', '', 'Name of the feature, e.g. Hwy 401 at Yonge St.', '', ''),
@@ -3883,7 +4760,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_dams', 'column', 'STATE_FED_AGENCY', 'VARCHAR', '', '', 'The State or Agency identification number for the dam (if applicable)', '', ''),
   ('usace_dams', 'column', 'NUMBER_ASSOCIATED_STRUCTURES', 'BIGINT', '', '', 'Number of separate structures associated with this dam project. Includes saddle dams (or dikes) as defined in FEMA 148: Federal Guidelines for Dam Safety, Glossary of Terms, as a subsidiary dam of any type constructed across a saddle or low point on the perimeter of a reservoir', '', ''),
   ('usace_dams', 'column', 'DESIGNER_NAMES', 'VARCHAR', '', '', 'Principal firm(s) or agency accomplishing design of dam and major appurtenant operating features, and major modifications.', '', ''),
-  ('usace_dams', 'column', 'NON_FED_ON_FED', 'VARCHAR', '', '', 'Indicates whether this dam is a non-federal dam located on federal property', '', ''),
+  ('usace_dams', 'co)__opendata__"
+    R"__opendata__(lumn', 'NON_FED_ON_FED', 'VARCHAR', '', '', 'Indicates whether this dam is a non-federal dam located on federal property', '', ''),
   ('usace_dams', 'column', 'STATE_REGULATED', 'VARCHAR', '', '', 'Indicates if dam is state regulated, based on State Permitting Authority, State Inspection Authority and State Enforcement Authority', '', ''),
   ('usace_dams', 'column', 'STATE_JURISDICTION', 'VARCHAR', '', '', 'Indicates if this dam meets the state regulatory organization’s definition of a jurisdictional dam', '', ''),
   ('usace_dams', 'column', 'STATE_REGULATORY_AGENCY', 'VARCHAR', '', '', 'Name of the primary state agency with regulatory or approval authority over the dam', '', ''),
@@ -3896,8 +4774,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_dams', 'column', 'STATE', 'VARCHAR', '', '', 'State or territory where dam is located', '', ''),
   ('usace_dams', 'column', 'COUNTYSTATE', 'VARCHAR', '', '', 'County and state of the dam site for administrative reference. This helps align the record to local emergency management and planning. It also supports GIS joins with county datasets.', '', ''),
   ('usace_dams', 'column', 'CITY', 'VARCHAR', '', '', 'Nearest city or town associated with the dam’s location. Used for public communication and situational awareness. Helps non‑technical users identify the general area.', '', ''),
-  ('usace_dams)__opendata__"
-    R"__opendata__(', 'column', 'DISTANCE', 'DOUBLE', '', '', 'Distance from the dam to the nearest affected downstream city/town/village (listed in the Nearest Downstream City/Town), to the nearest mile (and tenth if appropriate).', '', ''),
+  ('usace_dams', 'column', 'DISTANCE', 'DOUBLE', '', '', 'Distance from the dam to the nearest affected downstream city/town/village (listed in the Nearest Downstream City/Town), to the nearest mile (and tenth if appropriate).', '', ''),
   ('usace_dams', 'column', 'RIVER_OR_STREAM', 'VARCHAR', '', '', 'The River or Stream designation may be entered in one of two ways. For the convenience of some organizations, an alternative field entry is provided which is consistent with the “tributary and offstream” designations used in the 1995-96 NID.', '', ''),
   ('usace_dams', 'column', 'CONGDIST', 'VARCHAR', '', '', 'Congressional District where dam is located', '', ''),
   ('usace_dams', 'column', 'CONG_REPRESNTATIVE', 'VARCHAR', '', '', 'Name of the U.S. Representative for the listed congressional district. Included to support public communication and outreach. May change with redistricting and election cycles.', '', ''),
@@ -3920,7 +4797,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_dams', 'column', 'STRUCTURAL_HEIGHT', 'DOUBLE', '', '', 'Structural height of the dam, which is defined as the vertical distance from the lowest point of the excavated foundation to the top of the dam. Top of dam refers to the parapet wall and not the crest', '', ''),
   ('usace_dams', 'column', 'NID_HEIGHT', 'BIGINT', '', '', 'Maximum value of dam height, structural height, and hydraulic height. Accepted as the general height of the dam', '', ''),
   ('usace_dams', 'column', 'DAM_LENGTH', 'DOUBLE', '', '', 'Length of the dam, in feet. T is defined as the length along the top of the dam. This also includes the spillway, powerplant, navigation lock, fish pass, etc., where these form part of the length of the dam. If detached from the dam, these structures should not be included.', '', ''),
-  ('usace_dams', 'column', 'DAM_VOLUME', 'BIGINT', '', '', 'Total number of cubic yards occupied by the materials used in the dam structure. Portions of powerhouse, locks, and spillways are included only if they are an integral part of the dam and required for structural stability', '', ''),
+  ('usace_dams', 'column', 'DAM_VOLUME', 'BIGINT', '', '', 'Total number of cubic yards occupied by the materials used in the dam structure. Portions of powerhouse, locks, and spillways are included only if they are an integral part of the dam and required for st)__opendata__"
+    R"__opendata__(ructural stability', '', ''),
   ('usace_dams', 'column', 'YEAR_COMPLETED', 'BIGINT', '', '', 'Year (four digits) when the original main dam structure was completed. If unknown, and reasonable estimate is unavailable, the value will be blank', '', ''),
   ('usace_dams', 'column', 'NID_STORAGE', 'DOUBLE', '', '', 'Maximum value of normal storage and maximum storage. Accepted as the general storage of the dam', '', ''),
   ('usace_dams', 'column', 'MAX_STORAGE', 'DOUBLE', '', '', 'Maximum storage, in acre-feet, which is defined as the total storage space in a reservoir below the maximum attainable water surface elevation, including any surcharge storage', '', ''),
@@ -3934,8 +4812,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_dams', 'column', 'LENGTH_OF_LOCKS', 'DOUBLE', '', '', 'Length of the primary navigation lock to the nearest foot', '', ''),
   ('usace_dams', 'column', 'WIDTH_OF_LOCKS', 'DOUBLE', '', '', 'Width of the primary navigation lock', '', ''),
   ('usace_dams', 'column', 'YEARS_MODIFIED', 'VARCHAR', '', '', 'Year (four digits) when major modifications or rehabilitation of dam or major control structures were completed. Major modifications are defined as a structural, foundation, or mechanical construction activity which significantly restores the project to original condition; changes the project’s ope…', '', ''),
-  ('usace_dams', 'column', 'OUTLET_GATES', 'VARCHAR', '', '',)__opendata__"
-    R"__opendata__( 'Category describing the type of (1) spillway and (2) controlled outlet gates, if any', '', ''),
+  ('usace_dams', 'column', 'OUTLET_GATES', 'VARCHAR', '', '', 'Category describing the type of (1) spillway and (2) controlled outlet gates, if any', '', ''),
   ('usace_dams', 'column', 'ASSOCIATED_STRUCTURES', 'VARCHAR', '', '', 'Number of separate structures associated with this dam project', '', ''),
   ('usace_dams', 'column', 'LAST_INSPECTION_DATE', 'BIGINT', '', '', 'Date of the most recent periodic or comprehensive inspection of the dam prior to the National Inventory of Dams (NID) data transmittal by the submitting agency', '', ''),
   ('usace_dams', 'column', 'INSPECTION_FREQUENCY', 'BIGINT', '', '', 'The scheduled frequency interval for periodic or comprehensive inspections, in years', '', ''),
@@ -3959,7 +4836,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_boreholes', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
   ('usace_levees_boreholes', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_boreholes', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
-  ('usace_levees_boreholes', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
+  ('usace_levees_boreholes', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two)__opendata__"
+    R"__opendata__( = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_boreholes', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
   ('usace_levees_boreholes', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_boreholes', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
@@ -3974,8 +4852,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_boreholes', 'column', 'FEATURE_DESC', 'VARCHAR', '', '', 'A description of the boring that includes a local identifier in filing system', '', ''),
   ('usace_levees_boreholes', 'column', 'SURVEY_DATE', 'BIGINT', '', '', 'Date of the survey.', '', ''),
   ('usace_levees_boreholes', 'column', 'DATA_SOURCE', 'VARCHAR', '', '', 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other, …', '', ''),
-  ('usace_levees_boreholes', 'column', 'TYPE', 'VARCHAR', '', '', 'A gen)__opendata__"
-    R"__opendata__(eral classification field used to describe the type of feature, structure, or data element.', '', ''),
+  ('usace_levees_boreholes', 'column', 'TYPE', 'VARCHAR', '', '', 'A general classification field used to describe the type of feature, structure, or data element.', '', ''),
   ('usace_levees_boreholes', 'column', 'BORING_METHOD', 'VARCHAR', '', '', 'Boring method: Auger Boring, Core Boring, Core Boring with SPT, Cone Penetration Test Probe, Hand Auger, Power Auger, Wash Boring, Test Pit, …', '', ''),
   ('usace_levees_boreholes', 'column', 'RESPONSIBLE_ORGANIZATION', 'VARCHAR', '', '', 'Organization responsible for the record in the NLD: a USACE district, a FEMA region, a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).', '', ''),
   ('usace_levees_boreholes', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPoint, EPSG:4326', '', ''),
@@ -4000,7 +4877,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_piezometers', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
   ('usace_levees_piezometers', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_piezometers', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
-  ('usace_levees_piezometers', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
+  ('usace_levees_piezometers', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), nex)__opendata__"
+    R"__opendata__(t two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_piezometers', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
   ('usace_levees_piezometers', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_piezometers', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
@@ -4015,8 +4893,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_piezometers', 'column', 'RESPONSIBLE_ORGANIZATION', 'VARCHAR', '', '', 'Organization responsible for the record in the NLD: a USACE district, a FEMA region, a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).', '', ''),
   ('usace_levees_piezometers', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPoint, EPSG:4326', '', ''),
   ('usace_levees_pipe_gates', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-90.3,29.85,-89.9,30.1'),
-  ('us)__opendata__"
-    R"__opendata__(ace_levees_pipe_gates', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
+  ('usace_levees_pipe_gates', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('usace_levees_pipe_gates', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
   ('usace_levees_pipe_gates', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_pipe_gates', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
@@ -4042,7 +4919,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_pump_stations', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_pump_stations', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
   ('usace_levees_pump_stations', 'column', 'PUMPSTATION_NAME', 'VARCHAR', '', '', 'Name of the pump station used to remove water from the interior of the levee.', '', ''),
-  ('usace_levees_pump_stations', 'column', 'PUMPSTATION_ID', 'DOUBLE', '', '', 'Unique identifier for a pump station associated with the levee system.', '', ''),
+  ('usace_levees_pump_stations', 'column', 'PUMPSTATION_ID', 'DOUBLE', '', )__opendata__"
+    R"__opendata__('', 'Unique identifier for a pump station associated with the levee system.', '', ''),
   ('usace_levees_pump_stations', 'column', 'NUMBER_PUMPS', 'DOUBLE', '', '', 'Number of pumps in the station.', '', ''),
   ('usace_levees_pump_stations', 'column', 'CONSTRUCTION_YEAR', 'BIGINT', '', '', 'Year the pump station was completed or first opened.', '', ''),
   ('usace_levees_pump_stations', 'column', 'PUMP_CAPACITY', 'DOUBLE', '', '', 'Combined pumping capacity of all pumps at the maximum design head, in gallons per minute (GPM).', '', ''),
@@ -4057,8 +4935,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_relief_wells', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_relief_wells', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_relief_wells', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
-  ('usace_levees_rel)__opendata__"
-    R"__opendata__(ief_wells', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
+  ('usace_levees_relief_wells', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
   ('usace_levees_relief_wells', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_relief_wells', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
   ('usace_levees_relief_wells', 'column', 'WELL_NAME', 'VARCHAR', '', '', 'Commonly used name or alias of the relief well.', '', ''),
@@ -4086,7 +4963,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_crossings', 'column', 'WIDTH', 'DOUBLE', '', '', 'Width or diameter of the crossing, in feet.', '', ''),
   ('usace_levees_crossings', 'column', 'CLEARANCE', 'DOUBLE', '', '', 'Estimated vertical distance from the top of protection to the crossing, in feet.', '', ''),
   ('usace_levees_crossings', 'column', 'PERMITTED_IND', 'DOUBLE', '', '', 'Whether there is a permit for the crossing: 1 = Yes, 0 = No.', '', ''),
-  ('usace_levees_crossings', 'column', 'PERMIT_DATE', 'BIGINT', '', '', 'Date of the permit.', '', ''),
+  ('usace_levees_crossings', 'column', 'PERMIT_DATE', 'BIGINT', '')__opendata__"
+    R"__opendata__(, '', 'Date of the permit.', '', ''),
   ('usace_levees_crossings', 'column', 'PERMIT_NUM', 'VARCHAR', '', '', 'Permit number.', '', ''),
   ('usace_levees_crossings', 'column', 'CROSSING_TYPE', 'VARCHAR', '', '', 'Crossing type: Road, Railroad, Pipeline, Utility, Other.', '', ''),
   ('usace_levees_crossings', 'column', 'CROSSING_PATH', 'VARCHAR', '', '', 'How the crossing passes the levee: Above, Below, Over, Through.', '', ''),
@@ -4101,8 +4979,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_alignment_lines', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_alignment_lines', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_alignment_lines', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
-  ('usace_levees_alignment_lines', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two d)__opendata__"
-    R"__opendata__(igits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
+  ('usace_levees_alignment_lines', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_alignment_lines', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
   ('usace_levees_alignment_lines', 'column', 'ALIGN_ID', 'DOUBLE', '', '', 'Unique id of the alignment line. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_alignment_lines', 'column', 'ALIGN_TYPE', 'VARCHAR', '', '', 'Type of feature making up the levee system alignment: levee, floodwall, high ground, road, railroad, bridge, closure, crossing, gravity drain, pump station, …', '', ''),
@@ -4128,7 +5005,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_alignment_lines', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolyline, EPSG:4326', '', ''),
   ('usace_levees_closure_structures', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-90.3,29.85,-89.9,30.1'),
   ('usace_levees_closure_structures', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
-  ('usace_levees_closure_structures', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
+  ('usace_levees_closure_structures', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many de)__opendata__"
+    R"__opendata__(grees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
   ('usace_levees_closure_structures', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_closure_structures', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_closure_structures', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
@@ -4142,8 +5020,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_closure_structures', 'column', 'CLOSURE_USE', 'VARCHAR', '', '', 'What the closed opening is used for: Road, Railroad, Pedestrian, Bike, Trail, Other.', '', ''),
   ('usace_levees_closure_structures', 'column', 'CLOSURE_TYPE', 'VARCHAR', '', '', 'Type of closure: Swing Single, Swing Double, Miter Hinge, Roll 2 Wheel, Stoplog, Sandbag, Removable Panel, Sector Gate, Vertical Lift, …', '', ''),
   ('usace_levees_closure_structures', 'column', 'SURVEY_DATE', 'BIGINT', '', '', 'Date of the survey.', '', ''),
-  ('usace_levees_closure_structures', 'column', 'DATA_SOURCE', 'VARCHAR', '', '', 'Method used to capture the)__opendata__"
-    R"__opendata__( feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other, …', '', ''),
+  ('usace_levees_closure_structures', 'column', 'DATA_SOURCE', 'VARCHAR', '', '', 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other, …', '', ''),
   ('usace_levees_closure_structures', 'column', 'GAGE_CODE', 'VARCHAR', '', '', 'Identification number of the controlling river gage; should match the USACE CWMS water management database.', '', ''),
   ('usace_levees_closure_structures', 'column', 'GAGE_OWNER', 'VARCHAR', '', '', 'Name of the owner of the controlling gage.', '', ''),
   ('usace_levees_closure_structures', 'column', 'STATES', 'VARCHAR', '', '', 'States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.', '', ''),
@@ -4168,7 +5045,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_cross_sections', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_cross_sections', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_cross_sections', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
-  ('usace_levees_cross_sections', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
+  ('usace_levees_cross_sections', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state k)__opendata__"
+    R"__opendata__(eys use a 4-digit prefix).', '', ''),
   ('usace_levees_cross_sections', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
   ('usace_levees_cross_sections', 'column', 'CROSS_SEC_ID', 'DOUBLE', '', '', 'Unique id of the cross section (a line perpendicular to the levee detailing elevations along it). NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_cross_sections', 'column', 'DATA_SOURCE', 'VARCHAR', '', '', 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other, …', '', ''),
@@ -4181,8 +5059,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_embankments', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_embankments', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_embankments', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
-  ('usace_levees_embankments', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''))__opendata__"
-    R"__opendata__(,
+  ('usace_levees_embankments', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
   ('usace_levees_embankments', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_embankments', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
   ('usace_levees_embankments', 'column', 'EMBANK_ID', 'DOUBLE', '', '', 'Unique id of the embankment. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
@@ -4210,7 +5087,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_embankments', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolyline, EPSG:4326', '', ''),
   ('usace_levees_floodwalls', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-90.3,29.85,-89.9,30.1'),
   ('usace_levees_floodwalls', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
-  ('usace_levees_floodwalls', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
+  ('us)__opendata__"
+    R"__opendata__(ace_levees_floodwalls', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
   ('usace_levees_floodwalls', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_floodwalls', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_floodwalls', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
@@ -4224,8 +5102,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_floodwalls', 'column', 'WALLTYPE', 'VARCHAR', '', '', 'Type of floodwall: I-Wall, T-Wall, L-Wall, Other.', '', ''),
   ('usace_levees_floodwalls', 'column', 'PRIMARY_MATERIAL', 'VARCHAR', '', '', 'Primary material used to build the floodwall: Concrete, Sheet Metal, Brick, Cinderblock, Aluminum, Earthen, Wood, …', '', ''),
   ('usace_levees_floodwalls', 'column', 'SURVEY_DATE', 'BIGINT', '', '', 'Date of the survey.', '', ''),
-  ('usace_levees_floodwalls', 'column', 'DATA_SOURCE', 'VARCHAR', '', '', 'Method used to capture the feature: Digitized off of quad s)__opendata__"
-    R"__opendata__(heets, Surveyed using RTK GPS, Surveyed using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other, …', '', ''),
+  ('usace_levees_floodwalls', 'column', 'DATA_SOURCE', 'VARCHAR', '', '', 'Method used to capture the feature: Digitized off of quad sheets, Surveyed using RTK GPS, Surveyed using Total Station, Surveyed using mapping grade GPS, LIDAR, Heads-up digitizing, Design Coordinates, Other, …', '', ''),
   ('usace_levees_floodwalls', 'column', 'GAGE_CODE', 'VARCHAR', '', '', 'Identification number of the controlling river gage; should match the USACE CWMS water management database.', '', ''),
   ('usace_levees_floodwalls', 'column', 'GAGE_OWNER', 'VARCHAR', '', '', 'Name of the owner of the controlling gage.', '', ''),
   ('usace_levees_floodwalls', 'column', 'STATES', 'VARCHAR', '', '', 'States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.', '', ''),
@@ -4252,7 +5129,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_frm_lines', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
   ('usace_levees_frm_lines', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_frm_lines', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
-  ('usace_levees_frm_lines', 'column', 'FRM_ID', 'DOUBLE', '', '', 'Unique id of the flood risk management line. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
+  ('usace_levees_frm_lines', 'column')__opendata__"
+    R"__opendata__(, 'FRM_ID', 'DOUBLE', '', '', 'Unique id of the flood risk management line. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_frm_lines', 'column', 'STRUCTURE_TYPE', 'VARCHAR', '', '', 'Type of feature making up the flood risk management alignment: Canal Elevated, Canal in Ground, Channel, Dam, Rip Rap, Wave Barrier, Weir, Coastal, Other.', '', ''),
   ('usace_levees_frm_lines', 'column', 'STATES', 'VARCHAR', '', '', 'States the feature intersects, computed by the NLD from spatial intersection; comma-separated names.', '', ''),
   ('usace_levees_frm_lines', 'column', 'COUNTIES', 'VARCHAR', '', '', 'Counties the feature intersects, computed by the NLD from spatial intersection; comma-separated names.', '', ''),
@@ -4265,8 +5143,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_frm_lines', 'column', 'SPONSORS', 'VARCHAR', '', '', 'Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.', '', ''),
   ('usace_levees_frm_lines', 'column', 'SPONSOR_ROLE', 'VARCHAR', '', '', 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.', '', ''),
   ('usace_levees_frm_lines', 'column', 'SPONSOR_TYPE', 'VARCHAR', '', '', 'Type of each organization in SPONSORS, semicolon-separated: County Government, Municipal Government, State Government, Federal Government, Flood Control Agency, Public Utility, Private, Highway, …', '', ''),
-  ('usace_levees_frm_lines', 'column', 'FLOOD)__opendata__"
-    R"__opendata__(_SOURCES', 'VARCHAR', '', '', 'Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.', '', ''),
+  ('usace_levees_frm_lines', 'column', 'FLOOD_SOURCES', 'VARCHAR', '', '', 'Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.', '', ''),
   ('usace_levees_frm_lines', 'column', 'RESPONSIBLE_ORGANIZATION', 'VARCHAR', '', '', 'Organization responsible for the record in the NLD: a USACE district, a FEMA region, a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).', '', ''),
   ('usace_levees_frm_lines', 'column', 'Shape__Length', 'DOUBLE', '', '', 'Length of the geometry in the service''s spatial reference units.', '', ''),
   ('usace_levees_frm_lines', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolyline, EPSG:4326', '', ''),
@@ -4295,7 +5172,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_pipes', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolyline, EPSG:4326', '', ''),
   ('usace_levees_system_routes', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-90.3,29.85,-89.9,30.1'),
   ('usace_levees_system_routes', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
-  ('usace_levees_system_routes', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
+  ('usace_levees_system_routes', 'argument', 'max_allowable_offset', 'D)__opendata__"
+    R"__opendata__(OUBLE', 'no', '', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail (the default: this service drops the geometry when asked to simplify it)', 'minimum 0', ''),
   ('usace_levees_system_routes', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_system_routes', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_system_routes', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
@@ -4308,8 +5186,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_system_routes', 'column', 'DIVISIONS', 'VARCHAR', '', '', 'USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.', '', ''),
   ('usace_levees_system_routes', 'column', 'DISTRICTS', 'VARCHAR', '', '', 'USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.', '', ''),
   ('usace_levees_system_routes', 'column', 'FEMA_REGION_NAMES', 'VARCHAR', '', '', 'FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.', '', ''),
-  ('usace_levees_system_routes', 'column', 'CONGRESSIONAL_DISTRICTS', 'VARCHAR', '', '', 'Co)__opendata__"
-    R"__opendata__(ngressional district number(s) the feature intersects, comma-separated; computed by the NLD.', '', ''),
+  ('usace_levees_system_routes', 'column', 'CONGRESSIONAL_DISTRICTS', 'VARCHAR', '', '', 'Congressional district number(s) the feature intersects, comma-separated; computed by the NLD.', '', ''),
   ('usace_levees_system_routes', 'column', 'AIANNH_NAMES', 'VARCHAR', '', '', 'American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.', '', ''),
   ('usace_levees_system_routes', 'column', 'SPONSORS', 'VARCHAR', '', '', 'Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.', '', ''),
   ('usace_levees_system_routes', 'column', 'SPONSOR_ROLE', 'VARCHAR', '', '', 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.', '', ''),
@@ -4334,7 +5211,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_toe_drains', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_toe_drains', 'column', 'SEGMENT_ID', 'DOUBLE', '', '', 'Id of the levee segment (FC_SEGMENT) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_toe_drains', 'column', 'SEGMENT_NAME', 'VARCHAR', '', '', 'Name of the levee segment the feature belongs to.', '', ''),
-  ('usace_levees_toe_drains', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
+  ('usace_levees_toe_drains', 'column', 'SYSTEM_ID', 'DOUBLE', '', '', 'Id of the levee system (FC_SYSTEM) the feature belongs to. NLD key: first two digits = responsible organization (e.g. 34 = )__opendata__"
+    R"__opendata__(Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_toe_drains', 'column', 'SYSTEM_NAME', 'VARCHAR', '', '', 'Name of the levee system the feature belongs to.', '', ''),
   ('usace_levees_toe_drains', 'column', 'TOE_DRAIN_ID', 'DOUBLE', '', '', 'Unique id of the toe drain. NLD key: first two digits = responsible organization (e.g. 34 = Jacksonville, 50 = Portland), next two = feature class, last six = sequence number (state keys use a 4-digit prefix).', '', ''),
   ('usace_levees_toe_drains', 'column', 'DRAIN_LENGTH_FEET', 'DOUBLE', '', '', 'Length of the toe drain, in feet.', '', ''),
@@ -4350,8 +5228,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_berms', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 2000)', 'minimum 1, maximum 2000', ''),
   ('usace_levees_berms', 'column', 'OBJECTID', 'BIGINT', '', '', 'Row id assigned by ArcGIS.', '', ''),
   ('usace_levees_berms', 'column', 'BERM_ID', 'VARCHAR', '', '', 'Unique id of the berm.', '', ''),
-  ('usace_levees_berms', 'column', 'FC_SEGME)__opendata__"
-    R"__opendata__(NT_ID', 'VARCHAR', '', '', 'Id of the levee segment (FC_SEGMENT) the berm belongs to.', '', ''),
+  ('usace_levees_berms', 'column', 'FC_SEGMENT_ID', 'VARCHAR', '', '', 'Id of the levee segment (FC_SEGMENT) the berm belongs to.', '', ''),
   ('usace_levees_berms', 'column', 'SLOPE', 'VARCHAR', '', '', 'Stores the recorded slope ratio for the feature, commonly represented as a horizontal-to-vertical relationship such as 3:1. The value characterizes feature side geometry and supports engineering review and comparison.', '', ''),
   ('usace_levees_berms', 'column', 'WIDTH', 'DOUBLE', '', '', 'Width of the feature measured in feet.', '', ''),
   ('usace_levees_berms', 'column', 'DEPTH', 'DOUBLE', '', '', 'Stores the recorded depth of the feature in international feet, consistent with the NLD unit convention.', '', ''),
@@ -4379,7 +5256,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_leveed_areas', 'column', 'DIVISIONS', 'VARCHAR', '', '', 'USACE division(s) the feature falls in, e.g. South Atlantic Division; computed by the NLD.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'DISTRICTS', 'VARCHAR', '', '', 'USACE district(s) the feature falls in, e.g. Jacksonville; computed by the NLD.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'FEMA_REGION_NAMES', 'VARCHAR', '', '', 'FEMA region number(s) the feature falls in, e.g. 4; computed by the NLD.', '', ''),
-  ('usace_levees_leveed_areas', 'column', 'CONGRESSIONAL_DISTRICTS', 'VARCHAR', '', '', 'Congressional district number(s) the feature intersects, comma-separated; computed by the NLD.', '', ''),
+  ('usace_levees_leveed_areas', 'column', 'CONGRESSIONAL_DISTRICTS', 'VARCHAR', '', '', 'Congressional district number(s) the featur)__opendata__"
+    R"__opendata__(e intersects, comma-separated; computed by the NLD.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'AIANNH_NAMES', 'VARCHAR', '', '', 'American Indian, Alaska Native and Native Hawaiian areas the feature intersects; computed by the NLD.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'SPONSORS', 'VARCHAR', '', '', 'Organizations (sponsors, owners, operators, inspectors) linked to the levee system, semicolon-separated.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'SPONSOR_ROLE', 'VARCHAR', '', '', 'Role of each organization in SPONSORS, semicolon-separated in the same order: Owner / sponsor, Maintainer & operator, Owner, maintainer & operator, Inspection, Related Levee Issues Agency.', '', ''),
@@ -4391,8 +5269,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_levees_leveed_areas', 'column', 'WARNING_SYSTEM', 'VARCHAR', '', '', 'Whether there is a flood warning system: Yes or No.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'OVERTOPPING_ACE', 'VARCHAR', '', '', 'Annual chance exceedance event (as a fraction, e.g. .01 = 1% ACE) at which the system is first overtopped, from the minimum overtopping event of any one segment; Unknown if not assessed.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'REHAB_PROGRAM_STATUS', 'VARCHAR', '', '', 'Status in the USACE levee rehabilitation program (RIPSTATUS): Active, Inactive, Not Enrolled, Not Eligible, NA.', '', ''),
-  ('usace_levees_leveed_areas', 'column', 'RESPONSIBLE_ORGANIZATION', 'VARCHAR', '', '', 'Organization responsible for the record in the NLD: a USACE district, a FEMA region, a state, or another agency (e.g. Bureau of Reclamation, Nationa)__opendata__"
-    R"__opendata__(l Park Service, IBWC).', '', ''),
+  ('usace_levees_leveed_areas', 'column', 'RESPONSIBLE_ORGANIZATION', 'VARCHAR', '', '', 'Organization responsible for the record in the NLD: a USACE district, a FEMA region, a state, or another agency (e.g. Bureau of Reclamation, National Park Service, IBWC).', '', ''),
   ('usace_levees_leveed_areas', 'column', 'LEVEED_AREA_SQ_MI', 'DOUBLE', '', '', 'Size of the leveed area, in square miles.', '', ''),
   ('usace_levees_leveed_areas', 'column', 'FEMA_ACCREDITATION_RATING', 'VARCHAR', '', '', 'FEMA NFIP accreditation status maintained by FEMA: Accredited Levee System, Provisionally Accredited Levee (PAL) System, Non-Accredited Levee System, A99, No Regulatory Flood Hazard Information Published by FEMA, …', '', ''),
   ('usace_levees_leveed_areas', 'column', 'FLOOD_SOURCES', 'VARCHAR', '', '', 'Name(s) of the waterbody the levee protects against (e.g. Arkansas River, Lake Pontchartrain), comma-separated.', '', ''),
@@ -4431,7 +5308,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_locks', 'column', 'AUDPA', 'DOUBLE', '', '', 'Authorized channel depth above the lock, in feet.', '', ''),
   ('usace_locks', 'column', 'AUDPB', 'DOUBLE', '', '', 'Authorized channel depth below the lock, in feet.', '', ''),
   ('usace_locks', 'column', 'UPDPTHMS', 'DOUBLE', '', '', 'Depth over the upper miter sill, in feet.', '', ''),
-  ('usace_locks', 'column', 'LWDPTHMS', 'DOUBLE', '', '', 'Depth over the lower miter sill, in feet.', '', ''),
+  ('usace_locks', 'column', 'LWDPTHMS', 'DOUBLE', '', '', 'Depth over the )__opendata__"
+    R"__opendata__(lower miter sill, in feet.', '', ''),
   ('usace_locks', 'column', 'YEAROPEN', 'DOUBLE', '', '', 'Year the structure opened (four-digit year).', '', ''),
   ('usace_locks', 'column', 'GATETYPE', 'VARCHAR', '', '', 'Free-text physical description of the gate.', '', ''),
   ('usace_locks', 'column', 'GATE', 'VARCHAR', '', '', 'Type of gate: 1 or 2 = Miter, 3 = Sector, 4 = Tainter, 5 = Vertical and Submersible, 6 = Leaf, 7 = Replaced (see GATETYPE).', '', ''),
@@ -4452,8 +5330,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usace_locks', 'column', 'TOWN', 'VARCHAR', '', '', 'Town of the structure (USGS GNIS name).', '', ''),
   ('usace_locks', 'column', 'COUNTY1', 'VARCHAR', '', '', 'County or parish name (USGS GNIS).', '', ''),
   ('usace_locks', 'column', 'MOORING_R', 'VARCHAR', '', '', 'Free-text remarks about mooring.', '', ''),
-  ()__opendata__"
-    R"__opendata__('usace_locks', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPoint, EPSG:4326', '', ''),
+  ('usace_locks', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPoint, EPSG:4326', '', ''),
   ('usace_ports', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-95.6,29.6,-95.2,29.9'),
   ('usace_ports', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('usace_ports', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),
@@ -4487,7 +5364,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'unitname', 'VARCHAR', '', '', 'Critical habitat unit name as described in the Federal Register document.', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'subunitname', 'VARCHAR', '', '', 'Critical habitat subunit name as described in the Federal Register document.', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'status', 'VARCHAR', '', '', 'Critical habitat status: Final, Proposed, Exempt / Excluded (Exempt 4a3 or Excluded 4b2), Vacated (by court order).', '', ''),
-  ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'leadoffice', 'BIGINT', '', '', 'Cost center code of the lead USFWS office.', '', ''),
+  ('usfws_critical_habitat_final_critica)__opendata__"
+    R"__opendata__(l_habitat_features', 'column', 'leadoffice', 'BIGINT', '', '', 'Cost center code of the lead USFWS office.', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'coopoffice', 'VARCHAR', '', '', 'Cost center code of the cooperating USFWS office ("None" if there is none).', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'coopofmore', 'VARCHAR', '', '', 'Cost center codes of additional cooperating USFWS offices, comma-separated.', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'fedreg', 'VARCHAR', '', '', 'Federal Register citation of the critical habitat rule: <volume>FR<first page> (e.g. 60FR26255).', '', ''),
@@ -4502,8 +5380,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'Shape__Area', 'DOUBLE', '', '', 'Area of the geometry in the service''s spatial reference units.', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'Shape__Length', 'DOUBLE', '', '', 'Length of the geometry''s boundary in the service''s spatial reference units.', '', ''),
   ('usfws_critical_habitat_final_critical_habitat_features', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolygon, EPSG:4326', '', ''),
-  ('usfws_critical_habitat_proposed_critical_habitat_features', 'a)__opendata__"
-    R"__opendata__(rgument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-84.5,30.0,-83.5,31.0'),
+  ('usfws_critical_habitat_proposed_critical_habitat_features', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-84.5,30.0,-83.5,31.0'),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'argument', 'where', 'VARCHAR', 'no', '', 'ArcGIS WHERE clause on the layer''s fields (not sent when NULL)', '', ''),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'argument', 'max_allowable_offset', 'DOUBLE', 'no', '0.0001', 'simplify geometry by this many degrees (0.0001 is about 10 m); NULL for full detail', 'minimum 0', ''),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'argument', 'page_size', 'BIGINT', 'no', '1000', 'features per request (the service''s maxRecordCount is 1000)', 'minimum 1, maximum 1000', ''),
@@ -4531,7 +5408,8 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'objectid_1', 'BIGINT', '', '', '', '', ''),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'listing_status', 'VARCHAR', '', '', 'ESA listing status of the species: Endangered, Threatened, Resolved Taxon.', '', ''),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'GlobalID', 'VARCHAR', '', '', 'Globally unique row id assigned by ArcGIS.', '', ''),
-  ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'Shape__Area', 'DOUBLE', '', '', 'Area of the geometry in the service''s spatial reference units.', '', ''),
+  ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'Shape__Area', 'DOUBLE', '', '', 'Area of the geometry in the servi)__opendata__"
+    R"__opendata__(ce''s spatial reference units.', '', ''),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'Shape__Length', 'DOUBLE', '', '', 'Length of the geometry''s boundary in the service''s spatial reference units.', '', ''),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'column', 'geometry', 'GEOMETRY', '', '', 'esriGeometryPolygon, EPSG:4326', '', ''),
   ('usfws_wetlands', 'argument', 'bbox', 'VARCHAR', 'yes', '', 'west,south,east,north in EPSG:4326, or a GEOMETRY whose bounding box is used', '', '-90.35,32.20,-90.05,32.45'),
@@ -4553,8 +5431,7 @@ SELECT * EXCLUDE (function) FROM (VALUES
   ('usgs_earthquakes', 'argument', 'limit', 'BIGINT', 'no', '20000', 'max events (the service caps at 20000)', '', ''),
   ('usgs_earthquakes', 'column', 'id', 'VARCHAR', '', '', 'Unique id of the event: the current preferred id, usually a two-letter network code plus a network-assigned code (e.g. us2013mqbd). May change over time.', '', ''),
   ('usgs_earthquakes', 'column', 'mag', 'DOUBLE', '', '', 'Magnitude of the event, the USGS preferred (official) estimate; typically -1.0 to 10.0. See magType.', '', ''),
-  ('usgs_earthquakes', 'column', 'magType', 'VARCHAR', '', '', 'Method used to calculate the preferr)__opendata__"
-    R"__opendata__(ed magnitude, e.g. Md, Ml, Ms, Mw, Me, Mi, Mb, MLg.', '', ''),
+  ('usgs_earthquakes', 'column', 'magType', 'VARCHAR', '', '', 'Method used to calculate the preferred magnitude, e.g. Md, Ml, Ms, Mw, Me, Mi, Mb, MLg.', '', ''),
   ('usgs_earthquakes', 'column', 'place', 'VARCHAR', '', '', 'Text description of the named region near the event: a nearby city or a Flinn-Engdahl region name.', '', ''),
   ('usgs_earthquakes', 'column', 'time', 'BIGINT', '', '', 'origin time, ms since epoch (use epoch_ms(time))', '', ''),
   ('usgs_earthquakes', 'column', 'updated', 'BIGINT', '', '', 'Time the event was most recently updated, in milliseconds since the Unix epoch (UTC).', '', ''),
@@ -7246,6 +8123,702 @@ SELECT * FROM (VALUES
   ('census_block_groups', 'tract', 1.5),
   ('census_block_groups', 'vintage', 1.0),
   ('census_block_groups', 'water', 0.5),
+  ('climatetrace_sources', 'activity', 3.0),
+  ('climatetrace_sources', 'activityunit', 1.0),
+  ('climatetrace_sources', 'alpha', 0.5),
+  ('climatetrace_sources', 'area', 0.5),
+  ('climatetrace_sources', 'assettype', 1.0),
+  ('climatetrace_sources', 'capacity', 2.5),
+  ('climatetrace_sources', 'capacityfactor', 1.0),
+  ('climatetrace_sources', 'capacityunit', 1.0),
+  ('climatetrace_sources', 'centre', 1.0),
+  ('climatetrace_sources', 'climate', 8.0),
+  ('climatetrace_sources', 'climatetrace', 3.0),
+  ('climatetrace_sources', 'code', 0.5),
+  ('climatetrace_sources', 'country', 1.5),
+  ('climatetrace_sources', 'decimal', 1.0),
+  ('climatetrace_sources', 'degree', 1.0),
+  ('climatetrace_sources', 'electricity', 1.0),
+  ('climatetrace_sources', 'emission', 10.0),
+  ('climatetrace_sources', 'emissionsfactor', 1.0),
+  ('climatetrace_sources', 'emissionsfactorunit', 1.0),
+  ('climatetrace_sources', 'emissionsquantity', 1.0),
+  ('climatetrace_sources', 'energy', 3.0),
+  ('climatetrace_sources', 'epsg', 1.0),
+  ('climatetrace_sources', 'facility', 0.5),
+  ('climatetrace_sources', 'factor', 0.5),
+  ('climatetrace_sources', 'factory', 1.0),
+  ('climatetrace_sources', 'fuel', 0.5),
+  ('climatetrace_sources', 'gas', 2.0),
+  ('climatetrace_sources', 'generated', 0.5),
+  ('climatetrace_sources', 'generation', 0.5),
+  ('climatetrace_sources', 'id', 1.5),
+  ('climatetrace_sources', 'individual', 1.0),
+  ('climatetrace_sources', 'industry', 3.0),
+  ('climatetrace_sources', 'iso', 0.5),
+  ('climatetrace_sources', 'kind', 0.5),
+  ('climatetrace_sources', 'latitude', 1.5),
+  ('climatetrace_sources', 'longitude', 1.5),
+  ('climatetrace_sources', 'mine', 1.0),
+  ('climatetrace_sources', 'modelled', 1.5),
+  ('climatetrace_sources', 'mw', 0.5),
+  ('climatetrace_sources', 'mwh', 0.5),
+  ('climatetrace_sources', 'name', 1.5),
+  ('climatetrace_sources', 'other', 1.0),
+  ('climatetrace_sources', 'over', 0.5),
+  ('climatetrace_sources', 'per', 0.5),
+  ('climatetrace_sources', 'plant', 4.5),
+  ('climatetrace_sources', 'point', 0.5),
+  ('climatetrace_sources', 'power', 5.0),
+  ('climatetrace_sources', 'refinery', 1.0),
+  ('climatetrace_sources', 'relative', 0.5),
+  ('climatetrace_sources', 'report', 0.5),
+  ('climatetrace_sources', 'sector', 1.5),
+  ('climatetrace_sources', 'single', 0.5),
+  ('climatetrace_sources', 'source', 10.0),
+  ('climatetrace_sources', 'sourcetype', 1.0),
+  ('climatetrace_sources', 'subsector', 2.0),
+  ('climatetrace_sources', 'summed', 0.5),
+  ('climatetrace_sources', 'tonne', 0.5),
+  ('climatetrace_sources', 'trace', 5.0),
+  ('climatetrace_sources', 'type', 0.5),
+  ('climatetrace_sources', 'unit', 2.0),
+  ('climatetrace_sources', 'within', 0.5),
+  ('climatetrace_sources', 'worldwide', 1.0),
+  ('climatetrace_sources', 'year', 2.5),
+  ('climatetrace_sources', 'yearly', 1.0),
+  ('climatewatch_historical_emissions', 'all', 1.0),
+  ('climatewatch_historical_emissions', 'alpha', 0.5),
+  ('climatewatch_historical_emissions', 'climate', 5.5),
+  ('climatewatch_historical_emissions', 'climatewatch', 3.0),
+  ('climatewatch_historical_emissions', 'co2', 0.5),
+  ('climatewatch_historical_emissions', 'code', 1.0),
+  ('climatewatch_historical_emissions', 'code3', 1.0),
+  ('climatewatch_historical_emissions', 'come', 0.5),
+  ('climatewatch_historical_emissions', 'compare', 0.5),
+  ('climatewatch_historical_emissions', 'content', 1.0),
+  ('climatewatch_historical_emissions', 'country', 6.0),
+  ('climatewatch_historical_emissions', 'cover', 0.5),
+  ('climatewatch_historical_emissions', 'each', 0.5),
+  ('climatewatch_historical_emissions', 'emission', 11.5),
+  ('climatewatch_historical_emissions', 'equivalent', 0.5),
+  ('climatewatch_historical_emissions', 'gas', 8.5),
+  ('climatewatch_historical_emissions', 'gase', 3.5),
+  ('climatewatch_historical_emissions', 'ghg', 0.5),
+  ('climatewatch_historical_emissions', 'greenhouse', 7.0),
+  ('climatewatch_historical_emissions', 'historical', 7.0),
+  ('climatewatch_historical_emissions', 'id', 1.5),
+  ('climatewatch_historical_emissions', 'iso', 1.5),
+  ('climatewatch_historical_emissions', 'list', 0.5),
+  ('climatewatch_historical_emissions', 'million', 0.5),
+  ('climatewatch_historical_emissions', 'mtco', 0.5),
+  ('climatewatch_historical_emissions', 'ndc', 1.0),
+  ('climatewatch_historical_emissions', 'one', 0.5),
+  ('climatewatch_historical_emissions', 'own', 0.5),
+  ('climatewatch_historical_emissions', 'pik', 0.5),
+  ('climatewatch_historical_emissions', 'pledge', 1.0),
+  ('climatewatch_historical_emissions', 'record', 0.5),
+  ('climatewatch_historical_emissions', 'region', 1.0),
+  ('climatewatch_historical_emissions', 'sector', 5.0),
+  ('climatewatch_historical_emissions', 'sery', 1.0),
+  ('climatewatch_historical_emissions', 'source', 1.0),
+  ('climatewatch_historical_emissions', 'their', 1.0),
+  ('climatewatch_historical_emissions', 'them', 0.5),
+  ('climatewatch_historical_emissions', 'tonne', 0.5),
+  ('climatewatch_historical_emissions', 'unit', 1.5),
+  ('climatewatch_historical_emissions', 'value', 1.0),
+  ('climatewatch_historical_emissions', 'watch', 1.5),
+  ('climatewatch_historical_emissions', 'within', 0.5),
+  ('climatewatch_historical_emissions', 'year', 1.0),
+  ('climatewatch_historical_emissions', 'yearly', 0.5),
+  (')__opendata__"
+    R"__opendata__(climatewatch_ndc_content', 'about', 1.5),
+  ('climatewatch_ndc_content', 'alpha', 0.5),
+  ('climatewatch_ndc_content', 'category', 3.0),
+  ('climatewatch_ndc_content', 'climate', 8.0),
+  ('climatewatch_ndc_content', 'climatewatch', 3.0),
+  ('climatewatch_ndc_content', 'code', 0.5),
+  ('climatewatch_ndc_content', 'code3', 1.0),
+  ('climatewatch_ndc_content', 'compiled', 0.5),
+  ('climatewatch_ndc_content', 'content', 7.0),
+  ('climatewatch_ndc_content', 'country', 3.0),
+  ('climatewatch_ndc_content', 'emission', 4.0),
+  ('climatewatch_ndc_content', 'gas', 1.0),
+  ('climatewatch_ndc_content', 'global', 1.0),
+  ('climatewatch_ndc_content', 'greenhouse', 1.0),
+  ('climatewatch_ndc_content', 'historical', 1.0),
+  ('climatewatch_ndc_content', 'id', 2.5),
+  ('climatewatch_ndc_content', 'indicator', 8.0),
+  ('climatewatch_ndc_content', 'iso', 1.5),
+  ('climatewatch_ndc_content', 'level', 1.0),
+  ('climatewatch_ndc_content', 'name', 2.0),
+  ('climatewatch_ndc_content', 'national', 3.0),
+  ('climatewatch_ndc_content', 'ndc', 7.0),
+  ('climatewatch_ndc_content', 'null', 0.5),
+  ('climatewatch_ndc_content', 'overview', 1.0),
+  ('climatewatch_ndc_content', 'pledge', 5.0),
+  ('climatewatch_ndc_content', 'policy', 3.0),
+  ('climatewatch_ndc_content', 'record', 0.5),
+  ('climatewatch_ndc_content', 'sector', 1.5),
+  ('climatewatch_ndc_content', 'short', 0.5),
+  ('climatewatch_ndc_content', 'source', 1.0),
+  ('climatewatch_ndc_content', 'subsector', 1.5),
+  ('climatewatch_ndc_content', 'text', 0.5),
+  ('climatewatch_ndc_content', 'their', 1.0),
+  ('climatewatch_ndc_content', 'top', 1.0),
+  ('climatewatch_ndc_content', 'value', 2.5),
+  ('climatewatch_ndc_content', 'watch', 1.0),
+  ('climatewatch_ndc_content', 'when', 0.5),
+  ('climatewatch_ndc_content', 'who', 0.5),
+  ('climatewatch_ndc_content', 'whole', 0.5),
+  ('climatewatch_ndc_content', 'within', 0.5),
+  ('eia_petroleum_terminals', 'address', 1.0),
+  ('eia_petroleum_terminals', 'asphalt', 1.0),
+  ('eia_petroleum_terminals', 'attribute', 1.0),
+  ('eia_petroleum_terminals', 'avga', 1.0),
+  ('eia_petroleum_terminals', 'biodiesel', 1.0),
+  ('eia_petroleum_terminals', 'both', 1.0),
+  ('eia_petroleum_terminals', 'bulk', 2.0),
+  ('eia_petroleum_terminals', 'butane', 1.0),
+  ('eia_petroleum_terminals', 'capac', 1.0),
+  ('eia_petroleum_terminals', 'capacity', 1.0),
+  ('eia_petroleum_terminals', 'chemical', 1.0),
+  ('eia_petroleum_terminals', 'city', 1.0),
+  ('eia_petroleum_terminals', 'class', 1.0),
+  ('eia_petroleum_terminals', 'code', 1.0),
+  ('eia_petroleum_terminals', 'commodity', 1.0),
+  ('eia_petroleum_terminals', 'contain', 1.0),
+  ('eia_petroleum_terminals', 'country', 1.0),
+  ('eia_petroleum_terminals', 'county', 1.0),
+  ('eia_petroleum_terminals', 'countyfip', 1.0),
+  ('eia_petroleum_terminals', 'crude', 2.0),
+  ('eia_petroleum_terminals', 'date', 1.0),
+  ('eia_petroleum_terminals', 'desc', 1.0),
+  ('eia_petroleum_terminals', 'distillate', 1.0),
+  ('eia_petroleum_terminals', 'eia', 3.0),
+  ('eia_petroleum_terminals', 'energy', 3.0),
+  ('eia_petroleum_terminals', 'epsg', 0.5),
+  ('eia_petroleum_terminals', 'esrigeometrypoint', 0.5),
+  ('eia_petroleum_terminals', 'ethanol', 1.0),
+  ('eia_petroleum_terminals', 'exstar', 1.0),
+  ('eia_petroleum_terminals', 'gasoline', 1.0),
+  ('eia_petroleum_terminals', 'id', 1.0),
+  ('eia_petroleum_terminals', 'information', 1.0),
+  ('eia_petroleum_terminals', 'infrastructure', 3.0),
+  ('eia_petroleum_terminals', 'jetfuel', 1.0),
+  ('eia_petroleum_terminals', 'latitude', 1.0),
+  ('eia_petroleum_terminals', 'locational', 1.0),
+  ('eia_petroleum_terminals', 'longitude', 1.0),
+  ('eia_petroleum_terminals', 'marine', 2.0),
+  ('eia_petroleum_terminals', 'method', 1.0),
+  ('eia_petroleum_terminals', 'naic', 2.0),
+  ('eia_petroleum_terminals', 'name', 1.0),
+  ('eia_petroleum_terminals', 'oil', 5.0),
+  ('eia_petroleum_terminals', 'operable', 1.0),
+  ('eia_petroleum_terminals', 'operator', 1.0),
+  ('eia_petroleum_terminals', 'other', 1.0),
+  ('eia_petroleum_terminals', 'out', 4.0),
+  ('eia_petroleum_terminals', 'owner', 1.0),
+  ('eia_petroleum_terminals', 'petroleum', 10.0),
+  ('eia_petroleum_terminals', 'pipe', 2.0),
+  ('eia_petroleum_terminals', 'population', 1.0),
+  ('eia_petroleum_terminals', 'posrel', 1.0),
+  ('eia_petroleum_terminals', 'product', 5.0),
+  ('eia_petroleum_terminals', 'propane', 1.0),
+  ('eia_petroleum_terminals', 'provide', 1.0),
+  ('eia_petroleum_terminals', 'rail', 2.0),
+  ('eia_petroleum_terminals', 'refined', 2.0),
+  ('eia_petroleum_terminals', 'represent', 1.0),
+  ('eia_petroleum_terminals', 'shapefile', 1.0),
+  ('eia_petroleum_terminals', 'shell', 1.0),
+  ('eia_petroleum_terminals', 'source', 1.0),
+  ('eia_petroleum_terminals', 'sourcedate', 1.0),
+  ('eia_petroleum_terminals', 'state', 1.0),
+  ('eia_petroleum_terminals', 'status', 1.0),
+  ('eia_petroleum_terminals', 'storage', 2.0),
+  ('eia_petroleum_terminals', 'telephone', 1.0),
+  ('eia_petroleum_terminals', 'term', 1.0),
+  ('eia_petroleum_terminals', 'terminal', 9.0),
+  ('eia_petroleum_terminals', 'total', 1.0),
+  ('eia_petroleum_terminals', 'truck', 2.0),
+  ('eia_petroleum_terminals', 'type', 1.0),
+  ('eia_petroleum_terminals', 'used', 1.0),
+  ('eia_petroleum_terminals', 'val', 2.0),
+  ('eia_petroleum_terminals', 'website', 1.0),
+  ('eia_petroleum_terminals', 'zip', 1.0),
+  ('eia_petroleum_terminals', 'zip4', 1.0),
+  ('elexon_interconnector_flows', 'average', 0.5),
+  ('elexon_interconnector_flows', 'bmr', 1.5),
+  ('elexon_interconnector_flows', 'britain', 1.5),
+  ('elexon_interconnector_flows', 'code', 0.5),
+  ('elexon_interconnector_flows', 'date', 1.0),
+  ('elexon_interconnector_flows', 'eleclink', 0.5),
+  ('elexon_interconnector_flows', 'electricity', 7.0),
+  ('elexon_interconnector_flows', 'elexon', 4.0),
+  ('elexon_interconnector_flows', 'energy', 3.0),
+  ('elexon_interconnector_flows', 'export', 0.5),
+  ('elexon_interconnector_flows', 'flow', 7.5),
+  ('elexon_interconnector_flows', 'gb', 3.0),
+  ('elexon_interconnector_flows', 'generation', 2.0),
+  ('elexon_interconnector_flows', 'great', 1.5),
+  ('elexon_interconnector_flows', 'half', 1.5),
+  ('elexon_interconnector_flows', 'hour', 0.5),
+  ('elexon_interconnector_flows', 'hourly', 1.0),
+  ('elexon_interconnector_flows', 'import', 0.5),
+  ('elexon_interconnector_flows', 'insight', 1.0),
+  ('elexon_interconnector_flows', 'intelec', 0.5),
+  ('elexon_interconnector_flows', 'interconnector', 10.5),
+  ('elexon_interconnector_flows', 'interconnectorname', 1.0),
+  ('elexon_interconnector_flows', 'iso', 1.0),
+  ('elexon_interconnector_flows', 'kingdom', 3.0),
+  ('elexon_interconnector_flows', 'local', 1.0),
+  ('elexon_interconnector_flows', 'mw', 0.5),
+  ('elexon_interconnector_flows', 'negative', 0.5),
+  ('elexon_interconnector_flows', 'out', 0.5),
+  ('elexon_interconnector_flows', 'over', 0.5),
+  ('elexon_interconnector_flows', 'period', 1.0),
+  ('elexon_interconnector_flows', 'positive', 0.5),
+  ('elexon_interconnector_flows', 'published', 0.5),
+  ('elexon_interconnector_flows', 'publishtime', 1.0),
+  ('elexon_interconnector_flows', 'settlement', 2.0),
+  ('elexon_interconnector_flows', 'settlementdate', 1.0),
+  ('elexon_interconnector_flows', 'settlementperiod', 1.0),
+  ('elexon_interconnector_flows', 'solution', 1.0),
+  ('elexon_interconnector_flows', 'start', 0.5),
+  ('elexon_interconnector_flows', 'starttime', 1.0),
+  ('elexon_interconnector_flows', 'time', 1.0),
+  ('elexon_interconnector_flows', 'uk', 1.0),
+  ('elexon_interconnector_flows', 'united', 3.0),
+  ('elexon_interconnector_flows', 'utc', 1.0),
+  ('elexon_interconnector_flows', 'value', 0.5),
+  ('elexon_interconnector_flows', 'when', 0.5),
+  ('elexon_generation_by_fuel', 'average', 0.5),
+  ('elexon_generation_by_fuel', 'bmr', 1.0),
+  ('elexon_generation_by_fuel', 'britain', 1.0),
+  ('elexon_generation_by_fuel', 'ccgt', 0.5),
+  ('elexon_generation_by_fuel', 'code', 0.5),
+  ('elexon_generation_by_fuel', 'combined', 0.5),
+  ('elexon_generation_by_fuel', 'cycle', 1.0),
+  ('elexon_generation_by_fuel',)__opendata__"
+    R"__opendata__( 'date', 1.0),
+  ('elexon_generation_by_fuel', 'electricity', 4.0),
+  ('elexon_generation_by_fuel', 'elexon', 4.0),
+  ('elexon_generation_by_fuel', 'energy', 3.0),
+  ('elexon_generation_by_fuel', 'flow', 1.0),
+  ('elexon_generation_by_fuel', 'fuel', 6.5),
+  ('elexon_generation_by_fuel', 'fueltype', 1.0),
+  ('elexon_generation_by_fuel', 'gas', 1.0),
+  ('elexon_generation_by_fuel', 'gb', 3.0),
+  ('elexon_generation_by_fuel', 'generation', 11.0),
+  ('elexon_generation_by_fuel', 'great', 1.0),
+  ('elexon_generation_by_fuel', 'half', 4.5),
+  ('elexon_generation_by_fuel', 'hour', 0.5),
+  ('elexon_generation_by_fuel', 'hourly', 4.0),
+  ('elexon_generation_by_fuel', 'hydro', 0.5),
+  ('elexon_generation_by_fuel', 'insight', 1.0),
+  ('elexon_generation_by_fuel', 'int', 0.5),
+  ('elexon_generation_by_fuel', 'interconnector', 1.5),
+  ('elexon_generation_by_fuel', 'iso', 1.0),
+  ('elexon_generation_by_fuel', 'kingdom', 3.0),
+  ('elexon_generation_by_fuel', 'local', 1.0),
+  ('elexon_generation_by_fuel', 'mw', 0.5),
+  ('elexon_generation_by_fuel', 'not', 0.5),
+  ('elexon_generation_by_fuel', 'npshyd', 0.5),
+  ('elexon_generation_by_fuel', 'nuclear', 0.5),
+  ('elexon_generation_by_fuel', 'ocgt', 0.5),
+  ('elexon_generation_by_fuel', 'open', 0.5),
+  ('elexon_generation_by_fuel', 'output', 0.5),
+  ('elexon_generation_by_fuel', 'over', 0.5),
+  ('elexon_generation_by_fuel', 'period', 1.0),
+  ('elexon_generation_by_fuel', 'ps', 0.5),
+  ('elexon_generation_by_fuel', 'published', 0.5),
+  ('elexon_generation_by_fuel', 'publishtime', 1.0),
+  ('elexon_generation_by_fuel', 'pumped', 1.0),
+  ('elexon_generation_by_fuel', 'settlement', 2.0),
+  ('elexon_generation_by_fuel', 'settlementdate', 1.0),
+  ('elexon_generation_by_fuel', 'settlementperiod', 1.0),
+  ('elexon_generation_by_fuel', 'solution', 1.0),
+  ('elexon_generation_by_fuel', 'start', 0.5),
+  ('elexon_generation_by_fuel', 'starttime', 1.0),
+  ('elexon_generation_by_fuel', 'storage', 1.0),
+  ('elexon_generation_by_fuel', 'time', 1.0),
+  ('elexon_generation_by_fuel', 'type', 3.5),
+  ('elexon_generation_by_fuel', 'uk', 1.0),
+  ('elexon_generation_by_fuel', 'united', 3.0),
+  ('elexon_generation_by_fuel', 'utc', 1.0),
+  ('elexon_generation_by_fuel', 'value', 0.5),
+  ('elexon_generation_by_fuel', 'when', 0.5),
+  ('elexon_generation_by_fuel', 'wind', 0.5),
+  ('ember_electricity_yearly', 'aggregated', 1.0),
+  ('ember_electricity_yearly', 'alpha', 0.5),
+  ('ember_electricity_yearly', 'area', 3.5),
+  ('ember_electricity_yearly', 'asean', 1.5),
+  ('ember_electricity_yearly', 'before', 2.5),
+  ('ember_electricity_yearly', 'calendar', 0.5),
+  ('ember_electricity_yearly', 'capacity', 5.5),
+  ('ember_electricity_yearly', 'change', 7.5),
+  ('ember_electricity_yearly', 'climate', 3.0),
+  ('ember_electricity_yearly', 'co2', 1.0),
+  ('ember_electricity_yearly', 'code', 1.5),
+  ('ember_electricity_yearly', 'continent', 1.5),
+  ('ember_electricity_yearly', 'country', 5.5),
+  ('ember_electricity_yearly', 'demand', 2.0),
+  ('ember_electricity_yearly', 'economy', 1.0),
+  ('ember_electricity_yearly', 'electricity', 12.0),
+  ('ember_electricity_yearly', 'ember', 5.5),
+  ('ember_electricity_yearly', 'emission', 14.5),
+  ('ember_electricity_yearly', 'energy', 3.0),
+  ('ember_electricity_yearly', 'equivalent', 1.0),
+  ('ember_electricity_yearly', 'eu', 1.0),
+  ('ember_electricity_yearly', 'european', 0.5),
+  ('ember_electricity_yearly', 'fuel', 1.0),
+  ('ember_electricity_yearly', 'g20', 1.5),
+  ('ember_electricity_yearly', 'g7', 1.5),
+  ('ember_electricity_yearly', 'gco2e', 1.5),
+  ('ember_electricity_yearly', 'generated', 1.0),
+  ('ember_electricity_yearly', 'generation', 13.5),
+  ('ember_electricity_yearly', 'group', 0.5),
+  ('ember_electricity_yearly', 'grouping', 0.5),
+  ('ember_electricity_yearly', 'gw', 1.5),
+  ('ember_electricity_yearly', 'import', 2.0),
+  ('ember_electricity_yearly', 'installed', 0.5),
+  ('ember_electricity_yearly', 'intensity', 1.0),
+  ('ember_electricity_yearly', 'iso', 1.5),
+  ('ember_electricity_yearly', 'kwh', 1.5),
+  ('ember_electricity_yearly', 'lifecycle', 0.5),
+  ('ember_electricity_yearly', 'member', 7.5),
+  ('ember_electricity_yearly', 'million', 1.0),
+  ('ember_electricity_yearly', 'mtco2e', 2.0),
+  ('ember_electricity_yearly', 'net', 1.0),
+  ('ember_electricity_yearly', 'null', 0.5),
+  ('ember_electricity_yearly', 'oecd', 1.5),
+  ('ember_electricity_yearly', 'other', 0.5),
+  ('ember_electricity_yearly', 'per', 0.5),
+  ('ember_electricity_yearly', 'percentage', 0.5),
+  ('ember_electricity_yearly', 'point', 1.5),
+  ('ember_electricity_yearly', 'power', 1.5),
+  ('ember_electricity_yearly', 'region', 3.0),
+  ('ember_electricity_yearly', 'sector', 1.5),
+  ('ember_electricity_yearly', 'share', 4.5),
+  ('ember_electricity_yearly', 'since', 2.5),
+  ('ember_electricity_yearly', 'source', 4.0),
+  ('ember_electricity_yearly', 'tonne', 1.0),
+  ('ember_electricity_yearly', 'total', 1.5),
+  ('ember_electricity_yearly', 'twh', 3.0),
+  ('ember_electricity_yearly', 'type', 1.0),
+  ('ember_electricity_yearly', 'union', 0.5),
+  ('ember_electricity_yearly', 'unit', 0.5),
+  ('ember_electricity_yearly', 'whether', 1.0),
+  ('ember_electricity_yearly', 'year', 7.0),
+  ('ember_electricity_yearly', 'yearly', 4.0),
+  ('ember_electricity_yearly', 'yoy', 5.0),
+  ('entsog_operational_data', 'allocation', 0.5),
+  ('entsog_operational_data', 'apply', 1.0),
+  ('entsog_operational_data', 'cam', 0.5),
+  ('entsog_operational_data', 'capacity', 5.5),
+  ('entsog_operational_data', 'capacitytype', 1.0),
+  ('entsog_operational_data', 'cet', 0.5),
+  ('entsog_operational_data', 'cmp', 0.5),
+  ('entsog_operational_data', 'code', 1.0),
+  ('entsog_operational_data', 'column', 0.5),
+  ('entsog_operational_data', 'confirmed', 0.5),
+  ('entsog_operational_data', 'congestion', 0.5),
+  ('entsog_operational_data', 'connect', 1.0),
+  ('entsog_operational_data', 'country', 1.0),
+  ('entsog_operational_data', 'daily', 1.0),
+  ('entsog_operational_data', 'day', 1.0),
+  ('entsog_operational_data', 'directionkey', 1.0),
+  ('entsog_operational_data', 'each', 1.0),
+  ('entsog_operational_data', 'eic', 1.0),
+  ('entsog_operational_data', 'end', 0.5),
+  ('entsog_operational_data', 'energy', 3.5),
+  ('entsog_operational_data', 'enter', 0.5),
+  ('entsog_operational_data', 'entry', 0.5),
+  ('entsog_operational_data', 'entsog', 7.0),
+  ('entsog_operational_data', 'eu', 1.0),
+  ('entsog_operational_data', 'europe', 3.0),
+  ('entsog_operational_data', 'european', 1.0),
+  ('entsog_operational_data', 'exit', 0.5),
+  ('entsog_operational_data', 'flow', 4.5),
+  ('entsog_operational_data', 'flowstatus', 1.0),
+  ('entsog_operational_data', 'gas', 8.5),
+  ('entsog_operational_data', 'general', 0.5),
+  ('entsog_operational_data', 'generalremark', 1.0),
+  ('entsog_operational_data', 'hour', 0.5),
+  ('entsog_operational_data', 'id', 1.5),
+  ('entsog_operational_data', 'identification', 0.5),
+  ('entsog_operational_data', 'indicator', 1.5),
+  ('entsog_operational_data', 'iscamrelevant', 1.0),
+  ('entsog_operational_data', 'iscmprelevant', 1.0),
+  ('entsog_operational_data', 'iso', 1.5),
+  ('entsog_operational_data', 'itemremark', 1.0),
+  ('entsog_operational_data', 'key', 1.0),
+  ('entsog_operational_data', 'kwh', 0.5),
+  ('entsog_operational_data', 'last', 0.5),
+  ('entsog_operational_data', 'lastupdatedatetime', 1.0),
+  ('entsog_operational_data', 'leave', 0.5),
+  ('entsog_operational_data', 'length', 0.5),
+  ('entsog_operational_data', 'lng', 0.5),
+  ('entsog_operational_data', 'management', 0.5),
+  ('entsog_operational_data', 'measure', 0.5),
+  ('entsog_operational_data', 'name', 1.0),
+  ('entsog_operational_data', 'network', 3.5),
+  ('entsog_operational_data', 'not', 0.5),
+  ('entsog_operational_data', 'null', 0.5),
+  ('entsog_operational_data', 'offset', 1.0),
+  ('entsog_operational_data', 'operational', 3.0),
+  ('entsog_operational_data', 'operator', 3.5),
+  ('entsog_operational_data', 'operatorkey', 1.0),
+  ('entsog_operational_data', 'operatorlabel', 1.0),
+  ('entsog_operation)__opendata__"
+    R"__opendata__(al_data', 'period', 1.5),
+  ('entsog_operational_data', 'periodfrom', 1.0),
+  ('entsog_operational_data', 'periodto', 1.0),
+  ('entsog_operational_data', 'periodtype', 1.0),
+  ('entsog_operational_data', 'physical', 0.5),
+  ('entsog_operational_data', 'pipeline', 3.0),
+  ('entsog_operational_data', 'platform', 1.0),
+  ('entsog_operational_data', 'point', 8.5),
+  ('entsog_operational_data', 'pointkey', 1.0),
+  ('entsog_operational_data', 'pointlabel', 1.0),
+  ('entsog_operational_data', 'pointtype', 1.0),
+  ('entsog_operational_data', 'procedure', 0.5),
+  ('entsog_operational_data', 'provisional', 0.5),
+  ('entsog_operational_data', 'record', 1.0),
+  ('entsog_operational_data', 'remark', 1.0),
+  ('entsog_operational_data', 'report', 1.0),
+  ('entsog_operational_data', 'reported', 0.5),
+  ('entsog_operational_data', 'rule', 0.5),
+  ('entsog_operational_data', 'start', 1.0),
+  ('entsog_operational_data', 'storage', 0.5),
+  ('entsog_operational_data', 'system', 0.5),
+  ('entsog_operational_data', 'transmission', 0.5),
+  ('entsog_operational_data', 'transparency', 1.0),
+  ('entsog_operational_data', 'tsoeiccode', 1.0),
+  ('entsog_operational_data', 'tsoitemidentifier', 1.0),
+  ('entsog_operational_data', 'type', 1.0),
+  ('entsog_operational_data', 'unit', 2.5),
+  ('entsog_operational_data', 'updated', 0.5),
+  ('entsog_operational_data', 'value', 3.5),
+  ('entsog_operational_data', 'what', 0.5),
+  ('entsog_operational_data', 'when', 1.0),
+  ('entsog_operational_data', 'whether', 1.5),
+  ('entsog_interconnections', 'alpha', 1.0),
+  ('entsog_interconnections', 'balancing', 1.0),
+  ('entsog_interconnections', 'capacity', 1.0),
+  ('entsog_interconnections', 'code', 1.0),
+  ('entsog_interconnections', 'connect', 1.0),
+  ('entsog_interconnections', 'country', 3.0),
+  ('entsog_interconnections', 'daily', 1.0),
+  ('entsog_interconnections', 'direction', 1.0),
+  ('entsog_interconnections', 'each', 1.0),
+  ('entsog_interconnections', 'end', 0.5),
+  ('entsog_interconnections', 'energy', 3.0),
+  ('entsog_interconnections', 'enter', 2.5),
+  ('entsog_interconnections', 'entry', 1.0),
+  ('entsog_interconnections', 'entsog', 7.0),
+  ('entsog_interconnections', 'europe', 3.0),
+  ('entsog_interconnections', 'european', 1.0),
+  ('entsog_interconnections', 'exit', 1.0),
+  ('entsog_interconnections', 'flow', 1.0),
+  ('entsog_interconnections', 'frombzlabel', 1.0),
+  ('entsog_interconnections', 'fromcountrykey', 1.0),
+  ('entsog_interconnections', 'fromcountrylabel', 1.0),
+  ('entsog_interconnections', 'fromdirectionkey', 1.0),
+  ('entsog_interconnections', 'frominfrastructuretypelabel', 1.0),
+  ('entsog_interconnections', 'fromoperatorkey', 1.0),
+  ('entsog_interconnections', 'fromoperatorlabel', 1.0),
+  ('entsog_interconnections', 'fromsystemlabel', 1.0),
+  ('entsog_interconnections', 'gas', 12.0),
+  ('entsog_interconnections', 'id', 1.5),
+  ('entsog_interconnections', 'infrastructure', 1.0),
+  ('entsog_interconnections', 'interconnection', 7.5),
+  ('entsog_interconnections', 'isinvalid', 1.0),
+  ('entsog_interconnections', 'iso', 1.0),
+  ('entsog_interconnections', 'key', 1.5),
+  ('entsog_interconnections', 'kind', 1.0),
+  ('entsog_interconnections', 'leave', 2.5),
+  ('entsog_interconnections', 'leaving', 1.5),
+  ('entsog_interconnections', 'longer', 0.5),
+  ('entsog_interconnections', 'name', 0.5),
+  ('entsog_interconnections', 'network', 5.0),
+  ('entsog_interconnections', 'no', 0.5),
+  ('entsog_interconnections', 'operational', 0.5),
+  ('entsog_interconnections', 'operator', 3.0),
+  ('entsog_interconnections', 'pipeline', 3.0),
+  ('entsog_interconnections', 'platform', 1.0),
+  ('entsog_interconnections', 'point', 3.0),
+  ('entsog_interconnections', 'pointkey', 1.5),
+  ('entsog_interconnections', 'pointlabel', 1.0),
+  ('entsog_interconnections', 'receiving', 1.5),
+  ('entsog_interconnections', 'record', 0.5),
+  ('entsog_interconnections', 'side', 2.0),
+  ('entsog_interconnections', 'start', 0.5),
+  ('entsog_interconnections', 'storage', 0.5),
+  ('entsog_interconnections', 'system', 1.0),
+  ('entsog_interconnections', 'tobzlabel', 1.0),
+  ('entsog_interconnections', 'tocountrykey', 1.0),
+  ('entsog_interconnections', 'tocountrylabel', 1.0),
+  ('entsog_interconnections', 'todirectionkey', 1.0),
+  ('entsog_interconnections', 'toinfrastructuretypelabel', 1.0),
+  ('entsog_interconnections', 'tooperatorkey', 1.0),
+  ('entsog_interconnections', 'tooperatorlabel', 1.0),
+  ('entsog_interconnections', 'tosystemlabel', 1.0),
+  ('entsog_interconnections', 'transmission', 1.0),
+  ('entsog_interconnections', 'transparency', 1.0),
+  ('entsog_interconnections', 'valid', 0.5),
+  ('entsog_interconnections', 'validfrom', 1.0),
+  ('entsog_interconnections', 'validity', 1.0),
+  ('entsog_interconnections', 'validto', 1.0),
+  ('entsog_interconnections', 'whether', 0.5),
+  ('entsog_interconnections', 'zone', 1.0),
+  ('epoch_data_centers', 'address', 1.5),
+  ('epoch_data_centers', 'ai', 6.0),
+  ('epoch_data_centers', 'all', 1.0),
+  ('epoch_data_centers', 'artificial', 3.0),
+  ('epoch_data_centers', 'behind', 0.5),
+  ('epoch_data_centers', 'belong', 0.5),
+  ('epoch_data_centers', 'billion', 1.5),
+  ('epoch_data_centers', 'build', 0.5),
+  ('epoch_data_centers', 'calculation', 1.5),
+  ('epoch_data_centers', 'capacity', 2.5),
+  ('epoch_data_centers', 'capital', 1.5),
+  ('epoch_data_centers', 'center', 11.5),
+  ('epoch_data_centers', 'chip', 3.5),
+  ('epoch_data_centers', 'company', 3.0),
+  ('epoch_data_centers', 'computing', 2.0),
+  ('epoch_data_centers', 'construction', 1.0),
+  ('epoch_data_centers', 'cost', 2.5),
+  ('epoch_data_centers', 'country', 1.5),
+  ('epoch_data_centers', 'current', 4.0),
+  ('epoch_data_centers', 'dollar', 0.5),
+  ('epoch_data_centers', 'energy', 4.0),
+  ('epoch_data_centers', 'epoch', 4.0),
+  ('epoch_data_centers', 'equipment', 0.5),
+  ('epoch_data_centers', 'equivalent', 1.0),
+  ('epoch_data_centers', 'estimate', 0.5),
+  ('epoch_data_centers', 'estimated', 1.0),
+  ('epoch_data_centers', 'facility', 0.5),
+  ('epoch_data_centers', 'far', 0.5),
+  ('epoch_data_centers', 'finance', 0.5),
+  ('epoch_data_centers', 'frontier', 3.0),
+  ('epoch_data_centers', 'h100', 1.5),
+  ('epoch_data_centers', 'image', 1.0),
+  ('epoch_data_centers', 'intelligence', 3.0),
+  ('epoch_data_centers', 'investor', 1.0),
+  ('epoch_data_centers', 'largest', 1.0),
+  ('epoch_data_centers', 'link', 1.0),
+  ('epoch_data_centers', 'location', 0.5),
+  ('epoch_data_centers', 'markdown', 0.5),
+  ('epoch_data_centers', 'mw', 1.5),
+  ('epoch_data_centers', 'name', 1.5),
+  ('epoch_data_centers', 'now', 1.0),
+  ('epoch_data_centers', 'number', 0.5),
+  ('epoch_data_centers', 'nvidia', 0.5),
+  ('epoch_data_centers', 'operation', 1.0),
+  ('epoch_data_centers', 'over', 1.0),
+  ('epoch_data_centers', 'own', 0.5),
+  ('epoch_data_centers', 'owner', 2.0),
+  ('epoch_data_centers', 'performance', 0.5),
+  ('epoch_data_centers', 'permit', 1.0),
+  ('epoch_data_centers', 'planned', 0.5),
+  ('epoch_data_centers', 'power', 3.5),
+  ('epoch_data_centers', 'project', 1.5),
+  ('epoch_data_centers', 'same', 0.5),
+  ('epoch_data_centers', 'satellite', 1.0),
+  ('epoch_data_centers', 'selected', 1.0),
+  ('epoch_data_centers', 'sheet', 1.0),
+  ('epoch_data_centers', 'so', 0.5),
+  ('epoch_data_centers', 'source', 1.5),
+  ('epoch_data_centers', 'statement', 1.0),
+  ('epoch_data_centers', 'street', 0.5),
+  ('epoch_data_centers', 'supply', 0.5),
+  ('epoch_data_centers', 'time', 1.0),
+  ('epoch_data_centers', 'today', 1.5),
+  ('epoch_data_centers', 'total', 1.0),
+  ('epoch_data_centers', 'type', 2.0),
+  ('epoch_data_centers', 'us', 0.5),
+  ('epoch_data_centers', 'usd', 1.0),
+  ('epoch_data_centers', 'use', 0.5),
+  ('epoch_data_centers', 'user', 1.0),
+  ('epoch_data_centers', 'who', 2.5),
+  ('epoch_data_center_timelines', 'ai', 5.0),
+  ('epoch_data_center_timelines', 'annual', 1.0),
+  ('epoch_data_center_timelines', 'artificial', 3.0),
+  ('epoch_data_center_timelines', 'billion', 5.0),
+  ('epoch_data_center_timelines', 'bit', 1.5),
+  ('epoch_dat)__opendata__"
+    R"__opendata__(a_center_timelines', 'build', 3.0),
+  ('epoch_data_center_timelines', 'building', 1.5),
+  ('epoch_data_center_timelines', 'built', 0.5),
+  ('epoch_data_center_timelines', 'capacity', 3.0),
+  ('epoch_data_center_timelines', 'capital', 2.5),
+  ('epoch_data_center_timelines', 'center', 12.0),
+  ('epoch_data_center_timelines', 'chip', 0.5),
+  ('epoch_data_center_timelines', 'company', 1.0),
+  ('epoch_data_center_timelines', 'compute', 1.0),
+  ('epoch_data_center_timelines', 'computing', 3.0),
+  ('epoch_data_center_timelines', 'construction', 2.5),
+  ('epoch_data_center_timelines', 'cooling', 0.5),
+  ('epoch_data_center_timelines', 'cost', 7.0),
+  ('epoch_data_center_timelines', 'date', 2.5),
+  ('epoch_data_center_timelines', 'day', 0.5),
+  ('epoch_data_center_timelines', 'dollar', 1.0),
+  ('epoch_data_center_timelines', 'energy', 3.0),
+  ('epoch_data_center_timelines', 'epoch', 4.5),
+  ('epoch_data_center_timelines', 'equipment', 1.0),
+  ('epoch_data_center_timelines', 'equivalent', 1.0),
+  ('epoch_data_center_timelines', 'estimated', 1.0),
+  ('epoch_data_center_timelines', 'facility', 0.5),
+  ('epoch_data_center_timelines', 'frontier', 3.0),
+  ('epoch_data_center_timelines', 'gallon', 0.5),
+  ('epoch_data_center_timelines', 'h100', 1.5),
+  ('epoch_data_center_timelines', 'image', 1.0),
+  ('epoch_data_center_timelines', 'included', 0.5),
+  ('epoch_data_center_timelines', 'intelligence', 3.0),
+  ('epoch_data_center_timelines', 'largest', 1.0),
+  ('epoch_data_center_timelines', 'mgd', 1.0),
+  ('epoch_data_center_timelines', 'million', 0.5),
+  ('epoch_data_center_timelines', 'mw', 3.0),
+  ('epoch_data_center_timelines', 'name', 1.0),
+  ('epoch_data_center_timelines', 'now', 1.0),
+  ('epoch_data_center_timelines', 'number', 0.5),
+  ('epoch_data_center_timelines', 'nvidia', 0.5),
+  ('epoch_data_center_timelines', 'observation', 0.5),
+  ('epoch_data_center_timelines', 'op', 1.0),
+  ('epoch_data_center_timelines', 'operating', 1.5),
+  ('epoch_data_center_timelines', 'operation', 1.0),
+  ('epoch_data_center_timelines', 'operational', 1.0),
+  ('epoch_data_center_timelines', 'other', 0.5),
+  ('epoch_data_center_timelines', 'out', 3.0),
+  ('epoch_data_center_timelines', 'over', 4.0),
+  ('epoch_data_center_timelines', 'overhead', 0.5),
+  ('epoch_data_center_timelines', 'owner', 1.0),
+  ('epoch_data_center_timelines', 'part', 1.0),
+  ('epoch_data_center_timelines', 'per', 1.0),
+  ('epoch_data_center_timelines', 'performance', 1.5),
+  ('epoch_data_center_timelines', 'permit', 1.0),
+  ('epoch_data_center_timelines', 'planned', 0.5),
+  ('epoch_data_center_timelines', 'power', 4.0),
+  ('epoch_data_center_timelines', 'same', 0.5),
+  ('epoch_data_center_timelines', 'satellite', 1.0),
+  ('epoch_data_center_timelines', 'second', 0.5),
+  ('epoch_data_center_timelines', 'spent', 1.0),
+  ('epoch_data_center_timelines', 'stage', 0.5),
+  ('epoch_data_center_timelines', 'statement', 1.0),
+  ('epoch_data_center_timelines', 'status', 1.0),
+  ('epoch_data_center_timelines', 'time', 4.0),
+  ('epoch_data_center_timelines', 'timeline', 3.0),
+  ('epoch_data_center_timelines', 'total', 1.0),
+  ('epoch_data_center_timelines', 'under', 0.5),
+  ('epoch_data_center_timelines', 'up', 0.5),
+  ('epoch_data_center_timelines', 'us', 1.5),
+  ('epoch_data_center_timelines', 'usd', 4.0),
+  ('epoch_data_center_timelines', 'use', 1.5),
+  ('epoch_data_center_timelines', 'water', 1.5),
+  ('epoch_data_center_timelines', 'way', 0.5),
+  ('epoch_data_center_timelines', 'what', 0.5),
+  ('epoch_data_center_timelines', 'year', 0.5),
   ('fema_flood_zones', 'ae', 0.5),
   ('fema_flood_zones', 'ao', 0.5),
   ('fema_flood_zones', 'arcgis', 1.5),
@@ -7347,7 +8920,8 @@ SELECT * FROM (VALUES
   ('hifld_transmission_lines', 'snapshot', 1.0),
   ('hifld_transmission_lines', 'source', 3.0),
   ('hifld_transmission_lines', 'sourcedate', 1.0),
-  ('hifld_transmission_lines', 'spatial', 0.5),
+  ('hifld_transmission_lines',)__opendata__"
+    R"__opendata__( 'spatial', 0.5),
   ('hifld_transmission_lines', 'status', 1.0),
   ('hifld_transmission_lines', 'step', 0.5),
   ('hifld_transmission_lines', 'sub', 2.0),
@@ -7364,8 +8938,7 @@ SELECT * FROM (VALUES
   ('hifld_transmission_lines', 'val', 2.0),
   ('hifld_transmission_lines', 'validated', 0.5),
   ('hifld_transmission_lines', 'validation', 0.5),
-  ('hifld_trans)__opendata__"
-    R"__opendata__(mission_lines', 'volt', 1.0),
+  ('hifld_transmission_lines', 'volt', 1.0),
   ('hifld_transmission_lines', 'voltage', 2.0),
   ('hifld_transmission_lines', 'went', 1.0),
   ('hifld_transmission_lines', 'when', 1.5),
@@ -7520,7 +9093,8 @@ SELECT * FROM (VALUES
   ('hifld_cellular_towers', 'licensed', 0.5),
   ('hifld_cellular_towers', 'licensee', 1.5),
   ('hifld_cellular_towers', 'licstatus', 1.0),
-  ('hifld_cellular_towers', 'link', 0.5),
+  ('hifld_cellular_towe)__opendata__"
+    R"__opendata__(rs', 'link', 0.5),
   ('hifld_cellular_towers', 'lo', 3.0),
   ('hifld_cellular_towers', 'locadd', 1.0),
   ('hifld_cellular_towers', 'location', 7.0),
@@ -7538,8 +9112,7 @@ SELECT * FROM (VALUES
   ('hifld_cellular_towers', 'negative', 1.0),
   ('hifld_cellular_towers', 'nepa', 1.5),
   ('hifld_cellular_towers', 'none', 0.5),
-  ('hifld_cellular_)__opendata__"
-    R"__opendata__(towers', 'not', 1.5),
+  ('hifld_cellular_towers', 'not', 1.5),
   ('hifld_cellular_towers', 'number', 1.5),
   ('hifld_cellular_towers', 'offline', 1.0),
   ('hifld_cellular_towers', 'open', 1.0),
@@ -7718,7 +9291,8 @@ SELECT * FROM (VALUES
   ('hifld_ems_stations', 'emergency', 3.0),
   ('hifld_ems_stations', 'ems', 6.5),
   ('hifld_ems_stations', 'entrance', 0.5),
-  ('hifld_ems_stations', 'epsg', 0.5),
+  ('hifld_ems_s)__opendata__"
+    R"__opendata__(tations', 'epsg', 0.5),
   ('hifld_ems_stations', 'every', 0.5),
   ('hifld_ems_stations', 'facility', 1.0),
   ('hifld_ems_stations', 'fcode', 1.5),
@@ -7737,8 +9311,7 @@ SELECT * FROM (VALUES
   ('hifld_ems_stations', 'homeland', 1.0),
   ('hifld_ems_stations', 'id', 4.5),
   ('hifld_ems_stations', 'identifier', 1.0),
-  ('hifld_ems_sta)__opendata__"
-    R"__opendata__(tions', 'information', 0.5),
+  ('hifld_ems_stations', 'information', 0.5),
   ('hifld_ems_stations', 'infrastructure', 4.0),
   ('hifld_ems_stations', 'islandmark', 1.0),
   ('hifld_ems_stations', 'level', 1.5),
@@ -7878,7 +9451,8 @@ SELECT * FROM (VALUES
   ('hifld_electric_retail_territories', 'transmission', 0.5),
   ('hifld_electric_retail_territories', 'type', 1.5),
   ('hifld_electric_retail_territories', 'unit', 1.0),
-  ('hifld_electric_retail_territories', 'url', 1.0),
+  ('hifld_electric_retail_territories', 'url', 1.0)__opendata__"
+    R"__opendata__(),
   ('hifld_electric_retail_territories', 'usa', 0.5),
   ('hifld_electric_retail_territories', 'utility', 4.0),
   ('hifld_electric_retail_territories', 'val', 2.0),
@@ -7894,8 +9468,7 @@ SELECT * FROM (VALUES
   ('hifld_electric_retail_territories', 'zip', 1.5),
   ('hud_lihtc', '0br', 1.0),
   ('hud_lihtc', '1br', 1.0),
-  ('hud_li)__opendata__"
-    R"__opendata__(htc', '2br', 1.0),
+  ('hud_lihtc', '2br', 1.0),
   ('hud_lihtc', '3br', 1.0),
   ('hud_lihtc', '4br', 1.0),
   ('hud_lihtc', 'abbreviation', 1.0),
@@ -8120,7 +9693,8 @@ SELECT * FROM (VALUES
   ('hud_lihtc', 'population', 4.0),
   ('hud_lihtc', 'postal', 0.5),
   ('hud_lihtc', 'postnet', 0.5),
-  ('hud_lihtc', 'prior', 0.5),
+  ('h)__opendata__"
+    R"__opendata__(ud_lihtc', 'prior', 0.5),
   ('hud_lihtc', 'probability', 0.5),
   ('hud_lihtc', 'processed', 0.5),
   ('hud_lihtc', 'prof', 1.0),
@@ -8144,8 +9718,7 @@ SELECT * FROM (VALUES
   ('hud_lihtc', 'represent', 1.0),
   ('hud_lihtc', 'return', 4.5),
   ('hud_lihtc', 'rhs', 1.5),
-  ('hud_lihtc', 'rico')__opendata__"
-    R"__opendata__(, 0.5),
+  ('hud_lihtc', 'rico', 0.5),
   ('hud_lihtc', 'rm', 0.5),
   ('hud_lihtc', 'room', 0.5),
   ('hud_lihtc', 'route', 0.5),
@@ -8335,7 +9908,8 @@ SELECT * FROM (VALUES
   ('hud_public_housing', 'current', 2.5),
   ('hud_public_housing', 'date', 5.0),
   ('hud_public_housing', 'ddaprd', 0.5),
-  ('hud_public_housing', 'dddrft', 0.5),
+  ('hud_public_housing')__opendata__"
+    R"__opendata__(, 'dddrft', 0.5),
   ('hud_public_housing', 'ddprop', 0.5),
   ('hud_public_housing', 'decimal', 2.5),
   ('hud_public_housing', 'defined', 3.0),
@@ -8354,8 +9928,7 @@ SELECT * FROM (VALUES
   ('hud_public_housing', 'dir', 3.0),
   ('hud_public_housing', 'directional', 0.5),
   ('hud_public_housing', 'disability', 2.0),
-  )__opendata__"
-    R"__opendata__(('hud_public_housing', 'disabled', 4.0),
+  ('hud_public_housing', 'disabled', 4.0),
   ('hud_public_housing', 'dispo', 1.5),
   ('hud_public_housing', 'district', 0.5),
   ('hud_public_housing', 'divided', 0.5),
@@ -8531,7 +10104,8 @@ SELECT * FROM (VALUES
   ('hud_public_housing', 'other', 1.5),
   ('hud_public_housing', 'out', 1.0),
   ('hud_public_housing', 'overhoused', 1.5),
-  ('hud_public_housing', 'owner', 0.5),
+  ('hud_public_housing', 'own)__opendata__"
+    R"__opendata__(er', 0.5),
   ('hud_public_housing', 'ownsfd', 1.0),
   ('hud_public_housing', 'pacific', 0.5),
   ('hud_public_housing', 'participant', 3.0),
@@ -8551,8 +10125,7 @@ SELECT * FROM (VALUES
   ('hud_public_housing', 'physical', 1.0),
   ('hud_public_housing', 'place', 7.0),
   ('hud_public_housing', 'place2kx', 1.0),
-  (')__opendata__"
-    R"__opendata__(hud_public_housing', 'po', 0.5),
+  ('hud_public_housing', 'po', 0.5),
   ('hud_public_housing', 'point', 3.0),
   ('hud_public_housing', 'population', 1.0),
   ('hud_public_housing', 'postal', 0.5),
@@ -8687,6 +10260,266 @@ SELECT * FROM (VALUES
   ('hud_public_housing', 'zip11', 1.0),
   ('hud_public_housing', 'zip5', 1.0),
   ('hud_public_housing', 'zip9', 1.0),
+  ('jodi_oil_primary', 'alpha', 0.5),
+  ('jodi_oil_primary', 'applicable', 0.5),
+  ('jodi_oil_primary', 'area', 1.0),
+  ('jodi_oil_primary', 'assessed', 0.5),
+  ('jodi_oil_primary', 'assessment', 1.5),
+  ('jodi_oil_primary', 'available', 0.5),
+  ('jodi_oil_primary', 'backflow', 0.5),
+  ('jodi_oil_primary', 'barrel', 1.5),
+  ('jodi_oil_primary', 'breakdown', 1.0),
+  ('jodi_oil_primary', 'caution', 0.5),
+  ('jodi_oil_primary', 'change', 0.5),
+  ('jodi_oil_primary', 'closing', 0.5),
+  ('jodi_oil_primary', 'clostlv', 0.5),
+  ('jodi_oil_primary', 'code', 1.5),
+  ('jodi_oil_primary', 'comparability', 0.5),
+  ('jodi_oil_primary', 'consult', 0.5),
+  ('jodi_oil_primary', 'convbbl', 0.5),
+  ('jodi_oil_primary', 'conversion', 0.5),
+  ('jodi_oil_primary', 'country', 4.5),
+  ('jodi_oil_primary', 'crude', 6.5),
+  ('jodi_oil_primary', 'crudeoil', 0.5),
+  ('jodi_oil_primary', 'day', 0.5),
+  ('jodi_oil_primary', 'demand', 1.0),
+  ('jodi_oil_primary', 'difference', 0.5),
+  ('jodi_oil_primary', 'direct', 0.5),
+  ('jodi_oil_primary', 'direcuse', 0.5),
+  ('jodi_oil_primary', 'energy', 4.0),
+  ('jodi_oil_primary', 'export', 0.5),
+  ('jodi_oil_primary', 'factor', 0.5),
+  ('jodi_oil_primary', 'flow', 1.0),
+  ('jodi_oil_primary', 'gas', 0.5),
+  ('jodi_oil_primary', 'import', 0.5),
+  ('jodi_oil_primary', 'indprod', 0.5),
+  ('jodi_oil_primary', 'initiative', 1.0),
+  ('jodi_oil_primary', 'intake', 0.5),
+  ('jodi_oil_primary', 'iso', 0.5),
+  ('jodi_oil_primary', 'january', 1.0),
+  ('jodi_oil_primary', 'jodi', 6.5),
+  ('jodi_oil_primary', 'joint', 1.0),
+  ('jodi_oil_primary', 'kbbl', 0.5),
+  ('jodi_oil_primary', 'kbd', 0.5),
+  ('jodi_oil_primary', 'kilolitre', 0.5),
+  ('jodi_oil_primary', 'kl', 0.5),
+  ('jodi)__opendata__"
+    R"__opendata__(_oil_primary', 'kton', 0.5),
+  ('jodi_oil_primary', 'level', 0.5),
+  ('jodi_oil_primary', 'liquid', 0.5),
+  ('jodi_oil_primary', 'measure', 1.0),
+  ('jodi_oil_primary', 'metadata', 0.5),
+  ('jodi_oil_primary', 'metric', 1.0),
+  ('jodi_oil_primary', 'mm', 0.5),
+  ('jodi_oil_primary', 'month', 3.5),
+  ('jodi_oil_primary', 'monthly', 1.0),
+  ('jodi_oil_primary', 'natural', 0.5),
+  ('jodi_oil_primary', 'ngl', 3.5),
+  ('jodi_oil_primary', 'not', 1.5),
+  ('jodi_oil_primary', 'null', 0.5),
+  ('jodi_oil_primary', 'obs', 1.0),
+  ('jodi_oil_primary', 'oil', 17.0),
+  ('jodi_oil_primary', 'organisation', 1.0),
+  ('jodi_oil_primary', 'osource', 0.5),
+  ('jodi_oil_primary', 'other', 1.0),
+  ('jodi_oil_primary', 'othercrude', 0.5),
+  ('jodi_oil_primary', 'per', 0.5),
+  ('jodi_oil_primary', 'period', 1.0),
+  ('jodi_oil_primary', 'primary', 3.5),
+  ('jodi_oil_primary', 'product', 1.5),
+  ('jodi_oil_primary', 'production', 1.5),
+  ('jodi_oil_primary', 'reasonable', 0.5),
+  ('jodi_oil_primary', 'ref', 1.0),
+  ('jodi_oil_primary', 'refinery', 0.5),
+  ('jodi_oil_primary', 'refining', 1.0),
+  ('jodi_oil_primary', 'refinob', 0.5),
+  ('jodi_oil_primary', 'since', 1.0),
+  ('jodi_oil_primary', 'source', 0.5),
+  ('jodi_oil_primary', 'statdiff', 0.5),
+  ('jodi_oil_primary', 'statistical', 0.5),
+  ('jodi_oil_primary', 'stock', 2.0),
+  ('jodi_oil_primary', 'stockch', 0.5),
+  ('jodi_oil_primary', 'their', 0.5),
+  ('jodi_oil_primary', 'thousand', 2.5),
+  ('jodi_oil_primary', 'time', 1.0),
+  ('jodi_oil_primary', 'ton', 1.0),
+  ('jodi_oil_primary', 'total', 0.5),
+  ('jodi_oil_primary', 'totcrude', 0.5),
+  ('jodi_oil_primary', 'totexpsb', 0.5),
+  ('jodi_oil_primary', 'totimpsb', 0.5),
+  ('jodi_oil_primary', 'trade', 1.0),
+  ('jodi_oil_primary', 'transbak', 0.5),
+  ('jodi_oil_primary', 'transferred', 0.5),
+  ('jodi_oil_primary', 'under', 0.5),
+  ('jodi_oil_primary', 'unit', 2.0),
+  ('jodi_oil_primary', 'use', 1.0),
+  ('jodi_oil_primary', 'value', 2.0),
+  ('jodi_oil_primary', 'verification', 0.5),
+  ('jodi_oil_primary', 'when', 0.5),
+  ('jodi_oil_primary', 'yyyy', 0.5),
+  ('jodi_oil_secondary', 'all', 0.5),
+  ('jodi_oil_secondary', 'alpha', 0.5),
+  ('jodi_oil_secondary', 'applicable', 0.5),
+  ('jodi_oil_secondary', 'area', 1.0),
+  ('jodi_oil_secondary', 'assessed', 0.5),
+  ('jodi_oil_secondary', 'assessment', 1.5),
+  ('jodi_oil_secondary', 'available', 0.5),
+  ('jodi_oil_secondary', 'aviation', 0.5),
+  ('jodi_oil_secondary', 'barrel', 1.5),
+  ('jodi_oil_secondary', 'breakdown', 1.0),
+  ('jodi_oil_secondary', 'caution', 0.5),
+  ('jodi_oil_secondary', 'change', 0.5),
+  ('jodi_oil_secondary', 'closing', 0.5),
+  ('jodi_oil_secondary', 'clostlv', 0.5),
+  ('jodi_oil_secondary', 'code', 1.5),
+  ('jodi_oil_secondary', 'comparability', 0.5),
+  ('jodi_oil_secondary', 'consult', 0.5),
+  ('jodi_oil_secondary', 'convbbl', 0.5),
+  ('jodi_oil_secondary', 'conversion', 0.5),
+  ('jodi_oil_secondary', 'country', 4.5),
+  ('jodi_oil_secondary', 'day', 0.5),
+  ('jodi_oil_secondary', 'demand', 1.5),
+  ('jodi_oil_secondary', 'diesel', 0.5),
+  ('jodi_oil_secondary', 'difference', 0.5),
+  ('jodi_oil_secondary', 'energy', 4.0),
+  ('jodi_oil_secondary', 'export', 0.5),
+  ('jodi_oil_secondary', 'factor', 0.5),
+  ('jodi_oil_secondary', 'flow', 1.0),
+  ('jodi_oil_secondary', 'fuel', 1.0),
+  ('jodi_oil_secondary', 'gas', 0.5),
+  ('jodi_oil_secondary', 'gasdy', 0.5),
+  ('jodi_oil_secondary', 'gasoline', 0.5),
+  ('jodi_oil_secondary', 'import', 0.5),
+  ('jodi_oil_secondary', 'initiative', 1.0),
+  ('jodi_oil_secondary', 'interproduct', 0.5),
+  ('jodi_oil_secondary', 'iptransf', 0.5),
+  ('jodi_oil_secondary', 'iso', 0.5),
+  ('jodi_oil_secondary', 'january', 1.0),
+  ('jodi_oil_secondary', 'jet', 0.5),
+  ('jodi_oil_secondary', 'jetkero', 0.5),
+  ('jodi_oil_secondary', 'jodi', 6.5),
+  ('jodi_oil_secondary', 'joint', 1.0),
+  ('jodi_oil_secondary', 'kbbl', 0.5),
+  ('jodi_oil_secondary', 'kbd', 0.5),
+  ('jodi_oil_secondary', 'kerosene', 1.5),
+  ('jodi_oil_secondary', 'kilolitre', 0.5),
+  ('jodi_oil_secondary', 'kl', 0.5),
+  ('jodi_oil_secondary', 'kton', 0.5),
+  ('jodi_oil_secondary', 'level', 0.5),
+  ('jodi_oil_secondary', 'lpg', 0.5),
+  ('jodi_oil_secondary', 'measure', 1.0),
+  ('jodi_oil_secondary', 'metadata', 0.5),
+  ('jodi_oil_secondary', 'metric', 1.0),
+  ('jodi_oil_secondary', 'mm', 0.5),
+  ('jodi_oil_secondary', 'month', 3.5),
+  ('jodi_oil_secondary', 'monthly', 1.0),
+  ('jodi_oil_secondary', 'motor', 0.5),
+  ('jodi_oil_secondary', 'naphtha', 0.5),
+  ('jodi_oil_secondary', 'not', 1.5),
+  ('jodi_oil_secondary', 'null', 0.5),
+  ('jodi_oil_secondary', 'obs', 1.0),
+  ('jodi_oil_secondary', 'oil', 14.0),
+  ('jodi_oil_secondary', 'ononspec', 0.5),
+  ('jodi_oil_secondary', 'organisation', 1.0),
+  ('jodi_oil_secondary', 'other', 0.5),
+  ('jodi_oil_secondary', 'output', 0.5),
+  ('jodi_oil_secondary', 'part', 0.5),
+  ('jodi_oil_secondary', 'per', 0.5),
+  ('jodi_oil_secondary', 'period', 1.0),
+  ('jodi_oil_secondary', 'product', 8.5),
+  ('jodi_oil_secondary', 'production', 1.0),
+  ('jodi_oil_secondary', 'ptransf', 0.5),
+  ('jodi_oil_secondary', 'reasonable', 0.5),
+  ('jodi_oil_secondary', 'receipt', 1.0),
+  ('jodi_oil_secondary', 'ref', 1.0),
+  ('jodi_oil_secondary', 'refgrout', 0.5),
+  ('jodi_oil_secondary', 'refined', 3.0),
+  ('jodi_oil_secondary', 'refinery', 0.5),
+  ('jodi_oil_secondary', 'refining', 1.0),
+  ('jodi_oil_secondary', 'resfuel', 0.5),
+  ('jodi_oil_secondary', 'secondary', 3.0),
+  ('jodi_oil_secondary', 'since', 1.0),
+  ('jodi_oil_secondary', 'statdiff', 0.5),
+  ('jodi_oil_secondary', 'statistical', 0.5),
+  ('jodi_oil_secondary', 'stock', 2.0),
+  ('jodi_oil_secondary', 'stockch', 0.5),
+  ('jodi_oil_secondary', 'thousand', 2.5),
+  ('jodi_oil_secondary', 'time', 1.0),
+  ('jodi_oil_secondary', 'ton', 1.0),
+  ('jodi_oil_secondary', 'total', 0.5),
+  ('jodi_oil_secondary', 'totdemo', 0.5),
+  ('jodi_oil_secondary', 'totexpsb', 0.5),
+  ('jodi_oil_secondary', 'totimpsb', 0.5),
+  ('jodi_oil_secondary', 'totprod', 0.5),
+  ('jodi_oil_secondary', 'trade', 1.0),
+  ('jodi_oil_secondary', 'transfer', 0.5),
+  ('jodi_oil_secondary', 'transferred', 0.5),
+  ('jodi_oil_secondary', 'under', 0.5),
+  ('jodi_oil_secondary', 'unit', 2.0),
+  ('jodi_oil_secondary', 'use', 0.5),
+  ('jodi_oil_secondary', 'value', 2.0),
+  ('jodi_oil_secondary', 'verification', 0.5),
+  ('jodi_oil_secondary', 'when', 0.5),
+  ('jodi_oil_secondary', 'yyyy', 0.5),
+  ('neso_generation_mix', 'all', 0.5),
+  ('neso_generation_mix', 'biomass', 4.0),
+  ('neso_generation_mix', 'britain', 1.0),
+  ('neso_generation_mix', 'carbon', 11.5),
+  ('neso_generation_mix', 'coal', 4.0),
+  ('neso_generation_mix', 'connected', 2.0),
+  ('neso_generation_mix', 'consumed', 0.5),
+  ('neso_generation_mix', 'datetime', 1.0),
+  ('neso_generation_mix', 'dioxide', 0.5),
+  ('neso_generation_mix', 'distribution', 1.0),
+  ('neso_generation_mix', 'electricity', 4.5),
+  ('neso_generation_mix', 'emb', 2.0),
+  ('neso_generation_mix', 'embedded', 1.0),
+  ('neso_generation_mix', 'emission', 3.0),
+  ('neso_generation_mix', 'emitted', 0.5),
+  ('neso_generation_mix', 'energy', 4.0),
+  ('neso_generation_mix', 'fossil', 3.0),
+  ('neso_generation_mix', 'fuel', 2.0),
+  ('neso_generation_mix', 'gas', 4.0),
+  ('neso_generation_mix', 'gb', 3.0),
+  ('neso_generation_mix', 'gco2', 0.5),
+  ('neso_generation_mix', 'generation', 26.5),
+  ('neso_generation_mix', 'great', 1.0),
+  ('neso_generation_mix', 'half', 1.5),
+  ('neso_generation_mix', 'hour', 1.0),
+  ('neso_generation_mix', 'hourly', 1.0),
+  ('neso_generation_mix', 'hydro', 6.0),
+  ('neso_generation_mix', 'import', 3.5),
+  ('neso_generation_mix', 'included', 0.5),
+  ('neso_generation_mix', 'intensity', 5.0),
+  ('neso_generation_mix', 'interconnector', 1.0),
+  ('neso_generation_mix', 'kilowatt', 0.5),
+  ('neso_generation_mix', 'kingdom', 3.0),
+  ('neso_generation_mix', 'kwh', 0.5),
+  ('neso_generation_mix', 'low', 3.0),
+  ('neso_generation_mix', 'mix', 7.0),
+  ('neso_generation_mix', 'mw', 8.0),
+  ('neso_generation_mix', 'national', 1.0),
+  ('neso_generation_mi)__opendata__"
+    R"__opendata__(x', 'neso', 6.0),
+  ('neso_generation_mix', 'network', 1.0),
+  ('neso_generation_mix', 'nuclear', 5.0),
+  ('neso_generation_mix', 'operator', 1.0),
+  ('neso_generation_mix', 'other', 3.0),
+  ('neso_generation_mix', 'per', 0.5),
+  ('neso_generation_mix', 'perc', 15.0),
+  ('neso_generation_mix', 'renewable', 3.0),
+  ('neso_generation_mix', 'share', 7.5),
+  ('neso_generation_mix', 'since', 1.0),
+  ('neso_generation_mix', 'solar', 6.0),
+  ('neso_generation_mix', 'source', 3.5),
+  ('neso_generation_mix', 'start', 0.5),
+  ('neso_generation_mix', 'storage', 3.5),
+  ('neso_generation_mix', 'system', 1.0),
+  ('neso_generation_mix', 'transmission', 1.0),
+  ('neso_generation_mix', 'united', 3.0),
+  ('neso_generation_mix', 'utc', 0.5),
+  ('neso_generation_mix', 'wind', 9.0),
+  ('neso_generation_mix', 'zero', 3.0),
   ('nifc_fire_incidents', 'abcdmisc', 1.0),
   ('nifc_fire_incidents', 'accounting', 0.5),
   ('nifc_fire_incidents', 'acre', 1.5),
@@ -8744,8 +10577,7 @@ SELECT * FROM (VALUES
   ('nifc_fire_incidents', 'chaparral', 0.5),
   ('nifc_fire_incidents', 'character', 1.0),
   ('nifc_fire_incidents', 'circumstance', 0.5),
-  ('nifc_fire_incidents', 'city', 1.0))__opendata__"
-    R"__opendata__(,
+  ('nifc_fire_incidents', 'city', 1.0),
   ('nifc_fire_incidents', 'claim', 0.5),
   ('nifc_fire_incidents', 'class', 0.5),
   ('nifc_fire_incidents', 'classification', 0.5),
@@ -8849,7 +10681,8 @@ SELECT * FROM (VALUES
   ('nifc_fire_incidents', 'firecode', 3.0),
   ('nifc_fire_incidents', 'firedepartmentid', 1.0),
   ('nifc_fire_incidents', 'firediscoverydatetime', 1.0),
-  ('nifc_fire_incidents', 'firemgmtcomplexity', 1.0),
+  ('nifc_fire_incidents)__opendata__"
+    R"__opendata__(', 'firemgmtcomplexity', 1.0),
   ('nifc_fire_incidents', 'fireoutdatetime', 1.0),
   ('nifc_fire_incidents', 'firereporting', 0.5),
   ('nifc_fire_incidents', 'firestrategyconfinepercent', 1.0),
@@ -8920,8 +10753,7 @@ SELECT * FROM (VALUES
   ('nifc_fire_incidents', 'inside', 0.5),
   ('nifc_fire_incidents', 'integrated', 0.5),
   ('nifc_fire_incidents', 'interagency', 0.5),
-  (')__opendata__"
-    R"__opendata__(nifc_fire_incidents', 'investigation', 0.5),
+  ('nifc_fire_incidents', 'investigation', 0.5),
   ('nifc_fire_incidents', 'iroc', 0.5),
   ('nifc_fire_incidents', 'irwin', 3.5),
   ('nifc_fire_incidents', 'irwinid', 1.0),
@@ -9026,7 +10858,8 @@ SELECT * FROM (VALUES
   ('nifc_fire_incidents', 'poojurisdictionalunitparentunit', 1.0),
   ('nifc_fire_incidents', 'poolandownercategory', 1.0),
   ('nifc_fire_incidents', 'poolandownerkind', 1.0),
-  ('nifc_fire_incidents', 'poolegaldescprincipalmeridian', 1.0),
+  ('nifc_fire_incidents', 'p)__opendata__"
+    R"__opendata__(oolegaldescprincipalmeridian', 1.0),
   ('nifc_fire_incidents', 'poolegaldescqtr', 1.0),
   ('nifc_fire_incidents', 'poolegaldescqtrqtr', 1.0),
   ('nifc_fire_incidents', 'poolegaldescrange', 1.0),
@@ -9099,8 +10932,7 @@ SELECT * FROM (VALUES
   ('nifc_fire_incidents', 'specific', 2.5),
   ('nifc_fire_incidents', 'ssuuuu', 0.5),
   ('nifc_fire_incidents', 'start', 1.0),
-  ('nifc_fire_incidents', 'started', )__opendata__"
-    R"__opendata__(0.5),
+  ('nifc_fire_incidents', 'started', 0.5),
   ('nifc_fire_incidents', 'state', 4.0),
   ('nifc_fire_incidents', 'strategic', 1.0),
   ('nifc_fire_incidents', 'strategicdecisionpublishdate', 1.0),
@@ -9208,7 +11040,8 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'attr', 98.0),
   ('nifc_fire_perimeters', 'attribution', 1.0),
   ('nifc_fire_perimeters', 'authoritative', 0.5),
-  ('nifc_fire_perimeters', 'autocalc', 1.0),
+  ('nifc_fire_peri)__opendata__"
+    R"__opendata__(meters', 'autocalc', 1.0),
   ('nifc_fire_perimeters', 'barrel', 0.5),
   ('nifc_fire_perimeters', 'based', 0.5),
   ('nifc_fire_perimeters', 'behavior', 2.0),
@@ -9283,8 +11116,7 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'datecurrent', 1.0),
   ('nifc_fire_perimeters', 'debris', 0.5),
   ('nifc_fire_perimeters', 'decide', 0.5),
- )__opendata__"
-    R"__opendata__( ('nifc_fire_perimeters', 'decimal', 1.0),
+  ('nifc_fire_perimeters', 'decimal', 1.0),
   ('nifc_fire_perimeters', 'decision', 3.0),
   ('nifc_fire_perimeters', 'declared', 1.5),
   ('nifc_fire_perimeters', 'deeded', 1.0),
@@ -9384,7 +11216,8 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'general', 3.5),
   ('nifc_fire_perimeters', 'generated', 0.5),
   ('nifc_fire_perimeters', 'generation', 0.5),
-  ('nifc_fire_perimeters', 'geodesic', 0.5),
+  ('nifc_fire_per)__opendata__"
+    R"__opendata__(imeters', 'geodesic', 0.5),
   ('nifc_fire_perimeters', 'geographic', 0.5),
   ('nifc_fire_perimeters', 'geospatial', 0.5),
   ('nifc_fire_perimeters', 'gisacre', 1.0),
@@ -9454,8 +11287,7 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'isreimbursable', 1.0),
   ('nifc_fire_perimeters', 'istrespass', 1.0),
   ('nifc_fire_perimeters', 'isunifiedcommand', 1.0),
-  ('nifc_fi)__opendata__"
-    R"__opendata__(re_perimeters', 'isvisible', 1.0),
+  ('nifc_fire_perimeters', 'isvisible', 1.0),
   ('nifc_fire_perimeters', 'job', 0.5),
   ('nifc_fire_perimeters', 'jurisdiction', 2.0),
   ('nifc_fire_perimeters', 'jurisdictional', 0.5),
@@ -9560,7 +11392,8 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'poojurisdictunitparentunit', 1.0),
   ('nifc_fire_perimeters', 'poolandownercategory', 1.0),
   ('nifc_fire_perimeters', 'poolandownerkind', 1.0),
-  ('nifc_fire_perimeters', 'poolegaldescprincipalmerid', 1.0),
+  ('nifc_f)__opendata__"
+    R"__opendata__(ire_perimeters', 'poolegaldescprincipalmerid', 1.0),
   ('nifc_fire_perimeters', 'poolegaldescqtr', 1.0),
   ('nifc_fire_perimeters', 'poolegaldescqtrqtr', 1.0),
   ('nifc_fire_perimeters', 'poolegaldescrange', 1.0),
@@ -9632,8 +11465,7 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'slash', 0.5),
   ('nifc_fire_perimeters', 'smoking', 0.5),
   ('nifc_fire_perimeters', 'source', 9.0),
-  )__opendata__"
-    R"__opendata__(('nifc_fire_perimeters', 'sourceglobalid', 2.0),
+  ('nifc_fire_perimeters', 'sourceglobalid', 2.0),
   ('nifc_fire_perimeters', 'sourceoid', 2.0),
   ('nifc_fire_perimeters', 'sovereign', 0.5),
   ('nifc_fire_perimeters', 'spatial', 1.0),
@@ -9719,6 +11551,209 @@ SELECT * FROM (VALUES
   ('nifc_fire_perimeters', 'yes', 5.5),
   ('nifc_fire_perimeters', 'yyyy', 0.5),
   ('nifc_fire_perimeters', 'zone', 0.5),
+  ('swpc_kp_index', 'above', 0.5),
+  ('swpc_kp_index', 'activity', 1.0),
+  ('swpc_kp_index', 'alert', 1.0),
+  ('swpc_kp_index', 'behind', 0.5),
+  ('swpc_kp_index', 'center', 1.0),
+  ('swpc_kp_index', 'count', 1.0),
+  ('swpc_kp_index', 'day', 3.0),
+  ('swpc_kp_index', 'equivalent', 0.5),
+  ('swpc_kp_index', 'extreme', 0.5),
+  ('swpc_kp_index', 'forecast', 1.0),
+  ('swpc_kp_index', 'g1', 0.5),
+  ('swpc_kp_index', 'g5', 0.5),
+  ('swpc_kp_index', 'geomagnetic', 4.5),
+  ('swpc_kp_index', 'hazard', 3.0),
+  ('swpc_kp_index', 'hour', 1.0),
+  ('swpc_kp_index', 'index', 8.0),
+  ('swpc_kp_index', 'indice', 0.5),
+  ('swpc_kp_index', 'kp', 4.0),
+  ('swpc_kp_index', 'last', 3.5),
+  ('swpc_kp_index', 'linear', 0.5),
+  ('swpc_kp_index', 'noaa', 1.5),
+  ('swpc_kp_index', 'number', 0.5),
+  ('swpc_kp_index', 'observatory', 0.5),
+  ('swpc_kp_index', 'observed', 1.0),
+  ('swpc_kp_index', 'period', 0.5),
+  ('swpc_kp_index', 'plane)__opendata__"
+    R"__opendata__(tary', 4.5),
+  ('swpc_kp_index', 'prediction', 1.0),
+  ('swpc_kp_index', 'quiet', 0.5),
+  ('swpc_kp_index', 'running', 1.5),
+  ('swpc_kp_index', 'scale', 0.5),
+  ('swpc_kp_index', 'space', 5.0),
+  ('swpc_kp_index', 'start', 0.5),
+  ('swpc_kp_index', 'station', 1.0),
+  ('swpc_kp_index', 'storm', 1.0),
+  ('swpc_kp_index', 'swpc', 3.0),
+  ('swpc_kp_index', 'tag', 1.0),
+  ('swpc_kp_index', 'time', 1.0),
+  ('swpc_kp_index', 'utc', 0.5),
+  ('swpc_kp_index', 'value', 0.5),
+  ('swpc_kp_index', 'weather', 5.0),
+  ('swpc_kp_forecast', 'activity', 1.0),
+  ('swpc_kp_forecast', 'alert', 1.0),
+  ('swpc_kp_forecast', 'below', 0.5),
+  ('swpc_kp_forecast', 'center', 1.0),
+  ('swpc_kp_forecast', 'day', 3.0),
+  ('swpc_kp_forecast', 'estimated', 0.5),
+  ('swpc_kp_forecast', 'extreme', 0.5),
+  ('swpc_kp_forecast', 'forecast', 7.0),
+  ('swpc_kp_forecast', 'g1', 0.5),
+  ('swpc_kp_forecast', 'g5', 0.5),
+  ('swpc_kp_forecast', 'geomagnetic', 4.5),
+  ('swpc_kp_forecast', 'hazard', 3.0),
+  ('swpc_kp_forecast', 'hour', 0.5),
+  ('swpc_kp_forecast', 'index', 4.5),
+  ('swpc_kp_forecast', 'kp', 4.0),
+  ('swpc_kp_forecast', 'level', 1.0),
+  ('swpc_kp_forecast', 'minor', 0.5),
+  ('swpc_kp_forecast', 'noaa', 2.5),
+  ('swpc_kp_forecast', 'null', 0.5),
+  ('swpc_kp_forecast', 'observed', 5.5),
+  ('swpc_kp_forecast', 'period', 0.5),
+  ('swpc_kp_forecast', 'planetary', 4.5),
+  ('swpc_kp_forecast', 'predicted', 0.5),
+  ('swpc_kp_forecast', 'prediction', 1.0),
+  ('swpc_kp_forecast', 'scale', 1.0),
+  ('swpc_kp_forecast', 'space', 5.0),
+  ('swpc_kp_forecast', 'start', 0.5),
+  ('swpc_kp_forecast', 'storm', 1.0),
+  ('swpc_kp_forecast', 'swpc', 3.0),
+  ('swpc_kp_forecast', 'tag', 1.0),
+  ('swpc_kp_forecast', 'time', 1.0),
+  ('swpc_kp_forecast', 'utc', 0.5),
+  ('swpc_kp_forecast', 'weather', 5.0),
+  ('swpc_alerts', 'activity', 1.0),
+  ('swpc_alerts', 'alert', 10.5),
+  ('swpc_alerts', 'center', 1.0),
+  ('swpc_alerts', 'code', 0.5),
+  ('swpc_alerts', 'datetime', 1.0),
+  ('swpc_alerts', 'forecast', 1.0),
+  ('swpc_alerts', 'full', 0.5),
+  ('swpc_alerts', 'geomagnetic', 1.0),
+  ('swpc_alerts', 'hazard', 3.0),
+  ('swpc_alerts', 'id', 1.0),
+  ('swpc_alerts', 'index', 1.5),
+  ('swpc_alerts', 'issue', 1.0),
+  ('swpc_alerts', 'issued', 0.5),
+  ('swpc_alerts', 'k04a', 0.5),
+  ('swpc_alerts', 'message', 1.5),
+  ('swpc_alerts', 'noaa', 1.0),
+  ('swpc_alerts', 'observed', 1.0),
+  ('swpc_alerts', 'planetary', 1.0),
+  ('swpc_alerts', 'prediction', 1.0),
+  ('swpc_alerts', 'product', 1.5),
+  ('swpc_alerts', 'space', 8.0),
+  ('swpc_alerts', 'swpc', 3.0),
+  ('swpc_alerts', 'text', 0.5),
+  ('swpc_alerts', 'utc', 0.5),
+  ('swpc_alerts', 'warning', 3.0),
+  ('swpc_alerts', 'watche', 3.0),
+  ('swpc_alerts', 'weather', 8.0),
+  ('swpc_alerts', 'when', 0.5),
+  ('nve_reservoirs', 'aar', 1.0),
+  ('nve_reservoirs', 'all', 1.0),
+  ('nve_reservoirs', 'area', 2.5),
+  ('nve_reservoirs', 'before', 1.0),
+  ('nve_reservoirs', 'capacity', 2.0),
+  ('nve_reservoirs', 'change', 0.5),
+  ('nve_reservoirs', 'date', 0.5),
+  ('nve_reservoirs', 'dato', 1.0),
+  ('nve_reservoirs', 'directorate', 1.0),
+  ('nve_reservoirs', 'el', 1.0),
+  ('nve_reservoirs', 'electricity', 0.5),
+  ('nve_reservoirs', 'end', 0.5),
+  ('nve_reservoirs', 'endring', 1.0),
+  ('nve_reservoirs', 'energy', 4.5),
+  ('nve_reservoirs', 'figure', 0.5),
+  ('nve_reservoirs', 'filling', 5.5),
+  ('nve_reservoirs', 'forrige', 1.0),
+  ('nve_reservoirs', 'fraction', 1.5),
+  ('nve_reservoirs', 'fylling', 1.0),
+  ('nve_reservoirs', 'fyllingsgrad', 3.0),
+  ('nve_reservoirs', 'hydro', 3.0),
+  ('nve_reservoirs', 'hydropower', 4.0),
+  ('nve_reservoirs', 'id', 1.0),
+  ('nve_reservoirs', 'iso', 3.0),
+  ('nve_reservoirs', 'kapasitet', 1.0),
+  ('nve_reservoirs', 'kind', 1.0),
+  ('nve_reservoirs', 'measurement', 0.5),
+  ('nve_reservoirs', 'neste', 1.0),
+  ('nve_reservoirs', 'next', 0.5),
+  ('nve_reservoirs', 'no', 0.5),
+  ('nve_reservoirs', 'no2', 0.5),
+  ('nve_reservoirs', 'norway', 8.0),
+  ('nve_reservoirs', 'norwegian', 1.0),
+  ('nve_reservoirs', 'number', 0.5),
+  ('nve_reservoirs', 'nve', 4.0),
+  ('nve_reservoirs', 'omrnr', 1.0),
+  ('nve_reservoirs', 'omrtype', 1.0),
+  ('nve_reservoirs', 'price', 1.0),
+  ('nve_reservoirs', 'publiseringsdato', 1.0),
+  ('nve_reservoirs', 'published', 0.5),
+  ('nve_reservoirs', 'reservoir', 10.5),
+  ('nve_reservoirs', 'resource', 1.0),
+  ('nve_reservoirs', 'since', 1.5),
+  ('nve_reservoirs', 'stored', 0.5),
+  ('nve_reservoirs', 'sunday', 0.5),
+  ('nve_reservoirs', 'twh', 3.0),
+  ('nve_reservoirs', 'uke', 2.0),
+  ('nve_reservoirs', 'vass', 0.5),
+  ('nve_reservoirs', 'water', 4.0),
+  ('nve_reservoirs', 'watercourse', 0.5),
+  ('nve_reservoirs', 'week', 5.5),
+  ('nve_reservoirs', 'weekly', 1.0),
+  ('nve_reservoirs', 'when', 0.5),
+  ('nve_reservoirs', 'within', 0.5),
+  ('nve_reservoirs', 'year', 0.5),
+  ('nve_reservoir_ranges', 'all', 1.0),
+  ('nve_reservoir_ranges', 'area', 2.5),
+  ('nve_reservoir_ranges', 'capacity', 1.5),
+  ('nve_reservoir_ranges', 'directorate', 1.0),
+  ('nve_reservoir_ranges', 'el', 1.0),
+  ('nve_reservoir_ranges', 'electricity', 0.5),
+  ('nve_reservoir_ranges', 'energy', 5.5),
+  ('nve_reservoir_ranges', 'filling', 5.5),
+  ('nve_reservoir_ranges', 'fraction', 1.5),
+  ('nve_reservoir_ranges', 'highest', 1.0),
+  ('nve_reservoir_ranges', 'hydro', 3.0),
+  ('nve_reservoir_ranges', 'hydropower', 4.0),
+  ('nve_reservoir_ranges', 'iso', 1.5),
+  ('nve_reservoir_ranges', 'kind', 1.0),
+  ('nve_reservoir_ranges', 'lowest', 1.0),
+  ('nve_reservoir_ranges', 'maxfyllingsgrad', 1.0),
+  ('nve_reservoir_ranges', 'maxfyllingtwh', 1.0),
+  ('nve_reservoir_ranges', 'maximum', 3.0),
+  ('nve_reservoir_ranges', 'median', 4.0),
+  ('nve_reservoir_ranges', 'medianfylling', 1.0),
+  ('nve_reservoir_ranges', 'medianfyllingsgrad', 1.0),
+  ('nve_reservoir_ranges', 'minfyllingsgrad', 1.0),
+  ('nve_reservoir_ranges', 'minfyllingtwh', 1.0),
+  ('nve_reservoir_ranges', 'minimum', 3.0),
+  ('nve_reservoir_ranges', 'no', 0.5),
+  ('nve_reservoir_ranges', 'no2', 0.5),
+  ('nve_reservoir_ranges', 'norway', 8.0),
+  ('nve_reservoir_ranges', 'norwegian', 1.0),
+  ('nve_reservoir_ranges', 'number', 0.5),
+  ('nve_reservoir_ranges', 'nve', 4.0),
+  ('nve_reservoir_ranges', 'omrnr', 1.0),
+  ('nve_reservoir_ranges', 'omrtype', 1.0),
+  ('nve_reservoir_ranges', 'price', 1.0),
+  ('nve_reservoir_ranges', 'range', 3.0),
+  ('nve_reservoir_ranges', 'reservoir', 10.0),
+  ('nve_reservoir_ranges', 'resource', 1.0),
+  ('nve_reservoir_ranges', 'since', 1.0),
+  ('nve_reservoir_ranges', 'stored', 1.5),
+  ('nve_reservoir_ranges', 'twh', 2.5),
+  ('nve_reservoir_ranges', 'uke', 1.0),
+  ('nve_reservoir_ranges', 'vass', 0.5),
+  ('nve_reservoir_ranges', 'water', 4.0),
+  ('nve_reservoir_ranges', 'watercourse', 0.5),
+  ('nve_reservoir_ranges', 'week', 6.5),
+  ('nve_reservoir_ranges', 'weekly', 1.0),
+  ('nve_reservoir_ranges', 'within', 0.5),
   ('nws_warnings', 'abbreviation', 0.5),
   ('nws_warnings', 'alert', 3.5),
   ('nws_warnings', 'arcgis', 0.5),
@@ -9753,7 +11788,8 @@ SELECT * FROM (VALUES
   ('nws_warnings', 'message', 1.0),
   ('nws_warnings', 'motion', 1.0),
   ('nws_warnings', 'msg', 1.0),
-  ('nws_warnings', 'need', 1.0),
+ )__opendata__"
+    R"__opendata__( ('nws_warnings', 'need', 1.0),
   ('nws_warnings', 'nws', 3.0),
   ('nws_warnings', 'occurrence', 1.0),
   ('nws_warnings', 'office', 0.5),
@@ -9784,10 +11820,186 @@ SELECT * FROM (VALUES
   ('nws_warnings', 'wfo', 1.0),
   ('nws_warnings', 'when', 1.0),
   ('nws_warnings', 'who', 1.0),
+  ('ofac_sdn', 'aircraft', 2.0),
+  ('ofac_sdn', 'aliase', 0.5),
+  ('ofac_sdn', 'birth', 0.5),
+  ('ofac_sdn', 'call', 1.5),
+  ('ofac_sdn', 'company', 1.5),
+  ('ofac_sdn', 'date', 0.5),
+  ('ofac_sdn', 'deadweight', 0.5),
+  ('ofac_sdn', 'designated', 4.0),
+  ('ofac_sdn', 'ent', 1.0),
+  ('ofac_sdn', 'entity', 1.0),
+  ('ofac_sdn', 'flag', 1.5),
+  ('ofac_sdn', 'gross', 0.5),
+  ('ofac_sdn', 'grt', 1.0),
+  ('ofac_sdn', 'id', 0.5),
+  ('ofac_sdn', 'identifying', 0.5),
+  ('ofac_sdn', 'imo', 0.5),
+  ('ofac_sdn', 'individual', 1.0),
+  ('ofac_sdn', 'information', 0.5),
+  ('ofac_sdn', 'list', 4.0),
+  ('ofac_sdn', 'listing', 1.0),
+  ('ofac_sdn', 'name', 1.5),
+  ('ofac_sdn', 'national', 4.0),
+  ('ofac_sdn', 'null', 0.5),
+  ('ofac_sdn', 'num', 1.0),
+  ('ofac_sdn', 'number', 0.5),
+  ('ofac_sdn', 'ofac', 6.0),
+  ('ofac_sdn', 'other', 0.5),
+  ('ofac_sdn', 'owner', 1.5),
+  ('ofac_sdn', 'people', 1.0),
+  ('ofac_sdn', 'person', 0.5),
+  ('ofac_sdn', 'program', 2.0),
+  ('ofac_sdn', 'registered', 0.5),
+  ('ofac_sdn', 'remark', 1.0),
+  ('ofac_sdn', 'sanction', 3.5),
+  ('ofac_sdn', 'sanctioned', 1.0),
+  ('ofac_sdn', 'sdn', 9.0),
+  ('ofac_sdn', 'shipping', 3.0),
+  ('ofac_sdn', 'sign', 1.5),
+  ('ofac_sdn', 'specially', 4.0),
+  ('ofac_sdn', 'such', 0.5),
+  ('ofac_sdn', 'title', 1.5),
+  ('ofac_sdn', 'tonnage', 2.0),
+  ('ofac_sdn', 'treasury', 1.0),
+  ('ofac_sdn', 'type', 2.5),
+  ('ofac_sdn', 'under', 0.5),
+  ('ofac_sdn', 'unique', 0.5),
+  ('ofac_sdn', 'vess', 3.0),
+  ('ofac_sdn', 'vessel', 5.0),
+  ('ons_reservoirs', 'brazil', 7.0),
+  ('ons_reservoirs', 'can', 1.0),
+  ('ons_reservoirs', 'centre', 0.5),
+  ('ons_reservoirs', 'character', 0.5),
+  ('ons_reservoirs', 'code', 0.5),
+  ('ons_reservoirs', 'daily', 1.0),
+  ('ons_reservoirs', 'day', 4.5),
+  ('ons_reservoirs', 'ear', 4.0),
+  ('ons_reservoirs', 'energy', 8.5),
+  ('ons_reservoirs', 'grid', 1.0),
+  ('ons_reservoirs', 'hydro', 3.0),
+  ('ons_reservoirs', 'hydropower', 4.0),
+  ('ons_reservoirs', 'id', 1.0),
+  ('ons_reservoirs', 'max', 1.0),
+  ('ons_reservoirs', 'measurement', 0.5),
+  ('ons_reservoirs', 'most', 1.0),
+  ('ons_reservoirs', 'mwme', 1.0),
+  ('ons_reservoirs', 'mwmonth', 1.0),
+  ('ons_reservoirs', 'name', 0.5),
+  ('ons_reservoirs', 'national', 1.0),
+  ('ons_reservoirs', 'ne', 0.5),
+  ('ons_reservoirs', 'nom', 1.0),
+  ('ons_reservoirs', 'north', 0.5),
+  ('ons_reservoirs', 'northeast', 0.5),
+  ('ons_reservoirs', 'ons', 4.0),
+  ('ons_reservoirs', 'operator', 1.0),
+  ('ons_reservoirs', 'percentual', 1.0),
+  ('ons_reservoirs', 'reservoir', 8.0),
+  ('ons_reservoirs', 'se', 0.5),
+  ('ons_reservoirs', 'since', 1.0),
+  ('ons_reservoirs', 'south', 0.5),
+  ('ons_reservoirs', 'southeast', 0.5),
+  ('ons_reservoirs', 'space', 0.5),
+  ('ons_reservoirs', 'store', 1.0),
+  ('ons_reservoirs', 'stored', 5.0),
+  ('ons_reservoirs', 'subsistema', 5.0),
+  ('ons_reservoirs', 'subsystem', 4.5),
+  ('ons_reservoirs', 'trailing', 0.5),
+  ('ons_reservoirs', 'two', 0.5),
+  ('ons_reservoirs', 'verif', 2.0),
+  ('ons_reservoirs', 'water', 3.0),
+  ('ons_reservoirs', 'west', 0.5),
+  ('pegelonline_stations', 'agency', 1.0),
+  ('pegelonline_stations', 'along', 0.5),
+  ('pegelonline_stations', 'between', 0.5),
+  ('pegelonline_stations', 'character', 1.0),
+  ('pegelonline_stations', 'current', 3.0),
+  ('pegelonline_stations', 'currentmeasurement', 0.5),
+  ('pegelonline_stations', 'decimal', 1.0),
+  ('pegelonline_stations', 'degree', 1.0),
+  ('pegelonline_stations', 'discharge', 0.5),
+  ('pegelonline_stations', 'equidistance', 0.5),
+  ('pegelonline_stations', 'every', 1.0),
+  ('pegelonline_stations', 'federal', 1.0),
+  ('pegelonline_stations', 'few', 1.0),
+  ('pegelonline_stations', 'gauge', 11.0),
+  ('pegelonline_stations', 'gaugezero', 0.5),
+  ('pegelonline_stations', 'german', 3.0),
+  ('pegelonline_stations', 'germany', 4.0),
+  ('pegelonline_stations', 'height', 0.5),
+  ('pegelonline_stations', 'id', 0.5),
+  ('pegelonline_stations', 'km', 1.5),
+  ('pegelonline_stations', 'latitude', 1.5),
+  ('pegelonline_stations', 'level', 1.5),
+  ('pegelonline_stations', 'longitude', 1.5),
+  ('pegelonline_stations', 'longname', 1.5),
+  ('pegelonline_stations', 'minute', 1.5),
+  ('pegelonline_stations', 'most', 1.0),
+  ('pegelonline_stations', 'name', 1.0),
+  ('pegelonline_stations', 'number', 1.5),
+  ('pegelonline_stations', 'office', 0.5),
+  ('pegelonline_stations', 'official', 0.5),
+  ('pegelonline_stations', 'other', 1.0),
+  ('pegelonline_stations', 'pegelnummer', 0.5),
+  ('pegelonline_stations', 'pegelonline', 4.0),
+  ('pegelonline_stations', 'position', 0.5),
+  ('pegelonline_stations', 'reading', 4.5),
+  ('pegelonline_stations', 'river', 3.0),
+  ('pegelonline_stations', 'run', 0.5),
+  ('pegelonline_stations', 'sery', 0.5),
+  ('pegelonline_stations', 'shipping', 0.5),
+  ('pegelonline_stations', 'short', 0.5),
+  ('pegelonline_stations', 'shortname', 2.0),
+  ('pegelonline_stations', 'station', 3.0),
+  ('pegelonline_stations', 'their', 3.0),
+  ('pegelonline_stations', 'time', 0.5),
+  ('pegelonline_stations', 'timesery', 1.0),
+  ('pegelonline_stations', 'unique', 0.5),
+  ('pegelonline_stations', 'unit', 0.5),
+  ('pegelonline_stations', 'updated', 1.0),
+  ('pegelonline_stations', 'uuid', 1.0),
+  ('pegelonline_stations', 'water', 5.5),
+  ('pegelonline_stations', 'waterway', 5.5),
+  ('pegelonline_stations', 'wgs84', 1.0),
+  ('pegelonline_stations', 'wsv', 1.0),
+  ('pegelonline_stations', 'zero', 0.5),
+  ('pegelonline_measurements', 'cm', 0.5),
+  ('pegelonline_measurements', 'day', 3.0),
+  ('pegelonline_measurements', 'every', 1.0),
+  ('pegelonline_measurements', 'federal', 1.0),
+  ('pegelonline_measurements', 'few', 1.0),
+  ('pegelonline_measurements', 'gauge', 7.0),
+  ('pegelonline_measurements', 'german', 3.0),
+  ('pegelonline_measurements', 'germany', 4.0),
+  ('pegelonline_measurements', 'iso', 0.5),
+  ('pegelonline_measurements', 'last', 3.0),
+  ('pegelonline_measurements', 'level', 1.5),
+  ('pegelonline_measurements', 'measurement', 3.0),
+  ('pegelonline_measurements', 'minute', 1.0),
+  ('pegelonline_measurements', 'most', 0.5),
+  ('pegelonline_measurements', 'offset', 0.5),
+  ('pegelonline_measurements', 'other', 1.0),
+  ('pegelonline_measurements', 'pegelonline', 4.5),
+  ('pegelonline_measurements', 'reading', 5.0),
+  ('pegelonline_measurements', 'river', 3.0),
+  ('pegelonline_measurements', 'see', 0.5),
+  ('pegelonline_measurements', 'sery', 0.5),
+  ('pegelonline_measurements', 'shipping', 3.0),
+  ('pegelonline_measurements', 'station', 0.5),
+  ('pegelonline_measurements', 'time', 1.0),
+  ('pegelonline_measurements', 'timestamp', 1.0),
+  ('pegelonline_measurements', 'unit', 0.5),
+  ('pegelonline_measurements', 'updated', 1.0),
+  ('pegelonline_measurements', 'value', 1.0),
+  ('pegelonline_measurements', 'water', 4.5),
+  ('pegelonline_measurements', 'waterway', 4.0),
+  ('pegelonline_measurements', 'wsv', 1.0),
   ('road511_events', 'across', 1.0),
   ('road511_events', 'active', 0.5),
   ('road511_events', 'affect', 0.5),
-  ('road511_events', 'affected', 2.5),
+  ('road5)__opendata__"
+    R"__opendata__(11_events', 'affected', 2.5),
   ('road511_events', 'api', 3.0),
   ('road511_events', 'archived', 0.5),
   ('road511_events', 'belong', 0.5),
@@ -9837,8 +12049,7 @@ SELECT * FROM (VALUES
   ('road511_events', 'not', 0.5),
   ('road511_events', 'null', 0.5),
   ('road511_events', 'once', 1.0),
-  ('road511_ev)__opendata__"
-    R"__opendata__(ents', 'own', 0.5),
+  ('road511_events', 'own', 0.5),
   ('road511_events', 'parking', 1.0),
   ('road511_events', 'pass', 1.0),
   ('road511_events', 'plus', 0.5),
@@ -10006,7 +12217,8 @@ SELECT * FROM (VALUES
   ('usace_dams', 'city', 2.5),
   ('usace_dams', 'colon', 5.0),
   ('usace_dams', 'com', 1.0),
-  ('usace_dams', 'common', 0.5),
+  ('usac)__opendata__"
+    R"__opendata__(e_dams', 'common', 0.5),
   ('usace_dams', 'communication', 1.0),
   ('usace_dams', 'completed', 2.0),
   ('usace_dams', 'component', 0.5),
@@ -10058,8 +12270,7 @@ SELECT * FROM (VALUES
   ('usace_dams', 'distance', 2.5),
   ('usace_dams', 'distinct', 0.5),
   ('usace_dams', 'district', 1.0),
-  ('usace_dams', 'do', 0.5)__opendata__"
-    R"__opendata__(),
+  ('usace_dams', 'do', 0.5),
   ('usace_dams', 'doe', 0.5),
   ('usace_dams', 'dominant', 0.5),
   ('usace_dams', 'downstream', 1.5),
@@ -10242,7 +12453,8 @@ SELECT * FROM (VALUES
   ('usace_dams', 'pass', 0.5),
   ('usace_dams', 'per', 0.5),
   ('usace_dams', 'perform', 1.0),
-  ('usace_dams', 'perimeter', 0.5),
+  (')__opendata__"
+    R"__opendata__(usace_dams', 'perimeter', 0.5),
   ('usace_dams', 'periodic', 1.0),
   ('usace_dams', 'permitting', 1.5),
   ('usace_dams', 'plan', 2.5),
@@ -10294,8 +12506,7 @@ SELECT * FROM (VALUES
   ('usace_dams', 'rese', 0.5),
   ('usace_dams', 'reservation', 1.5),
   ('usace_dams', 'reservoir', 5.0),
-  ('usace_dams', 'res)__opendata__"
-    R"__opendata__(ource', 1.0),
+  ('usace_dams', 'resource', 1.0),
   ('usace_dams', 'responsible', 0.5),
   ('usace_dams', 'rest', 1.0),
   ('usace_dams', 'restore', 0.5),
@@ -10460,7 +12671,8 @@ SELECT * FROM (VALUES
   ('usace_levees_boreholes', 'grade', 0.5),
   ('usace_levees_boreholes', 'ground', 2.0),
   ('usace_levees_boreholes', 'hand', 0.5),
-  ('usace_levees_boreholes', 'head', 0.5),
+  ('usace_levees_boreholes', 'head', 0)__opendata__"
+    R"__opendata__(.5),
   ('usace_levees_boreholes', 'http', 1.0),
   ('usace_levees_boreholes', 'ibwc', 0.5),
   ('usace_levees_boreholes', 'id', 5.0),
@@ -10502,8 +12714,7 @@ SELECT * FROM (VALUES
   ('usace_levees_boreholes', 'record', 0.5),
   ('usace_levees_boreholes', 'reference', 3.0),
   ('usace_levees_boreholes', 'region', 0.5),
-  )__opendata__"
-    R"__opendata__(('usace_levees_boreholes', 'responsible', 3.0),
+  ('usace_levees_boreholes', 'responsible', 3.0),
   ('usace_levees_boreholes', 'rest', 1.0),
   ('usace_levees_boreholes', 'row', 0.5),
   ('usace_levees_boreholes', 'rtk', 0.5),
@@ -10629,7 +12840,8 @@ SELECT * FROM (VALUES
   ('usace_levees_levee_stations', 'total', 0.5),
   ('usace_levees_levee_stations', 'two', 3.0),
   ('usace_levees_levee_stations', 'unique', 0.5),
-  ('usace_levees_levee_stations', 'up', 0.5),
+  ('usace_levees_levee_st)__opendata__"
+    R"__opendata__(ations', 'up', 0.5),
   ('usace_levees_levee_stations', 'usace', 3.5),
   ('usace_levees_levee_stations', 'use', 1.5),
   ('usace_levees_levee_stations', 'used', 0.5),
@@ -10668,8 +12880,7 @@ SELECT * FROM (VALUES
   ('usace_levees_piezometers', 'featureserver', 1.0),
   ('usace_levees_piezometers', 'feet', 4.0),
   ('usace_levees_piezometers', 'fema', 0.5),
-  ('us)__opendata__"
-    R"__opendata__(ace_levees_piezometers', 'fiapa4ga0iqkduv3', 1.0),
+  ('usace_levees_piezometers', 'fiapa4ga0iqkduv3', 1.0),
   ('usace_levees_piezometers', 'first', 1.5),
   ('usace_levees_piezometers', 'flood', 3.0),
   ('usace_levees_piezometers', 'gps', 1.0),
@@ -10801,7 +13012,8 @@ SELECT * FROM (VALUES
   ('usace_levees_pipe_gates', 'point', 0.5),
   ('usace_levees_pipe_gates', 'portland', 1.5),
   ('usace_levees_pipe_gates', 'prefix', 1.5),
-  ('usace_levees_pipe_gates', 'public', 1.0),
+  ('usace_levees_p)__opendata__"
+    R"__opendata__(ipe_gates', 'public', 1.0),
   ('usace_levees_pipe_gates', 'quad', 0.5),
   ('usace_levees_pipe_gates', 'reclamation', 0.5),
   ('usace_levees_pipe_gates', 'record', 0.5),
@@ -10841,8 +13053,7 @@ SELECT * FROM (VALUES
   ('usace_levees_pump_stations', 'agency', 0.5),
   ('usace_levees_pump_stations', 'all', 0.5),
   ('usace_levees_pump_stations', 'another', 0.5),
-  ('usace_levees_pump_stations', )__opendata__"
-    R"__opendata__('arcgis', 3.5),
+  ('usace_levees_pump_stations', 'arcgis', 3.5),
   ('usace_levees_pump_stations', 'assigned', 0.5),
   ('usace_levees_pump_stations', 'associated', 0.5),
   ('usace_levees_pump_stations', 'backup', 1.5),
@@ -10967,7 +13178,8 @@ SELECT * FROM (VALUES
   ('usace_levees_relief_wells', 'date', 1.5),
   ('usace_levees_relief_wells', 'depth', 1.5),
   ('usace_levees_relief_wells', 'design', 1.0),
-  ('usace_levees_relief_wells', 'diameter', 1.5),
+  ('usace_levees_relief_wells', 'diameter', 1.5))__opendata__"
+    R"__opendata__(,
   ('usace_levees_relief_wells', 'digit', 3.0),
   ('usace_levees_relief_wells', 'digitized', 0.5),
   ('usace_levees_relief_wells', 'digitizing', 0.5),
@@ -11006,8 +13218,7 @@ SELECT * FROM (VALUES
   ('usace_levees_relief_wells', 'off', 0.5),
   ('usace_levees_relief_wells', 'organization', 3.0),
   ('usace_levees_relief_wells', 'other', 0.5),
-  ('usace)__opendata__"
-    R"__opendata__(_levees_relief_wells', 'park', 0.5),
+  ('usace_levees_relief_wells', 'park', 0.5),
   ('usace_levees_relief_wells', 'portland', 1.5),
   ('usace_levees_relief_wells', 'prefix', 1.5),
   ('usace_levees_relief_wells', 'public', 1.0),
@@ -11141,7 +13352,8 @@ SELECT * FROM (VALUES
   ('usace_levees_crossings', 'source', 1.0),
   ('usace_levees_crossings', 'starting', 0.5),
   ('usace_levees_crossings', 'state', 2.0),
-  ('usace_levees_crossings', 'station', 1.5),
+  ('usace_levees)__opendata__"
+    R"__opendata__(_crossings', 'station', 1.5),
   ('usace_levees_crossings', 'stationing', 0.5),
   ('usace_levees_crossings', 'survey', 1.5),
   ('usace_levees_crossings', 'surveyed', 1.5),
@@ -11180,8 +13392,7 @@ SELECT * FROM (VALUES
   ('usace_levees_alignment_lines', 'assigned', 0.5),
   ('usace_levees_alignment_lines', 'association', 0.5),
   ('usace_levees_alignment_lines', 'atlantic', 0.5),
-  ('usace_levees_alignment_lin)__opendata__"
-    R"__opendata__(es', 'belong', 2.0),
+  ('usace_levees_alignment_lines', 'belong', 2.0),
   ('usace_levees_alignment_lines', 'bridge', 0.5),
   ('usace_levees_alignment_lines', 'bureau', 0.5),
   ('usace_levees_alignment_lines', 'canal', 1.5),
@@ -11300,7 +13511,8 @@ SELECT * FROM (VALUES
   ('usace_levees_alignment_lines', 'south', 0.5),
   ('usace_levees_alignment_lines', 'spatial', 1.5),
   ('usace_levees_alignment_lines', 'sponsor', 5.0),
-  ('usace_levees_alignment_lines', 'state', 4.0),
+  ('usace_levees_alignment_lines', )__opendata__"
+    R"__opendata__('state', 4.0),
   ('usace_levees_alignment_lines', 'station', 0.5),
   ('usace_levees_alignment_lines', 'system', 10.5),
   ('usace_levees_alignment_lines', 'tributary', 0.5),
@@ -11336,8 +13548,7 @@ SELECT * FROM (VALUES
   ('usace_levees_closure_structures', 'bike', 0.5),
   ('usace_levees_closure_structures', 'bureau', 0.5),
   ('usace_levees_closure_structures', 'capture', 0.5),
-  ('usace_lev)__opendata__"
-    R"__opendata__(ees_closure_structures', 'city', 0.5),
+  ('usace_levees_closure_structures', 'city', 0.5),
   ('usace_levees_closure_structures', 'class', 1.5),
   ('usace_levees_closure_structures', 'closed', 0.5),
   ('usace_levees_closure_structures', 'closure', 12.5),
@@ -11449,7 +13660,8 @@ SELECT * FROM (VALUES
   ('usace_levees_closure_structures', 'road', 0.5),
   ('usace_levees_closure_structures', 'role', 1.5),
   ('usace_levees_closure_structures', 'roll', 0.5),
-  ('usace_levees_closure_structures', 'row', 0.5),
+  ('usace_levees_closure_structur)__opendata__"
+    R"__opendata__(es', 'row', 0.5),
   ('usace_levees_closure_structures', 'rtk', 0.5),
   ('usace_levees_closure_structures', 'same', 0.5),
   ('usace_levees_closure_structures', 'sandbag', 0.5),
@@ -11483,8 +13695,7 @@ SELECT * FROM (VALUES
   ('usace_levees_closure_structures', 'unique', 0.5),
   ('usace_levees_closure_structures', 'unit', 0.5),
   ('usace_levees_closure_structures', 'up', 0.5),
-  ('usace_levees_closure_structures', 'usace', 5.0),)__opendata__"
-    R"__opendata__(
+  ('usace_levees_closure_structures', 'usace', 5.0),
   ('usace_levees_closure_structures', 'use', 2.5),
   ('usace_levees_closure_structures', 'used', 1.5),
   ('usace_levees_closure_structures', 'using', 1.5),
@@ -11607,7 +13818,8 @@ SELECT * FROM (VALUES
   ('usace_levees_embankments', 'city', 0.5),
   ('usace_levees_embankments', 'class', 1.5),
   ('usace_levees_embankments', 'clay', 0.5),
-  ('usace_levees_embankments', 'code', 1.0),
+  ('usace_levees_embankments', 'code', 1.0))__opendata__"
+    R"__opendata__(,
   ('usace_levees_embankments', 'com', 1.0),
   ('usace_levees_embankments', 'comma', 2.5),
   ('usace_levees_embankments', 'community', 1.5),
@@ -11646,8 +13858,7 @@ SELECT * FROM (VALUES
   ('usace_levees_embankments', 'gps', 1.0),
   ('usace_levees_embankments', 'grade', 0.5),
   ('usace_levees_embankments', 'hawaiian', 0.5),
-  ('usace_le)__opendata__"
-    R"__opendata__(vees_embankments', 'head', 0.5),
+  ('usace_levees_embankments', 'head', 0.5),
   ('usace_levees_embankments', 'highway', 0.5),
   ('usace_levees_embankments', 'http', 1.0),
   ('usace_levees_embankments', 'ibwc', 0.5),
@@ -11777,7 +13988,8 @@ SELECT * FROM (VALUES
   ('usace_levees_floodwalls', 'computed', 4.0),
   ('usace_levees_floodwalls', 'concrete', 0.5),
   ('usace_levees_floodwalls', 'congressional', 1.5),
-  ('usace_levees_floodwalls', 'control', 0.5),
+  ('usace_levees_floodwalls', 'contro)__opendata__"
+    R"__opendata__(l', 0.5),
   ('usace_levees_floodwalls', 'controlling', 1.0),
   ('usace_levees_floodwalls', 'coordinate', 0.5),
   ('usace_levees_floodwalls', 'county', 2.5),
@@ -11817,8 +14029,7 @@ SELECT * FROM (VALUES
   ('usace_levees_floodwalls', 'ibwc', 0.5),
   ('usace_levees_floodwalls', 'id', 5.0),
   ('usace_levees_floodwalls', 'identification', 0.5),
-  ('usace_le)__opendata__"
-    R"__opendata__(vees_floodwalls', 'indian', 0.5),
+  ('usace_levees_floodwalls', 'indian', 0.5),
   ('usace_levees_floodwalls', 'infrastructure', 3.0),
   ('usace_levees_floodwalls', 'inspection', 0.5),
   ('usace_levees_floodwalls', 'inspector', 0.5),
@@ -11951,7 +14162,8 @@ SELECT * FROM (VALUES
   ('usace_levees_frm_lines', 'esrigeometrypolyline', 0.5),
   ('usace_levees_frm_lines', 'fall', 1.5),
   ('usace_levees_frm_lines', 'fc', 1.0),
-  ('usace_levees_frm_lines', 'featureserver', 1.0),
+  ('usace_levees_frm_lines)__opendata__"
+    R"__opendata__(', 'featureserver', 1.0),
   ('usace_levees_frm_lines', 'federal', 0.5),
   ('usace_levees_frm_lines', 'fema', 2.0),
   ('usace_levees_frm_lines', 'fiapa4ga0iqkduv3', 1.0),
@@ -11991,8 +14203,7 @@ SELECT * FROM (VALUES
   ('usace_levees_frm_lines', 'nld', 6.0),
   ('usace_levees_frm_lines', 'nld2', 1.0),
   ('usace_levees_frm_lines', 'number', 2.5),
-  ('usace_levees_frm_lines', 'operator', 1.)__opendata__"
-    R"__opendata__(5),
+  ('usace_levees_frm_lines', 'operator', 1.5),
   ('usace_levees_frm_lines', 'order', 0.5),
   ('usace_levees_frm_lines', 'organization', 4.5),
   ('usace_levees_frm_lines', 'other', 0.5),
@@ -12136,7 +14347,8 @@ SELECT * FROM (VALUES
   ('usace_levees_pipes', 'quad', 0.5),
   ('usace_levees_pipes', 'reclamation', 0.5),
   ('usace_levees_pipes', 'record', 0.5),
-  ('usace_levees_pipes', 'reference', 0.5),
+  ('usace_le)__opendata__"
+    R"__opendata__(vees_pipes', 'reference', 0.5),
   ('usace_levees_pipes', 'region', 0.5),
   ('usace_levees_pipes', 'responsible', 3.0),
   ('usace_levees_pipes', 'rest', 1.0),
@@ -12180,8 +14392,7 @@ SELECT * FROM (VALUES
   ('usace_levees_system_routes', 'accredited', 1.5),
   ('usace_levees_system_routes', 'ace', 1.5),
   ('usace_levees_system_routes', 'active', 0.5),
-  ('usace_levees_syste)__opendata__"
-    R"__opendata__(m_routes', 'against', 0.5),
+  ('usace_levees_system_routes', 'against', 0.5),
   ('usace_levees_system_routes', 'agency', 2.0),
   ('usace_levees_system_routes', 'aiannh', 1.0),
   ('usace_levees_system_routes', 'alaska', 0.5),
@@ -12305,7 +14516,8 @@ SELECT * FROM (VALUES
   ('usace_levees_system_routes', 'overtopping', 1.5),
   ('usace_levees_system_routes', 'owner', 1.5),
   ('usace_levees_system_routes', 'pal', 0.5),
-  ('usace_levees_system_routes', 'park', 0.5),
+  ('usace_levees)__opendata__"
+    R"__opendata__(_system_routes', 'park', 0.5),
   ('usace_levees_system_routes', 'pontchartrain', 0.5),
   ('usace_levees_system_routes', 'portland', 1.0),
   ('usace_levees_system_routes', 'prefix', 1.0),
@@ -12342,8 +14554,7 @@ SELECT * FROM (VALUES
   ('usace_levees_system_routes', 'service', 3.0),
   ('usace_levees_system_routes', 'services2', 1.0),
   ('usace_levees_system_routes', 'six', 1.0),
-  ('usac)__opendata__"
-    R"__opendata__(e_levees_system_routes', 'source', 1.0),
+  ('usace_levees_system_routes', 'source', 1.0),
   ('usace_levees_system_routes', 'south', 0.5),
   ('usace_levees_system_routes', 'spatial', 1.5),
   ('usace_levees_system_routes', 'sponsor', 5.0),
@@ -12476,7 +14687,8 @@ SELECT * FROM (VALUES
   ('usace_levees_berms', 'commonly', 0.5),
   ('usace_levees_berms', 'compaction', 0.5),
   ('usace_levees_berms', 'comparison', 0.5),
-  ('usace_levees_berms', 'condition', 0.5),
+  ('usace_levees_berms', 'condit)__opendata__"
+    R"__opendata__(ion', 0.5),
   ('usace_levees_berms', 'consistent', 1.0),
   ('usace_levees_berms', 'construct', 0.5),
   ('usace_levees_berms', 'convention', 0.5),
@@ -12519,8 +14731,7 @@ SELECT * FROM (VALUES
   ('usace_levees_berms', 'material', 1.0),
   ('usace_levees_berms', 'measured', 0.5),
   ('usace_levees_berms', 'nld', 0.5),
-  ('usace_levees_berms', 'nld2', 1.0)__opendata__"
-    R"__opendata__(),
+  ('usace_levees_berms', 'nld2', 1.0),
   ('usace_levees_berms', 'other', 1.0),
   ('usace_levees_berms', 'prior', 0.5),
   ('usace_levees_berms', 'public', 1.0),
@@ -12653,7 +14864,8 @@ SELECT * FROM (VALUES
   ('usace_levees_leveed_areas', 'last', 1.0),
   ('usace_levees_leveed_areas', 'length', 1.5),
   ('usace_levees_leveed_areas', 'levee', 8.5),
-  ('usace_levees_leveed_areas', 'leveed', 11.0),
+  ('usace_levees_le)__opendata__"
+    R"__opendata__(veed_areas', 'leveed', 11.0),
   ('usace_levees_leveed_areas', 'lidar', 0.5),
   ('usace_levees_leveed_areas', 'linked', 0.5),
   ('usace_levees_leveed_areas', 'maintained', 0.5),
@@ -12692,8 +14904,7 @@ SELECT * FROM (VALUES
   ('usace_levees_leveed_areas', 'overtopping', 1.5),
   ('usace_levees_leveed_areas', 'owner', 1.5),
   ('usace_levees_leveed_areas', 'pal', 0.5),
-  ('usace_)__opendata__"
-    R"__opendata__(levees_leveed_areas', 'park', 0.5),
+  ('usace_levees_leveed_areas', 'park', 0.5),
   ('usace_levees_leveed_areas', 'path', 0.5),
   ('usace_levees_leveed_areas', 'planned', 0.5),
   ('usace_levees_leveed_areas', 'pontchartrain', 0.5),
@@ -12841,7 +15052,8 @@ SELECT * FROM (VALUES
   ('usace_locks', 'id', 2.5),
   ('usace_locks', 'information', 1.0),
   ('usace_locks', 'inland', 0.5),
-  ('usace_locks', 'inoperable', 0.5),
+  ('usace_locks', 'i)__opendata__"
+    R"__opendata__(noperable', 0.5),
   ('usace_locks', 'internal', 0.5),
   ('usace_locks', 'irrigation', 0.5),
   ('usace_locks', 'island', 0.5),
@@ -12896,8 +15108,7 @@ SELECT * FROM (VALUES
   ('usace_locks', 'opened', 0.5),
   ('usace_locks', 'oper1', 1.0),
   ('usace_locks', 'operate', 0.5),
-  ('usace_locks', 'operated',)__opendata__"
-    R"__opendata__( 1.0),
+  ('usace_locks', 'operated', 1.0),
   ('usace_locks', 'operational', 0.5),
   ('usace_locks', 'over', 1.0),
   ('usace_locks', 'own', 0.5),
@@ -13052,7 +15263,8 @@ SELECT * FROM (VALUES
   ('usfws_critical_habitat_final_critical_habitat_features', 'common', 0.5),
   ('usfws_critical_habitat_final_critical_habitat_features', 'comname', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'concern', 0.5),
-  ('usfws_critical_habitat_final_critical_habitat_features', 'conservation', 1.0),
+  ('usfws_critical_habitat_)__opendata__"
+    R"__opendata__(final_critical_habitat_features', 'conservation', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'contain', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'cooperating', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'coopoffice', 1.0),
@@ -13075,8 +15287,7 @@ SELECT * FROM (VALUES
   ('usfws_critical_habitat_final_critical_habitat_features', 'esa', 0.5),
   ('usfws_critical_habitat_final_critical_habitat_features', 'esrigeometrypolygon', 0.5),
   ('usfws_critical_habitat_final_critical_habitat_features', 'essential', 1.0),
-  ('usfws_critical_habitat_final_critical_habitat_fea)__opendata__"
-    R"__opendata__(tures', 'excluded', 1.0),
+  ('usfws_critical_habitat_final_critical_habitat_features', 'excluded', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'exempt', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'federal', 3.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'fedreg', 1.0),
@@ -13155,7 +15366,8 @@ SELECT * FROM (VALUES
   ('usfws_critical_habitat_final_critical_habitat_features', 'vacated', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'vacatedate', 1.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'vipcode', 1.0),
-  ('usfws_critical_habitat_final_critical_habitat_features', 'volume', 0.5),
+  ('usfws_critical_habitat_final_critical_habitat_features', 'volume', 0.)__opendata__"
+    R"__opendata__(5),
   ('usfws_critical_habitat_final_critical_habitat_features', 'wildlife', 3.0),
   ('usfws_critical_habitat_final_critical_habitat_features', 'yyyymmdd', 1.5),
   ('usfws_critical_habitat_proposed_critical_habitat_features', '4a3', 0.5),
@@ -13178,8 +15390,7 @@ SELECT * FROM (VALUES
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'common', 0.5),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'comname', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'concern', 0.5),
-  ('usfws_critical_habitat_proposed_critical_habitat_features', 'conservat)__opendata__"
-    R"__opendata__(ion', 1.0),
+  ('usfws_critical_habitat_proposed_critical_habitat_features', 'conservation', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'contain', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'cooperating', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'coopoffice', 1.0),
@@ -13255,7 +15466,8 @@ SELECT * FROM (VALUES
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'service', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'shapefile', 0.5),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'singlmulti', 1.0),
-  ('usfws_critical_habitat_proposed_critical_habitat_features', 'source', 1.5),
+  ('usfws_critical_habitat_proposed_critical_habitat_feat)__opendata__"
+    R"__opendata__(ures', 'source', 1.5),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'spatial', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'spcode', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'special', 1.0),
@@ -13278,8 +15490,7 @@ SELECT * FROM (VALUES
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'used', 0.5),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'usfw', 6.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'v01', 0.5),
-  ('usfws_critical_habitat_proposed_critical_habitat_feature)__opendata__"
-    R"__opendata__(s', 'vacated', 1.0),
+  ('usfws_critical_habitat_proposed_critical_habitat_features', 'vacated', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'vacatedate', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'vipcode', 1.0),
   ('usfws_critical_habitat_proposed_critical_habitat_features', 'volume', 0.5),
@@ -13412,19 +15623,43 @@ SELECT * FROM (VALUES
   ('bts_tunnels', 'FROM bts_tunnels(''-123.0,37.0,-121.0,38.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/bts_tunnels#bts-tunnels', 'Federal Highway Administration, National Tunnel Inventory, via U.S. DOT Bureau of Transportation Statistics, National Transportation Atlas Database (NTAD)', 'The National Tunnel Inventory dataset was compiled on September 02, 2025 and published on August 26, 2025 from the Federal Highway Administration (FHWA) and is part of the U.S. Department of Transportation (USDOT)/Bureau of Transportation Statistics (BTS) National Transportation Atlas Database (NTA…'),
   ('census_tracts', 'FROM census_tracts(''-90.35,32.20,-90.05,32.45'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/census#census-tracts', 'U.S. Census Bureau TIGERweb', 'Census tracts and block groups (current TIGERweb vintage) from the Census Bureau''s ArcGIS service.'),
   ('census_block_groups', 'FROM census_block_groups(''-90.35,32.20,-90.05,32.45'', page_size := 40) LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/census#census-block-groups', 'U.S. Census Bureau TIGERweb', 'Census tracts and block groups (current TIGERweb vintage) from the Census Bureau''s ArcGIS service.'),
+  ('climatetrace_sources', 'FROM climatetrace_sources(''oil-and-gas-refining'', 2024, country := ''USA'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/climatetrace#climatetrace-sources', 'Climate TRACE', 'Modelled yearly emissions of individual power plants, refineries, mines, factories and other sources worldwide, from Climate TRACE.'),
+  ('climatewatch_historical_emissions', 'FROM climatewatch_historical_emissions(country := ''USA'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/climatewatch#climatewatch-historical-emissions', 'Climate Watch, World Resources Institute', 'Countries'' historical greenhouse gas emissions and the content of their climate pledges (NDCs), from Climate Watch.'),
+  ('climatewatch_ndc_content', 'FROM climatewatch_ndc_content(''USA'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/climatewatch#climatewatch-ndc-content', 'Climate Watch, World Resources Institute', 'Countries'' historical greenhouse gas emissions and the content of their climate pledges (NDCs), from Climate Watch.'),
+  ('eia_petroleum_terminals', 'FROM eia_petroleum_terminals(''-95.6,29.4,-94.8,30.0'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/eia_petroleum_terminals#eia-petroleum-terminals', 'U.S. Energy Information)__opendata__"
+    R"__opendata__( Administration (Form EIA-815), via HIFLD', 'This feature class/shapefile represents Petroleum Terminals. Petroleum Terminals are used to provide storage of both crude oil and refined petroleum products. Data contains locational and other attribute information for operable bulk petroleum product terminals with a total bulk shell storage capac…'),
+  ('elexon_interconnector_flows', 'FROM elexon_interconnector_flows(''2026-12-01'', ''2026-12-02'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/elexon#elexon-interconnector-flows', 'Contains BMRS data © Elexon Limited copyright and database right [year]', 'Half-hourly electricity generation and interconnector flows in Great Britain, from Elexon''s Insights Solution (BMRS).'),
+  ('elexon_generation_by_fuel', 'FROM elexon_generation_by_fuel(''2026-12-01'', ''2026-12-01'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/elexon#elexon-generation-by-fuel', 'Contains BMRS data © Elexon Limited copyright and database right [year]', 'Half-hourly electricity generation and interconnector flows in Great Britain, from Elexon''s Insights Solution (BMRS).'),
+  ('ember_electricity_yearly', 'FROM ember_electricity_yearly() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/ember#ember-electricity-yearly', 'Ember yearly electricity data', 'Yearly electricity generation, capacity, demand, imports and power sector emissions by country and source, from Ember.'),
+  ('entsog_operational_data', 'FROM entsog_operational_data(''2026-12-01'', ''2026-12-01'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/entsog#entsog-operational-data', 'ENTSOG Transparency Platform', 'European gas network data from the ENTSOG Transparency Platform: daily flows and capacities at each point, and the points that connect countries.'),
+  ('entsog_interconnections', 'FROM entsog_interconnections() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/entsog#entsog-interconnections', 'ENTSOG Transparency Platform', 'European gas network data from the ENTSOG Transparency Platform: daily flows and capacities at each point, and the points that connect countries.'),
+  ('epoch_data_centers', 'FROM epoch_data_centers() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/epoch#epoch-data-centers', 'Epoch AI data centers', 'The largest AI data centers: power, computing capacity, cost and owners, now and over time, estimated by Epoch AI from satellite images, permits and company statements.'),
+  ('epoch_data_center_timelines', 'FROM epoch_data_center_timelines() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/epoch#epoch-data-center-timelines', 'Epoch AI data centers', 'The largest AI data centers: power, computing capacity, cost and owners, now and over time, estimated by Epoch AI from satellite images, permits and company statements.'),
   ('fema_flood_zones', 'FROM fema_flood_zones(''-90.20,32.29,-90.17,32.31'', page_size := 20) LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/fema#fema-flood-zones', 'FEMA National Flood Hazard Layer', 'FEMA National Flood Hazard Layer (NFHL) flood hazard zones, ArcGIS MapServer layer 28.'),
   ('hifld_transmission_lines', 'FROM hifld_transmission_lines(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-transmission-lines', 'HIFLD Open (archived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
   ('hifld_antenna_structures', 'FROM hifld_antenna_structures(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-antenna-structures', 'HIFLD Open (archived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
-  ('hifld_cellular_towers', 'FROM hifld_cellular_towers(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-cellular-towers', 'HIFLD Open (a)__opendata__"
-    R"__opendata__(rchived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
+  ('hifld_cellular_towers', 'FROM hifld_cellular_towers(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-cellular-towers', 'HIFLD Open (archived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
   ('hifld_hospitals', 'FROM hifld_hospitals(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-hospitals', 'HIFLD Open (archived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
   ('hifld_ems_stations', 'FROM hifld_ems_stations(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-ems-stations', 'HIFLD Open (archived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
   ('hifld_electric_retail_territories', 'FROM hifld_electric_retail_territories(bbox := ''-90.4,32.2,-90.0,32.5'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hifld#hifld-electric-retail-territories', 'HIFLD Open (archived snapshot)', 'Homeland Infrastructure Foundation-Level Data, as archived by SeerAI on Source Cooperative when HIFLD Open went offline on 2025-08-25. The snapshot does not change.'),
   ('hud_lihtc', 'FROM hud_lihtc(''-95.6,29.6,-95.2,29.9'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hud_lihtc#hud-lihtc', 'U.S. Department of Housing and Urban Development', 'The Low-Income Housing Tax Credit (LIHTC) property locations depicted in this map service represent the general location of the property. The locations of individual buildings associated with each property are not depicted here. The location of the property is derived from the address of the buildi…'),
   ('hud_public_housing', 'FROM hud_public_housing(''-95.6,29.6,-95.2,29.9'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/hud_public_housing#hud-public-housing', 'U.S. Department of Housing and Urban Development', 'This dataset indicates the locations, and tenant characteristics of public housing development buildings. HUD administers Federal aid to local Housing Agencies (HAs) that manage housing for low-income residents at rents they can afford. Likewise, HUD furnishes technical and professional assistance…'),
+  ('jodi_oil_primary', 'FROM jodi_oil_primary() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/jodi#jodi-oil-primary', 'JODI-Oil World Database', 'Monthly oil production, trade, refining, demand and stocks by country since January 2025, from the Joint Organisations Data Initiative.'),
+  ('jodi_oil_secondary', 'FROM jodi_oil_secondary() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/jodi#jodi-oil-secondary', 'JODI-Oil World Database', 'Monthly oil production, trade, refining, demand and stocks by country since January 2025, from the Joint Organisations Data Initiative.'),
+  ('neso_generation_mix', 'FROM neso_generation_mix("limit" := 48) LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/neso#neso-generation-mix', 'Supported by National Energy SO Open Data', 'Great Britain''s half-hourly electricity generation mix and carbon intensity since 2009, from the National Energy System Operator.'),
   ('nifc_fire_incidents', 'FROM nifc_fire_incidents(''-125.0,24.0,-66.0,50.0'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/nifc_fire_incidents#nifc-fire-incidents', 'National Interagency Fire Center, Wildland Fire Interagency Geospatial Services (WFIGS)', 'ArcGIS service https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer'),
-  ('nifc_fire_perimeters', 'FROM nifc_fire_perimeters(''-125.0,24.0,-66.0,50.0'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/nifc_fire_perimeters#nifc-fire-perimeters', 'National Interagency Fire Center, Wildland Fire Interagency Geospatial Services (WFIGS)', 'WFIGS_Interagency_Perimeters_Current'),
+  ('nifc_fire_perimeters', 'FROM nifc_fire_perimeters(''-125.0,24.0,-66.0,50.0'') LIMIT 10;', 'htt)__opendata__"
+    R"__opendata__(ps://am2222.github.io/duckdb-opendata/sources/nifc_fire_perimeters#nifc-fire-perimeters', 'National Interagency Fire Center, Wildland Fire Interagency Geospatial Services (WFIGS)', 'WFIGS_Interagency_Perimeters_Current'),
+  ('swpc_kp_index', 'FROM swpc_kp_index() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/swpc#swpc-kp-index', 'NOAA Space Weather Prediction Center', 'Geomagnetic activity (planetary K index, observed and forecast) and space weather alerts from NOAA''s Space Weather Prediction Center.'),
+  ('swpc_kp_forecast', 'FROM swpc_kp_forecast() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/swpc#swpc-kp-forecast', 'NOAA Space Weather Prediction Center', 'Geomagnetic activity (planetary K index, observed and forecast) and space weather alerts from NOAA''s Space Weather Prediction Center.'),
+  ('swpc_alerts', 'FROM swpc_alerts() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/swpc#swpc-alerts', 'NOAA Space Weather Prediction Center', 'Geomagnetic activity (planetary K index, observed and forecast) and space weather alerts from NOAA''s Space Weather Prediction Center.'),
+  ('nve_reservoirs', 'FROM nve_reservoirs() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/nve#nve-reservoirs', 'Norwegian Water Resources and Energy Directorate (NVE)', 'Weekly filling of Norway''s hydropower reservoirs since 1995, from the Norwegian Water Resources and Energy Directorate (NVE).'),
+  ('nve_reservoir_ranges', 'FROM nve_reservoir_ranges() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/nve#nve-reservoir-ranges', 'Norwegian Water Resources and Energy Directorate (NVE)', 'Weekly filling of Norway''s hydropower reservoirs since 1995, from the Norwegian Water Resources and Energy Directorate (NVE).'),
   ('nws_warnings', 'FROM nws_warnings(''-125.0,24.0,-66.0,50.0'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/nws_warnings#nws-warnings', 'NOAA National Weather Service', 'Watch - A watch is used when the risk of a hazardous weather or hydrologic event has increased significantly, but its occurrence, location, and/or timing is still uncertain. It is intended to provide enough lead time so that those who need to set their plans in motion can do so. Warning - A warning…'),
+  ('ofac_sdn', 'FROM ofac_sdn() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/ofac#ofac-sdn', 'OFAC sanctions list', 'The U.S. Treasury''s Specially Designated Nationals (SDN) list: sanctioned people, companies, vessels and aircraft.'),
+  ('ons_reservoirs', 'FROM ons_reservoirs() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/ons#ons-reservoirs', 'ONS stored hydro energy', 'Daily energy stored in Brazil''s hydropower reservoirs since 2000, from the national grid operator (ONS).'),
+  ('pegelonline_stations', 'FROM pegelonline_stations() LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/pegelonline#pegelonline-stations', 'Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE', 'Water levels and other readings from gauges on Germany''s federal waterways, updated every few minutes (WSV PEGELONLINE).'),
+  ('pegelonline_measurements', 'FROM pegelonline_measurements(''KAUB'', start := ''P1D'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/pegelonline#pegelonline-measurements', 'Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE', 'Water levels and other readings from gauges on Germany''s federal waterways, updated every few minutes (WSV PEGELONLINE).'),
   ('road511_events', 'FROM road511_events(jurisdiction := ''TX'', type := ''closure'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/road511#road511-events', 'Road511 (aggregating state 511, WZDx, FHWA and NBI sources)', 'Road511 traffic events (closures, construction, incidents, weather) and road features (cameras, weigh stations, truck parking, ...) across U.S. states. Needs an API key: store it once in a DuckDB secret scoped to https://api.road511.com/, or pass `api_key := ...`.'),
   ('road511_features', 'FROM road511_features(''cameras'', jurisdiction := ''TX'', bbox := ''-97.8,30.2,-97.6,30.4'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/road511#road511-features', 'Road511 (aggregating state 511, WZDx, FHWA and NBI sources)', 'Road511 traffic events (closures, construction, incidents, weather) and road features (cameras, weigh stations, truck parking, ...) across U.S. states. Needs an API key: store it once in a DuckDB secret scoped to https://api.road511.com/, or pass `api_key := ...`.'),
   ('usace_dams', 'FROM usace_dams(''-95.6,29.6,-95.2,29.9'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_dams#usace-dams', 'U.S. Army Corps of Engineers, National Inventory of Dams, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NID_v1/FeatureServer'),
@@ -13435,8 +15670,8 @@ SELECT * FROM (VALUES
   ('usace_levees_pump_stations', 'FROM usace_levees_pump_stations(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-pump-stations', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
   ('usace_levees_relief_wells', 'FROM usace_levees_relief_wells(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-relief-wells', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
   ('usace_levees_crossings', 'FROM usace_levees_crossings(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-crossings', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
-  ('usace_levees_alignment_lines', 'FROM usace_levees_alignment_lines(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources)__opendata__"
-    R"__opendata__(/usace_levees#usace-levees-alignment-lines', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
+  ('usace_levees_alignment_lines', 'FROM usace_levees_alignment_lines(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-alignment-lines', 'U.S. Army Corps of Engi)__opendata__"
+    R"__opendata__(neers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
   ('usace_levees_closure_structures', 'FROM usace_levees_closure_structures(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-closure-structures', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
   ('usace_levees_cross_sections', 'FROM usace_levees_cross_sections(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-cross-sections', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),
   ('usace_levees_embankments', 'FROM usace_levees_embankments(''-90.3,29.85,-89.9,30.1'') LIMIT 10;', 'https://am2222.github.io/duckdb-opendata/sources/usace_levees#usace-levees-embankments', 'U.S. Army Corps of Engineers, National Levee Database, via Esri''s U.S. federal data layers', 'ArcGIS service https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/NLD2_PUBLIC_v1/FeatureServer'),

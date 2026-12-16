@@ -4,8 +4,8 @@ Each resource becomes one table macro `<package name>_<resource name>(bbox := NU
 https (no credentials, works in DuckDB-Wasm); Parquet reads only the row groups and columns a query needs.
 
 Standard Data Package fields are used as they are: `name` (recipe id), `title`, `homepage`, `licenses`,
-`sources`, and per resource `name`, `title`, `description`, `path` (a URL or a list of URLs), `format`
-and `schema.fields`. Ours sit under `opendata:` keys, which the spec allows:
+`sources`, and per resource `name`, `title`, `description`, `path` (a URL or a list of URLs), `format`,
+`dialect` (CSV: `header`, `commentChar`) and `schema.fields`. Ours sit under `opendata:` keys, which the spec allows:
 
     opendata:                      # on the package
       maintainers: [github-user]
@@ -90,6 +90,26 @@ def _bbox_coord(macro: str, i: int) -> str:
     )
 
 
+def _csv_options(res: dict[str, Any], fmt: str, where: str) -> str:
+    """The resource's `dialect` as read_csv options. DuckDB detects the delimiter and quotes itself; what it can't
+    is a file without a header row, whose columns are the schema's fields in file order."""
+    dialect = res.get("dialect")
+    if not dialect:
+        return ""
+    if fmt != "csv":
+        raise CompileError(f"{where}: dialect applies to csv files only")
+    unsupported = sorted(set(dialect) - {"header", "commentChar"})
+    if unsupported:
+        raise CompileError(f"{where}: dialect.{unsupported[0]} is not supported (use header, commentChar)")
+    options = ""
+    if dialect.get("header") is False:
+        names = ", ".join(_sql_str(f["name"]) for f in res["schema"]["fields"])
+        options += f", header = false, names = [{names}]"
+    if dialect.get("commentChar"):  # chr(): it may be a control character, which SQL text should not hold
+        options += f", comment = chr({ord(dialect['commentChar'])})"
+    return options
+
+
 def compile_resource(recipe: Recipe, res: dict[str, Any]) -> CompiledStream:
     rname = res["name"]
     if not re.fullmatch(r"[a-z][a-z0-9_]*", rname):
@@ -144,7 +164,7 @@ def compile_resource(recipe: Recipe, res: dict[str, Any]) -> CompiledStream:
         where = f"\nWHERE bbox IS NULL OR ({test})"
 
     reader = _READERS[fmt]
-    files = "[" + ", ".join(_sql_str(str(p)) for p in paths) + "]"
+    files = "[" + ", ".join(_sql_str(str(p)) for p in paths) + "]" + _csv_options(res, fmt, f"{recipe.path}: {rname}")
     select = ",\n  ".join(f"{c.sql} AS {_ident(c.name)}" for c in columns)
     signature = ", ".join(_param_sql(p) for p in params)
     sql = (

@@ -1,0 +1,114 @@
+# Climate Watch data API (WRI). Pages are page/per_page, at most 1000 rows each.
+version: 7.49.0
+type: DeclarativeSource
+description: "Countries' historical greenhouse gas emissions and the content of their climate pledges (NDCs), from Climate Watch."
+
+metadata:
+  opendata:
+    id: climatewatch
+    homepage: https://www.climatewatchdata.org/
+    license: "CC BY 4.0 (the sources Climate Watch redistributes have their own terms)"
+    attribution: "Climate Watch, World Resources Institute"
+    maintainers: [am2222]
+    tags: [climate, emissions]
+    streams:
+      historical_emissions: { title: "Historical greenhouse gas emissions by country, sector and gas", tags: [greenhouse-gases] }
+      ndc_content: { title: "National climate pledges (NDCs): content by indicator", tags: [policy] }
+    tests:
+      - stream: historical_emissions
+        config: {"country": "USA"}
+        min_rows: 50
+        columns: {"iso_code3": "VARCHAR", "sector": "VARCHAR", "gas": "VARCHAR", "emissions": "JSON"}
+        expect_sql: "SELECT bool_and(iso_code3 = 'USA') FROM result"
+      - stream: ndc_content
+        config: {"iso_code3": "USA"}
+        min_rows: 1001
+        columns: {"indicator_id": "VARCHAR", "value": "VARCHAR"}
+        expect_sql: "SELECT bool_and(iso_code3 = 'USA') AND count(DISTINCT id) = count(*) FROM result"
+
+spec:
+  type: Spec
+  documentation_url: https://www.climatewatchdata.org/
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [iso_code3]
+    properties:
+      country: {"type": "string", "description": "ISO 3166 alpha-3 country code, e.g. USA; every country when left out (about 24 requests)", "examples": ["USA"]}
+      iso_code3: {"type": "string", "description": "ISO 3166 alpha-3 country code, e.g. USA", "examples": ["USA"]}
+
+check:
+  type: CheckStream
+  stream_names: [historical_emissions]
+
+streams:
+  - type: DeclarativeStream
+    name: historical_emissions
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://www.climatewatchdata.org/api/v1/data
+        path: "/historical_emissions"
+        http_method: GET
+        request_parameters:
+          "regions[]": "{{ config['country'] }}"
+      paginator:
+        type: DefaultPaginator
+        pagination_strategy: { type: PageIncrement, start_from_page: 1, page_size: 1000 }
+        page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: per_page }
+        page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: page }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [data] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: [integer, "null"], description: "Record id." }
+          iso_code3: { type: [string, "null"], description: "ISO 3166 alpha-3 country code, or a region's code." }
+          country: { type: [string, "null"], description: "Country or region." }
+          data_source: { type: [string, "null"], description: "Dataset the series comes from, e.g. Climate Watch, PIK. Each covers its own sectors, gases and years: compare within one." }
+          sector: { type: [string, "null"], description: "Sector of the emissions." }
+          gas: { type: [string, "null"], description: "Gas, or All GHG for all of them." }
+          unit: { type: [string, "null"], description: "Unit of the values, e.g. MtCO₂e (million tonnes of CO2 equivalent)." }
+          emissions: { type: [array, "null"], description: "The yearly series: a list of {year, value}." }
+
+  - type: DeclarativeStream
+    name: ndc_content
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://www.climatewatchdata.org/api/v1/data
+        path: "/ndc_content"
+        http_method: GET
+        request_parameters:
+          "countries[]": "{{ config['iso_code3'] }}"
+      paginator:
+        type: DefaultPaginator
+        pagination_strategy: { type: PageIncrement, start_from_page: 1, page_size: 1000 }
+        page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: per_page }
+        page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: page }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [data] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: [integer, "null"], description: "Record id." }
+          iso_code3: { type: [string, "null"], description: "ISO 3166 alpha-3 country code." }
+          country: { type: [string, "null"], description: "Country." }
+          source: { type: [string, "null"], description: "Who compiled the indicator." }
+          global_category: { type: [string, "null"], description: "Top-level category of the indicator." }
+          overview_category: { type: [string, "null"], description: "Category of the indicator within the top level." }
+          sector: { type: [string, "null"], description: "Sector the value is about; NULL when it is about the whole pledge." }
+          subsector: { type: [string, "null"], description: "Subsector the value is about." }
+          indicator_id: { type: [string, "null"], description: "Short name of the indicator." }
+          indicator_name: { type: [string, "null"], description: "Name of the indicator." }
+          value: { type: [string, "null"], description: "The pledge's value for the indicator, as text." }

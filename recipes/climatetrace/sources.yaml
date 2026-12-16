@@ -1,0 +1,103 @@
+# Climate TRACE API v7: modelled emissions of individual facilities and areas. Pages are limit/offset; the
+# service answers null, not an empty list, when nothing matches.
+version: 7.49.0
+type: DeclarativeSource
+description: "Modelled yearly emissions of individual power plants, refineries, mines, factories and other sources worldwide, from Climate TRACE."
+
+metadata:
+  opendata:
+    id: climatetrace
+    homepage: https://climatetrace.org/
+    license: "CC BY 4.0"
+    attribution: "Climate TRACE"
+    field_guide: https://api.climatetrace.org/v7/docs
+    maintainers: [am2222]
+    tags: [climate, emissions, energy]
+    streams:
+      sources: { title: "Climate TRACE emissions by source", tags: [power-plants, industry] }
+    tests:
+      - stream: sources
+        config: {"subsector": "oil-and-gas-refining", "year": 2024, "country": "USA"}
+        min_rows: 80
+        columns: {"id": "BIGINT", "name": "VARCHAR", "emissionsQuantity": "DOUBLE", "longitude": "DOUBLE", "latitude": "DOUBLE"}
+        expect_sql: "SELECT bool_and(country = 'USA' AND subsector = 'oil-and-gas-refining' AND year = 2024) AND count(DISTINCT id) = count(*) FROM result"
+      - stream: sources
+        config: {"subsector": "oil-and-gas-refining", "year": 2024, "country": "LUX"}
+        min_rows: 0
+        expect_sql: "SELECT count(*) = 0 FROM result"
+      - stream: sources
+        config: {"subsector": "coal-mining", "year": 2024, "country": "USA", "gas": "ch4"}
+        min_rows: 50
+        columns: {"emissionsQuantity": "DOUBLE"}
+        expect_sql: "SELECT bool_and(gas = 'ch4') FROM result"
+      - stream: sources
+        config: {"subsector": "nonsense", "year": 2024}
+        expect_error: "HTTP 400"
+
+spec:
+  type: Spec
+  documentation_url: https://api.climatetrace.org/v7/docs
+  connection_specification:
+    $schema: http://json-schema.org/draft-07/schema#
+    type: object
+    required: [subsector, year]
+    properties:
+      subsector: {"type": "string", "description": "kind of source, e.g. electricity-generation, oil-and-gas-refining, oil-and-gas-production, coal-mining, cement, iron-and-steel (the full list: https://api.climatetrace.org/v6/definitions/subsectors)", "examples": ["oil-and-gas-refining"]}
+      year: {"type": "integer", "description": "year of the emissions, e.g. 2024", "examples": [2024]}
+      country: {"type": "string", "description": "ISO 3166 alpha-3 country code, or a GADM id for a smaller area, e.g. USA or IND.12_1", "examples": ["USA"]}
+      gas: {"type": "string", "default": "co2e_100yr", "enum": ["co2e_100yr", "co2e_20yr", "co2", "ch4", "n2o"], "description": "gas; co2e_* is all gases as CO2 equivalent over 100 or 20 years"}
+
+check:
+  type: CheckStream
+  stream_names: [sources]
+
+streams:
+  - type: DeclarativeStream
+    name: sources
+    primary_key: [id]
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: https://api.climatetrace.org/v7
+        path: "/sources"
+        http_method: GET
+        request_parameters:
+          subsectors: "{{ config['subsector'] }}"
+          year: "{{ config['year'] }}"
+          gadmId: "{{ config['country'] }}"
+          gas: "{{ config['gas'] }}"
+      paginator:
+        type: DefaultPaginator
+        pagination_strategy: { type: OffsetIncrement, page_size: 10000 }
+        page_size_option: { type: RequestOption, inject_into: request_parameter, field_name: limit }
+        page_token_option: { type: RequestOption, inject_into: request_parameter, field_name: offset }
+      record_selector:
+        type: RecordSelector
+        extractor: { type: DpathExtractor, field_path: [] }
+    transformations:
+      - { type: DpathFlattenFields, field_path: [centroid] }
+    schema_loader:
+      type: InlineSchemaLoader
+      schema:
+        type: object
+        properties:
+          id: { type: [integer, "null"], description: "Climate TRACE id of the source." }
+          name: { type: [string, "null"], description: "Name of the source." }
+          sector: { type: [string, "null"], description: "Sector, e.g. power." }
+          subsector: { type: [string, "null"], description: "Subsector, e.g. electricity-generation." }
+          country: { type: [string, "null"], description: "ISO 3166 alpha-3 country code." }
+          assetType: { type: [string, "null"], description: "Type within the subsector, e.g. the fuels of a power plant." }
+          sourceType: { type: [string, "null"], description: "point-source for a single facility, or the kind of area the emissions are summed over." }
+          longitude: { type: [number, "null"], description: "Longitude of the source's centre, decimal degrees (EPSG:4326)." }
+          latitude: { type: [number, "null"], description: "Latitude of the source's centre, decimal degrees (EPSG:4326)." }
+          gas: { type: [string, "null"], description: "Gas the emissions are of." }
+          emissionsQuantity: { type: [number, "null"], description: "Modelled emissions in the year, tonnes of the gas." }
+          emissionsFactor: { type: [number, "null"], description: "Emissions per unit of activity." }
+          emissionsFactorUnits: { type: [string, "null"], description: "Unit of the emissions factor." }
+          activity: { type: [number, "null"], description: "Activity in the year, e.g. electricity generated." }
+          activityUnits: { type: [string, "null"], description: "Unit of the activity, e.g. MWh." }
+          capacity: { type: [number, "null"], description: "Capacity of the source." }
+          capacityUnits: { type: [string, "null"], description: "Unit of the capacity, e.g. MW." }
+          capacityFactor: { type: [number, "null"], description: "Activity relative to capacity, as Climate TRACE reports it." }
+          year: { type: [integer, "null"], description: "Year of the emissions." }

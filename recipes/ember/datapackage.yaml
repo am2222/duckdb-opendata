@@ -1,0 +1,53 @@
+# Ember's yearly electricity data: one CSV, replaced with each release.
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: ember
+title: "Ember yearly electricity data"
+description: "Yearly electricity generation, capacity, demand, imports and power sector emissions by country and source, from Ember."
+homepage: https://ember-energy.org/data/yearly-electricity-data/
+keywords: [energy, electricity, climate]
+licenses:
+  - { name: CC-BY-4.0, title: "CC BY 4.0" }
+sources:
+  - { title: "Ember, Yearly Electricity Data", path: "https://ember-energy.org/data/yearly-electricity-data/" }
+opendata:
+  field_guide: https://files.ember-energy.org/public-downloads/ember_electricity_data_methodology.pdf
+  maintainers: [am2222]
+  tests:
+    - stream: electricity_yearly
+      min_rows: 90000
+      columns: {"Area": "VARCHAR", "Year": "INTEGER", "Generation (TWh)": "DOUBLE", "Capacity (GW)": "DOUBLE"}
+      expect_sql: "SELECT count(DISTINCT \"ISO 3 code\") > 180 AND max(\"Year\") >= 2025 FROM result"
+resources:
+  - name: electricity_yearly
+    title: "Electricity generation, capacity and emissions by country and year"
+    description: "One row per area, year and electricity source. Some sources are totals of others: see Is aggregated source."
+    path: https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv
+    format: csv
+    opendata:
+      tags: [generation, emissions]
+    schema:
+      fields:
+        - { name: "Area", type: string, description: "Country, economy or region." }
+        - { name: "ISO 3 code", type: string, description: "ISO 3166 alpha-3 country code; NULL for regions." }
+        - { name: "Year", type: year, description: "Calendar year." }
+        - { name: "Area type", type: string, description: "Whether the area is a country or economy, or a region." }
+        - { name: "Electricity source", type: string, description: "Fuel or group of fuels, or Demand, Net imports and Total generation." }
+        - { name: "Is aggregated source", type: boolean, description: "Whether the source is a total of other sources." }
+        - { name: "Generation (TWh)", type: number, description: "Electricity generated (or demand, or net imports), TWh." }
+        - { name: "Generation YoY change (TWh)", type: number, description: "Change since the year before, TWh." }
+        - { name: "Generation YoY change (%)", type: number, description: "Change since the year before, %." }
+        - { name: "Share of generation (%)", type: number, description: "Share of the area's total generation, %." }
+        - { name: "Share of generation YoY change (% points)", type: number, description: "Change in the share since the year before, percentage points." }
+        - { name: "Capacity (GW)", type: number, description: "Installed capacity, GW." }
+        - { name: "Emissions (MtCO2e)", type: number, description: "Lifecycle emissions of the generation, million tonnes of CO2 equivalent." }
+        - { name: "Emissions YoY change (MtCO2e)", type: number, description: "Change in emissions since the year before, million tonnes of CO2 equivalent." }
+        - { name: "Emissions YoY change (%)", type: number, description: "Change in emissions since the year before, %." }
+        - { name: "Share of emissions (%)", type: number, description: "Share of the area's power sector emissions, %." }
+        - { name: "Emissions intensity (gCO2e/kWh)", type: number, description: "Emissions per unit of electricity generated, gCO2e/kWh." }
+        - { name: "Continent", type: string, description: "Continent." }
+        - { name: "Ember region", type: string, description: "Region in Ember's grouping." }
+        - { name: "EU member", type: boolean, description: "Member of the European Union." }
+        - { name: "OECD member", type: boolean, description: "Member of the OECD." }
+        - { name: "G20 member", type: boolean, description: "Member of the G20." }
+        - { name: "G7 member", type: boolean, description: "Member of the G7." }
+        - { name: "ASEAN member", type: boolean, description: "Member of ASEAN." }

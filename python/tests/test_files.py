@@ -151,3 +151,28 @@ def test_schema_errors_are_reported(tmp_path):
     pkg = yaml.safe_load(yaml.safe_dump(PACKAGE))
     del pkg["resources"][0]["path"]
     assert any("Data Package schema" in p for p in validate([write(tmp_path, pkg)]))
+
+
+def test_csv_without_a_header(con, tmp_path):
+    """`dialect` (Data Package's own field): no header row, so the fields name the columns in file order; a comment
+    character skips lines, like the end-of-file byte (0x1A) that ends OFAC's lists."""
+    url = "https://example.test/list.csv"
+    res = {"name": "list", "path": url, "format": "csv", "dialect": {"header": False, "commentChar": "\x1a"},
+           "schema": {"missingValues": ["-0-"], "fields": [{"name": "id", "type": "integer"}, {"name": "name", "type": "string"}]}}
+    pkg = {**PACKAGE, "resources": [res], "opendata": {"maintainers": ["someone"], "tests": [{"stream": "list"}]}}
+    path = write(tmp_path, pkg)
+    assert validate([path]) == []
+    csv = tmp_path / "list.csv"
+    csv.write_bytes(b'36,"A, LTD."\r\n173,-0-\r\n\x1a')
+    con.execute(compile_recipe(load_recipe(path))[0].sql.replace(url, str(csv)))
+    assert con.execute("FROM demo_list()").fetchall() == [(36, "A, LTD."), (173, None)]
+
+
+@pytest.mark.parametrize("dialect, fmt, message", [
+    ({"delimiter": ";"}, "csv", "dialect.delimiter is not supported"),
+    ({"header": False}, "parquet", "dialect applies to csv"),
+])
+def test_unsupported_dialect_is_refused(tmp_path, dialect, fmt, message):
+    res = {**PACKAGE["resources"][0], "format": fmt, "dialect": dialect}
+    with pytest.raises(CompileError, match=message):
+        compile_recipe(load_recipe(write(tmp_path, {**PACKAGE, "resources": [res]})))

@@ -1,0 +1,65 @@
+# Epoch AI's Frontier Data Centers hub: two CSV files, replaced as the hub is updated.
+$schema: https://datapackage.org/profiles/2.0/datapackage.json
+name: epoch
+title: "Epoch AI data centers"
+description: "The largest AI data centers: power, computing capacity, cost and owners, now and over time, estimated by Epoch AI from satellite images, permits and company statements."
+homepage: https://epoch.ai/data/ai-data-centers
+keywords: [energy, data-centers, artificial-intelligence]
+licenses:
+  - { name: CC-BY-4.0, title: "CC BY 4.0" }
+sources:
+  - { title: "Epoch AI, AI data centers", path: "https://epoch.ai/data/ai-data-centers" }
+opendata:
+  field_guide: https://epoch.ai/data/data-centers-documentation
+  maintainers: [am2222]
+  tests:
+    - stream: data_centers
+      min_rows: 50
+      columns: {"Name": "VARCHAR", "Current power (MW)": "DOUBLE", "Country": "VARCHAR"}
+    - stream: data_center_timelines
+      min_rows: 300
+      columns: {"Data center": "VARCHAR", "Date": "DATE", "Power (MW)": "DOUBLE"}
+resources:
+  - name: data_centers
+    title: "Frontier AI data centers"
+    description: "One row per data center. Epoch AI marks how sure it is of a name with a tag such as #confident."
+    path: https://epoch.ai/data/data_centers/data_centers.csv
+    format: csv
+    schema:
+      fields:
+        - { name: "Name", type: string, description: "Name of the data center." }
+        - { name: "Current H100 equivalents", type: number, description: "Computing capacity today, as a number of NVIDIA H100 chips of the same performance." }
+        - { name: "Current power (MW)", type: number, description: "Facility power capacity today, MW." }
+        - { name: "Current total capital cost (2025 USD billions)", type: number, description: "Capital cost so far, billions of 2025 US dollars." }
+        - { name: "Owner", type: string, description: "Who owns the data center." }
+        - { name: "Users", type: string, description: "Who uses its computing capacity." }
+        - { name: "Project", type: string, description: "Project the data center belongs to." }
+        - { name: "Current chip types", type: string, description: "AI chips in operation today." }
+        - { name: "All chip types", type: string, description: "AI chips in operation or planned." }
+        - { name: "Investors", type: string, description: "Who finances it." }
+        - { name: "Construction companies", type: string, description: "Who builds it." }
+        - { name: "Energy companies", type: string, description: "Who supplies its power or power equipment." }
+        - { name: "Country", type: string, description: "Country." }
+        - { name: "Address", type: string, description: "Street address or location." }
+        - { name: "Selected Sources", type: string, description: "Sources, as Markdown links." }
+        - { name: "Calculations sheet", type: string, description: "Link to the calculations behind the estimates." }
+  - name: data_center_timelines
+    title: "Frontier AI data centers: build-out over time"
+    description: "One row per data center and date with a change in construction or capacity. Dates in the future are planned."
+    path: https://epoch.ai/data/data_centers/data_center_timelines.csv
+    format: csv
+    schema:
+      fields:
+        - { name: "Data center", type: string, description: "Name of the data center (Name of epoch_data_centers)." }
+        - { name: "Date", type: date, description: "Date of the observation, or of the planned stage." }
+        - { name: "Construction status", type: string, description: "What is built or under way at that date." }
+        - { name: "Buildings operational", type: number, description: "Buildings in operation." }
+        - { name: "IT power (MW)", type: number, description: "Power capacity of the computing equipment, MW." }
+        - { name: "Power (MW)", type: number, description: "Facility power capacity, cooling and other overheads included, MW." }
+        - { name: "H100 equivalents", type: number, description: "Computing capacity, as a number of NVIDIA H100 chips of the same performance." }
+        - { name: "Performance (8-bit OP/s)", type: number, description: "Computing capacity, 8-bit operations per second." }
+        - { name: "Total capital cost (2025 USD billions)", type: number, description: "Capital cost up to that date, billions of 2025 US dollars." }
+        - { name: "Compute cost (2025 USD billions)", type: number, description: "Part of the capital cost spent on computing equipment." }
+        - { name: "Construction cost (2025 USD billions)", type: number, description: "Part of the capital cost spent on construction." }
+        - { name: "Annual operating cost (2025 USD billions)", type: number, description: "Operating cost per year, billions of 2025 US dollars." }
+        - { name: "Water use (MGD)", type: number, description: "Water use, million US gallons a day." }
