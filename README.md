@@ -136,12 +136,11 @@ uv run opendata build && uv run pytest && uv run pytest -m live -k <id>
 `opendata build` checks every recipe against its format's own JSON Schema ([spec/](spec/): Airbyte
 CDK 7.49.0 and Data Package 2.0), then compiles each stream or resource into a `CREATE MACRO … AS TABLE`:
 
-- An API recipe becomes a recursive CTE with one row per page, so each HTTP request is made exactly once.
+- An API recipe becomes a query over its pages, which the extension fetches a few at a time, stopping early for a `LIMIT`.
 - A file recipe becomes a `read_parquet`/`read_csv` over https URLs. Its bbox argument filters on the
   GeoParquet bbox column, so Parquet skips row groups outside it.
 
-The macros are written to a C++ header the extension embeds; their requests go through
-`opendata_http_get` (DuckDB's HTTP stack). `opendata docs` also publishes them per runtime, for
+The macros are written to a C++ header the extension embeds; their requests go through DuckDB's HTTP stack. `opendata docs` also publishes them per runtime, for
 `opendata_update()`.
 
 The compiler supports a subset of Airbyte's components ([spec/SUBSET.md](spec/SUBSET.md)) and refuses

@@ -47,10 +47,10 @@ namespace duckdb {
 // with opendata_update() (see OPENDATA_RUNTIME).
 
 // What recipe SQL may call. 1: opendata_http_get(url). 2: opendata_http_get(url, headers) and opendata_http(...).
-// 3: opendata_bbox(geometry).
+// 3: opendata_bbox(geometry). 4: _opendata_pages(...), the only way a recipe fetches since.
 // Raise it when recipe SQL needs something new from C++; the published recipe files are built per runtime, so an
 // older extension keeps receiving every recipe it can run.
-static constexpr int32_t OPENDATA_RUNTIME = 3;
+static constexpr int32_t OPENDATA_RUNTIME = 4;
 // Marks the macros opendata created: opendata_load replaces only these, never a function of DuckDB or another extension
 static constexpr const char *OPENDATA_MARK = "opendata recipe";
 static constexpr const char *DEFAULT_RECIPES_URL = "https://am2222.github.io/duckdb-opendata/recipes/";
@@ -431,6 +431,216 @@ static void BboxFunction(DataChunk &args, ExpressionState &, Vector &result) {
 	});
 }
 
+// ---------------------------------------------------------------- _opendata_pages
+//
+// _opendata_pages(url, headers, token, by_page, start, send_first, page_size, records, masked, ahead): the pages of an
+// API recipe, one row each, in order. It is an in-out function, so the arguments may come from a subquery, a LATERAL
+// join or a bound parameter, like the recipe macros' own.
+//   token       the query parameter that asks for a page; NULL: the URL is the only page
+//   by_page     the token counts pages (PageIncrement); else it counts records (OffsetIncrement)
+//   start       the first page's token, sent on the first request only with send_first
+//   page_size   a page with fewer records is the last one
+//   records     the path of the records in a page, e.g. ['result', 'records']; [] for the whole body
+//   masked      query parameters that carry a credential: errors show their value as ***
+//   ahead       at most this many requests at once. The first page is fetched alone, then 2, 4, ... so a LIMIT met by
+//               the first page costs one request
+// An HTTP error is an error when its page is reached: a page read ahead past the last one is dropped, whatever it was.
+
+// how a page is fetched ahead: on its own thread, or, in the browser (DuckDB-WASM, where a build may have no threads
+// and requests go through the page's own fetch), when it is read, one page at a time
+#ifdef __EMSCRIPTEN__
+static constexpr auto PAGE_FETCH = std::launch::deferred;
+#else
+static constexpr auto PAGE_FETCH = std::launch::async;
+#endif
+
+struct RecipePage {
+	HttpResult response;
+	bool json = false;
+	int64_t records = 0;
+};
+
+struct RecipePagesState : public LocalTableFunctionState {
+	// the input row being read: its arguments
+	idx_t row = 0;
+	bool started = false;
+	string url;
+	HeaderList headers;
+	bool paged = false;
+	string token;
+	bool by_page = false;
+	bool send_first = false;
+	int64_t page_size = 0;
+	vector<string> records;
+	vector<string> masked;
+	idx_t ahead = 1;
+	// and where it is
+	std::deque<std::pair<string, std::future<RecipePage>>> pending; // (url, page), in order
+	int64_t next = 0;                                               // the token of the next page to ask for
+	int64_t current = 0;                                            // the token of the next page to return
+	bool first = true;                                              // the next page to ask for is the first
+	bool returned = false;
+	idx_t depth = 1;
+};
+
+static RecipePage FetchRecipePage(ClientContext &context, const string &url, const HeaderList &headers,
+                                  const vector<string> &records) {
+	RecipePage page;
+	page.response = HttpRequest(context, "GET", url, headers);
+	if (page.response.status < 200 || page.response.status > 299) {
+		return page;
+	}
+	// what DuckDB's JSON functions accept, since they read the page next
+	auto flags = JSONReadFlags::ALLOW_INF_AND_NAN | JSONReadFlags::ALLOW_TRAILING_COMMAS | JSONReadFlags::BIGNUM_AS_RAW;
+	JSONParseError error;
+	auto doc = JSONDocument::TryParse(page.response.body.data(), page.response.body.size(), error, flags);
+	if (!doc) {
+		return page;
+	}
+	page.json = true;
+	auto value = doc->GetRoot();
+	for (auto &key : records) {
+		if (!value.IsValid() || !value.IsObject()) {
+			return page;
+		}
+		value = value.GetMember(key);
+	}
+	if (value.IsValid() && value.IsArray()) {
+		value.IterateArray([&](JSONValue) { page.records++; });
+	}
+	return page;
+}
+
+// the URL an error shows: a credential sent as a query parameter is masked
+static string MaskedUrl(string url, const vector<string> &masked) {
+	for (auto &name : masked) {
+		duckdb_re2::RE2::GlobalReplace(&url, "([?&]" + duckdb_re2::RE2::QuoteMeta(name) + "=)[^&]*", "\\1***");
+	}
+	return url;
+}
+
+// the start of a body, for an error message: 300 characters, cut between characters
+static string ErrorExcerpt(const string &body) {
+	auto size = MinValue<idx_t>(body.size(), 300);
+	while (size > 0 && size < body.size() && (body[size] & 0xC0) == 0x80) {
+		size--;
+	}
+	return body.substr(0, size);
+}
+
+static void CheckRecipePage(const RecipePage &page, const string &url, const vector<string> &masked) {
+	auto &response = page.response;
+	if (response.status < 200 || response.status > 299) {
+		auto status = response.status < 0 ? string("no response") : "HTTP " + std::to_string(response.status);
+		throw InvalidInputException("opendata: %s %s from %s: %s", status, response.reason, MaskedUrl(url, masked),
+		                            ErrorExcerpt(response.body));
+	}
+	if (!page.json) {
+		throw InvalidInputException("opendata: %s did not answer JSON: %s", MaskedUrl(url, masked),
+		                            ErrorExcerpt(response.body));
+	}
+}
+
+static vector<string> StringList(const Value &value) {
+	vector<string> result;
+	if (!value.IsNull()) {
+		for (auto &child : ListValue::GetChildren(value)) {
+			result.push_back(child.ToString());
+		}
+	}
+	return result;
+}
+
+static void StartRecipePages(RecipePagesState &state, DataChunk &input) {
+	auto argument = [&](idx_t column) {
+		return input.data[column].GetValue(state.row);
+	};
+	auto url = argument(0);
+	if (url.IsNull()) {
+		throw InvalidInputException("opendata: a required argument is NULL");
+	}
+	state.url = url.ToString();
+	state.headers = argument(1).IsNull() ? HeaderList() : ReadHeaders(input.data[1], state.row);
+	auto token = argument(2);
+	state.paged = !token.IsNull();
+	state.token = state.paged ? token.ToString() : string();
+	state.by_page = argument(3).GetValue<bool>();
+	state.next = argument(4).GetValue<int64_t>();
+	state.current = state.next;
+	state.send_first = argument(5).GetValue<bool>();
+	auto page_size = argument(6);
+	state.page_size = page_size.IsNull() ? 0 : page_size.GetValue<int64_t>();
+	if (state.paged && state.page_size < 1) {
+		throw InvalidInputException("opendata: page_size must be at least 1");
+	}
+	state.records = StringList(argument(7));
+	state.masked = StringList(argument(8));
+	state.ahead = MaxValue<idx_t>(1, NumericCast<idx_t>(argument(9).GetValue<int64_t>()));
+	state.pending.clear();
+	state.first = true;
+	state.returned = false;
+	state.depth = 1;
+	state.started = true;
+}
+
+static unique_ptr<FunctionData> RecipePagesBind(ClientContext &context, TableFunctionBindInput &,
+                                                vector<LogicalType> &types, vector<Identifier> &names) {
+	ExtensionHelper::TryAutoLoadExtension(context, "httpfs");
+	types.push_back(LogicalType::JSON());
+	names.push_back(Identifier("body"));
+	return make_uniq<TableFunctionData>();
+}
+
+static unique_ptr<LocalTableFunctionState> RecipePagesInit(ExecutionContext &, TableFunctionInitInput &,
+                                                           GlobalTableFunctionState *) {
+	return make_uniq<RecipePagesState>();
+}
+
+static OperatorResultType RecipePagesFunction(ExecutionContext &execution, TableFunctionInput &data, DataChunk &input,
+                                              DataChunk &output) {
+	auto &state = data.local_state->Cast<RecipePagesState>();
+	auto &context = execution.client;
+	if (!state.started) {
+		if (state.row >= input.size()) {
+			state.row = 0;
+			return OperatorResultType::NEED_MORE_INPUT;
+		}
+		StartRecipePages(state, input);
+	}
+	if (state.returned) {
+		state.depth = MinValue<idx_t>(state.depth * 2, state.ahead); // asked for more: read further ahead
+	}
+	while (state.pending.size() < state.depth && (state.paged || state.first)) {
+		auto url = state.url;
+		if (state.paged && (!state.first || state.send_first)) {
+			url += (StringUtil::Contains(url, "?") ? "&" : "?") + state.token + "=" + std::to_string(state.next);
+		}
+		state.pending.emplace_back(url, std::async(PAGE_FETCH, [&context, &state, url]() {
+			                           return FetchRecipePage(context, url, state.headers, state.records);
+		                           }));
+		state.first = false;
+		state.next += state.by_page ? 1 : state.page_size;
+	}
+	auto url = std::move(state.pending.front().first);
+	auto page = state.pending.front().second.get();
+	state.pending.pop_front();
+	CheckRecipePage(page, url, state.masked);
+	state.returned = true;
+	state.current += state.by_page ? 1 : page.records;
+	if (!state.paged || page.records < state.page_size) {
+		state.pending.clear(); // the last page: the ones read ahead are past the end
+		state.started = false;
+		state.row++;
+	} else if (!state.by_page && page.records > state.page_size) {
+		// the server sent more than it was asked for: the next page starts after what it sent
+		state.pending.clear();
+		state.next = state.current;
+	}
+	output.data[0].Append(Value(std::move(page.response.body)));
+	output.SetChildCardinality(1); // DuckDB sizes the input columns it passes through itself
+	return OperatorResultType::HAVE_MORE_OUTPUT;
+}
+
 // ---------------------------------------------------------------- opendata_arcgis
 //
 // opendata_arcgis(url, bbox := 'w,s,e,n', where := '...', max_features := n): any ArcGIS FeatureServer or
@@ -704,14 +914,6 @@ struct ArcgisPagesState : public GlobalTableFunctionState {
 	}
 };
 
-// how a page is fetched ahead: on its own thread, or, in the browser (DuckDB-WASM, where a build may have no threads
-// and requests go through the page's own fetch), when it is read, one page at a time
-#ifdef __EMSCRIPTEN__
-static constexpr auto ARCGIS_FETCH = std::launch::deferred;
-#else
-static constexpr auto ARCGIS_FETCH = std::launch::async;
-#endif
-
 static ArcgisPage ArcgisFetchPage(ClientContext &context, const string &url, int64_t requested) {
 	auto response = HttpRequest(context, "GET", url, HeaderList());
 	if (response.status != 200) {
@@ -778,7 +980,7 @@ static void ArcgisPagesFunction(ClientContext &context, TableFunctionInput &inpu
 			                     data.oid + " <= " + std::to_string(last)) +
 			           data.params;
 			state.pending.push_back(
-			    std::async(ARCGIS_FETCH, [&context, url]() { return ArcgisFetchPage(context, url, -1); }));
+			    std::async(PAGE_FETCH, [&context, url]() { return ArcgisFetchPage(context, url, -1); }));
 			state.next_offset++;
 		}
 	} else {
@@ -789,7 +991,7 @@ static void ArcgisPagesFunction(ClientContext &context, TableFunctionInput &inpu
 			           "&resultOffset=" + std::to_string(state.next_offset) +
 			           "&resultRecordCount=" + std::to_string(count);
 			state.pending.push_back(
-			    std::async(ARCGIS_FETCH, [&context, url, count]() { return ArcgisFetchPage(context, url, count); }));
+			    std::async(PAGE_FETCH, [&context, url, count]() { return ArcgisFetchPage(context, url, count); }));
 			state.next_offset += count;
 		}
 	}
@@ -1346,6 +1548,14 @@ static void LoadInternal(ExtensionLoader &loader) {
 	loader.RegisterFunction(load);
 	TableFunction update("opendata_update", {}, LoadFunction, UpdateBind, LoadInit);
 	loader.RegisterFunction(update);
+	TableFunction recipe_pages("_opendata_pages",
+	                           {LogicalType::VARCHAR, LogicalType::MAP(LogicalType::VARCHAR, LogicalType::VARCHAR),
+	                            LogicalType::VARCHAR, LogicalType::BOOLEAN, LogicalType::BIGINT, LogicalType::BOOLEAN,
+	                            LogicalType::BIGINT, LogicalType::LIST(LogicalType::VARCHAR),
+	                            LogicalType::LIST(LogicalType::VARCHAR), LogicalType::BIGINT},
+	                           nullptr, RecipePagesBind, nullptr, RecipePagesInit);
+	recipe_pages.in_out_function = RecipePagesFunction;
+	loader.RegisterFunction(recipe_pages);
 	TableFunction arcgis("opendata_arcgis", {LogicalType::VARCHAR}, ArcgisFunction, ArcgisBind);
 	arcgis.bind_replace = ArcgisBindReplace;
 	arcgis.GetSignature().WithTypedKwargs("options", [](TypedKwargs &options) {

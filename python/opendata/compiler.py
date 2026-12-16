@@ -9,8 +9,7 @@ Every stream becomes one table macro, `<recipe id>_<stream name>`:
 - each `config[...]` the stream reads becomes a macro parameter: required ones
   are positional, optional ones named with the spec's default (or NULL, which
   drops the request parameter from the URL);
-- pages are fetched in a recursive CTE with the extension's `opendata_http_get`, because
-  `read_json` only takes constant URLs and so cannot follow pagination;
+- the extension's `_opendata_pages` fetches the pages, one row each, and the macro turns them into records;
 - columns come from the stream's inline JSON schema.
 """
 
@@ -43,9 +42,12 @@ class CompileError(ValueError):
 
 # What compiled SQL may call in the extension, the extension's OPENDATA_RUNTIME (src/opendata_extension.cpp):
 # 1: opendata_http_get(url); 2: opendata_http_get(url, headers) and opendata_http(method, url, headers, body);
-# 3: opendata_bbox(geometry), so a bbox argument can be a GEOMETRY (an older extension takes only text).
-# A recipe file is published per runtime (recipes-r<N>.sql), holding the streams that runtime can run.
-RUNTIME = 3
+# 3: opendata_bbox(geometry), so a bbox argument can be a GEOMETRY;
+# 4: _opendata_pages(...), which fetches every API recipe's pages.
+# A recipe file is published per runtime (recipes-r<N>.sql), holding the streams that runtime can run. Extensions
+# before MIN_RUNTIME are frozen: their file only tells them to update.
+RUNTIME = 4
+MIN_RUNTIME = 4
 DOCS_URL = "https://am2222.github.io/duckdb-opendata"
 
 
@@ -78,8 +80,8 @@ class CompiledStream:
     needs_spatial: bool = False
     # how the credential argument is sent: {"param", "into": header | bearer | query, "name", "scope"}
     auth: dict[str, str] | None = None
-    # the extension runtime its SQL needs (see RUNTIME): 2 once it sends headers
-    runtime: int = 1
+    # the extension runtime its SQL needs (see RUNTIME)
+    runtime: int = MIN_RUNTIME
 
 
 @dataclass
@@ -406,7 +408,6 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
     field_path = [str(p) for p in extractor.get("field_path") or []]
     if any("*" in p or "{{" in p for p in field_path):
         raise CompileError(f"{where}: wildcards/interpolation in field_path are not supported")
-    records_path = _json_path(field_path)
     flatten = []
     for tr in stream.get("transformations") or []:
         _check_type(tr, ("DpathFlattenFields",), f"{where} transformations")
@@ -463,18 +464,31 @@ def compile_stream(recipe: Recipe, raw_stream: dict[str, Any]) -> CompiledStream
         page_size_sql=page_size_sql,
         page_size_param=page_size_param,
         page_token_param=page_token_param,
-        records_path=records_path,
+        field_path=field_path,
         columns=columns,
         fail_keys=fail_keys,
         headers=headers,
         secret_query=secret_query,
+        ahead=1 if auth_info else READ_AHEAD,
     )
     needs_spatial = any(c.type == "GEOMETRY" for c in columns)
     if auth_info:  # an HTTP secret applies to URLs under its scope: the API's scheme and host
         m = re.match(r"https?://[^/]+/", (url.parts[0][1] if url.parts and url.parts[0][0] == "lit" else "") + "/")
         auth_info["scope"] = m.group(0) if m else ""
-    return CompiledStream(macro, recipe.id, name, title, params, columns, sql, needs_spatial, auth_info,
-                          runtime=2 if headers else 1)
+    return CompiledStream(macro, recipe.id, name, title, params, columns, sql, needs_spatial, auth_info)
+
+
+# how many pages a recipe reads at once, at most. A recipe with a credential reads one at a time: such APIs have
+# quotas (Road511's free plan answers 20 requests a minute)
+READ_AHEAD = 8
+
+
+def _sql_bool(value: bool) -> str:
+    return "true" if value else "false"
+
+
+def _sql_list(values: list[str]) -> str:
+    return f"[{', '.join(_sql_str(v) for v in values)}]::VARCHAR[]"
 
 
 def _param_sql(p: Param) -> str:
@@ -493,7 +507,7 @@ def _param_sql(p: Param) -> str:
 
 
 def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, page_size_sql, page_size_param,
-                  page_token_param, records_path, columns, fail_keys, headers=(), secret_query=()) -> str:
+                  page_token_param, field_path, columns, fail_keys, headers=(), secret_query=(), ahead=1) -> str:
     merged: list[tuple[str, str]] = []
     for kind, q in query_parts:  # adjacent literals become one string
         if kind == "lit" and merged and merged[-1][0] == "lit":
@@ -504,17 +518,12 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
     if page_size_param:
         base_query.append(f"'&{page_size_param}=' || {page_size_sql}::VARCHAR")
 
-    def url_with(token_sql: str | None) -> str:
-        parts = list(base_query)
-        if token_sql is not None:
-            parts.append(f"'&{page_token_param}=' || ({token_sql})::VARCHAR")
-        if not parts:
-            return url_sql
-        q = " || ".join(parts)
-        # first '&' becomes '?' (or stays '&' when the URL already has a query string)
-        return f"_opendata_url({url_sql}, {q})"
-
-    n_records = f"json_array_length(_opendata_text(_resp)::JSON, {records_path})"
+    url = f"_opendata_url({url_sql}, {' || '.join(base_query)})" if base_query else url_sql
+    # argument checks (JSON Schema minimum/maximum/enum) run before the first request
+    if arg_checks:
+        whens = " ".join(f"WHEN {c} THEN error({_sql_str(m)})" for c, m in arg_checks)
+        url = f"CASE {whens} ELSE {url} END"
+    records_path = _json_path(field_path)
     checks = "".join(
         f"WHEN json_exists(_body, {_json_path(key.split('.'))}) "
         f"THEN error({_sql_str('opendata ' + macro + ': ' + msg + ': ')} || left((_body->{_json_path(key.split('.'))})::VARCHAR, 300))\n         "
@@ -522,53 +531,33 @@ def _render_macro(*, macro, params, arg_checks, url_sql, query_parts, strategy, 
     )
     cols, values = _one_parse(columns)
 
-    # One row per page. Each row's _resp is materialised by the recursive CTE, so every request is
-    # sent exactly once (a macro argument or subquery referenced twice would send it twice).
-    if strategy is None:
-        first_token, init_token, next_token = None, "0", None
-    elif strategy["type"] == "OffsetIncrement":
-        first_token = "0" if strategy.get("inject_on_first_request") else None
-        init_token, next_token = "0", f"_token + {n_records}"
-    else:  # PageIncrement
-        start = int(strategy.get("start_from_page", 0))
-        first_token = str(start) if strategy.get("inject_on_first_request") else None
-        init_token, next_token = str(start), "_token + 1"
-
-    # argument checks (JSON Schema minimum/maximum/enum) run before the first request
-    first_url = url_with(first_token)
-    if arg_checks:
-        whens = " ".join(f"WHEN {c} THEN error({_sql_str(m)})" for c, m in arg_checks)
-        first_url = f"CASE {whens} ELSE {first_url} END"
     if headers:  # a header whose value is NULL (an argument left out) is not sent
         entries = ", ".join(f"{{'k': {_sql_str(k)}, 'v': ({v})::VARCHAR}}" for k, v in headers)
-        fetch = f"_opendata_fetch_with(_url, map_from_entries(list_filter([{entries}], lambda e: e.v IS NOT NULL)))"
+        headers_sql = f"map_from_entries(list_filter([{entries}], lambda e: e.v IS NOT NULL))"
     else:
-        fetch = "_opendata_fetch(_url)"
-    # errors quote the URL: a credential sent as a query parameter is masked there
-    shown_url = "_url"
-    for name in secret_query:
-        shown_url = f"regexp_replace({shown_url}, {_sql_str('([?&]' + re.escape(quote(name, safe='')) + '=)[^&]*')}, '\\1***', 'g')"
-    pages = (
-        f"SELECT 0 AS _page, {init_token}::BIGINT AS _token, _url, {fetch} AS _resp\n"
-        f"  FROM (SELECT {first_url} AS _url)"
-    )
-    if next_token is not None:  # a full page asks for the next one; a short page ends paging
-        pages += (
-            f"\n  UNION ALL\n"
-            f"  SELECT _page, _token, _url, {fetch} FROM (\n"
-            f"    SELECT _page + 1 AS _page, {next_token} AS _token, {url_with(next_token)} AS _url FROM _pages\n"
-            f"    WHERE _opendata_ok(_resp) AND {n_records} >= {page_size_sql} AND {n_records} > 0\n  )"
-        )
+        headers_sql = "NULL"
+    # how to page (see _opendata_pages in src/opendata_extension.cpp)
+    if strategy is None:
+        token, by_page, start, page_size = "NULL", False, 0, "NULL"
+    else:
+        token, page_size = _sql_str(page_token_param), page_size_sql
+        by_page = strategy["type"] == "PageIncrement"
+        start = int(strategy.get("start_from_page", 0)) if by_page else 0
+    send_first = bool(strategy and strategy.get("inject_on_first_request"))
+    # the arguments are passed as they are, not from a subquery beside the function: that is planned as a join, which
+    # reads every page before the first row
+    pages = (f"_opendata_pages(\n    {url},\n    {headers_sql}::MAP(VARCHAR, VARCHAR), {token}, {_sql_bool(by_page)}, {start}, "
+             f"{_sql_bool(send_first)}, {page_size}::BIGINT, {_sql_list(field_path)}, "
+             f"{_sql_list([quote(n, safe='') for n in secret_query])}, {ahead})")
     unnest_records = (
         f"CASE {checks}WHEN json_type(_body, {records_path}) = 'ARRAY' "
         f"THEN from_json(_body->{records_path}, '[\"JSON\"]') ELSE [_body->{records_path}] END"
     )
     return (
         f"CREATE OR REPLACE MACRO {macro}({', '.join(_param_sql(p) for p in params)}) AS TABLE\n"
-        f"WITH RECURSIVE _pages AS (\n  {pages}\n),\n"
-        # each page's body, or an error naming the HTTP failure
-        f"_bodies AS MATERIALIZED (SELECT _opendata_body(_resp, {shown_url}) AS _body FROM _pages),\n"
-        f"_records AS (SELECT unnest({unnest_records}) AS _r FROM _bodies){values}\n"
+        # NOT MATERIALIZED: rows leave as each page arrives, so a LIMIT stops the paging
+        f"WITH _records AS NOT MATERIALIZED (\n  SELECT unnest({unnest_records}) AS _r\n"
+        f"  FROM {pages} AS _pages(_body)\n){values}\n"
         f"SELECT\n  {cols}\nFROM {'_values' if values else '_records'};\n"
     )
 
@@ -604,22 +593,10 @@ def _one_parse(columns: list[Column]) -> tuple[str, str]:
     )
     if not lists:
         return cols, ""
-    return cols, f",\n_values AS (SELECT _r, {', '.join(lists)} FROM _records)"
+    return cols, f",\n_values AS NOT MATERIALIZED (SELECT _r, {', '.join(lists)} FROM _records)"
 
 
 # ---------------------------------------------------------------- runtime helpers + bundle
-
-
-# How the extension fetches a URL and reads the response: DuckDB's own HTTP client (httpfs settings, secrets, proxy,
-# allowed_directories). `_opendata_fetch` must be called once per request (in a CTE column); the accessors only read
-# the STRUCT(status INTEGER, reason VARCHAR, body VARCHAR) it returned.
-HTTP = {
-    "fetch": "opendata_http_get(url)",
-    "fetch_headers": "opendata_http_get(url, headers)",
-    "status": "r.status",
-    "reason": "coalesce(r.reason, '')",
-    "text": "r.body",
-}
 
 
 # A bbox argument is 'west,south,east,north' text or a GEOMETRY in EPSG:4326 / OGC:CRS84 (or without a CRS),
@@ -628,42 +605,25 @@ _BBOX_TYPES = "('GEOMETRY', 'GEOMETRY(''OGC:CRS84'')', 'GEOMETRY(''EPSG:4326'')'
 _BBOX_CRS_ERROR = "error('opendata: a bbox geometry must be in EPSG:4326 (got ' || typeof(b) || '): ST_Transform it first')"
 
 
-def bbox_sql(runtime: int = RUNTIME) -> str:
+def bbox_sql() -> str:
     """_opendata_bbox(b): a bbox argument as the 'west,south,east,north' text a source is sent."""
-    if runtime >= 3:
-        extent = "opendata_bbox(b::GEOMETRY)"
-    else:
-        extent = "error('opendata: this extension takes bbox as text: west,south,east,north. Update it to pass a GEOMETRY')"
     return ("CREATE OR REPLACE MACRO _opendata_bbox(b) AS\n"
             "  CASE WHEN b IS NULL THEN NULL\n"
             "       WHEN typeof(b) NOT LIKE 'GEOMETRY%' THEN b::VARCHAR\n"
             f"       WHEN typeof(b) NOT IN {_BBOX_TYPES} THEN {_BBOX_CRS_ERROR}\n"
-            f"       ELSE {extent} END;")
+            "       ELSE opendata_bbox(b::GEOMETRY) END;")
 
 
-def runtime_sql(runtime: int = RUNTIME) -> str:
-    """Helper macros every recipe macro uses, for an extension of `runtime`."""
-    b = HTTP
-    out = [
+def runtime_sql() -> str:
+    """Helper macros the recipe macros use."""
+    return "\n".join([
         "-- runtime helpers",
         "CREATE OR REPLACE MACRO _opendata_url(base, query) AS\n"
         "  CASE WHEN query = '' THEN base\n"
         "       WHEN contains(base, '?') THEN base || query\n"
         "       ELSE base || '?' || substr(query, 2) END;",
-        f"CREATE OR REPLACE MACRO _opendata_fetch(url) AS {b['fetch']};",
-        f"CREATE OR REPLACE MACRO _opendata_fetch_with(url, headers) AS {b['fetch_headers']};",
-        f"CREATE OR REPLACE MACRO _opendata_status(r) AS {b['status']};",
-        f"CREATE OR REPLACE MACRO _opendata_text(r) AS {b['text']};",
-        f"CREATE OR REPLACE MACRO _opendata_reason(r) AS {b['reason']};",
-        "CREATE OR REPLACE MACRO _opendata_ok(r) AS _opendata_status(r) BETWEEN 200 AND 299;",
-        bbox_sql(runtime),
-        "CREATE OR REPLACE MACRO _opendata_body(r, url) AS\n"
-        "  CASE WHEN _opendata_ok(r) THEN _opendata_text(r)::JSON\n"
-        "       ELSE error('opendata: ' || CASE WHEN _opendata_status(r) < 0 THEN 'no response'\n"
-        "                  ELSE 'HTTP ' || _opendata_status(r) END || ' ' || _opendata_reason(r)\n"
-        "                  || ' from ' || url || ': ' || left(coalesce(_opendata_text(r), ''), 300)) END;",
-    ]
-    return "\n".join(out) + "\n"
+        bbox_sql(),
+    ]) + "\n"
 
 
 def function_name(recipe: Recipe, stream: str, where: str = "") -> str:
@@ -1010,17 +970,22 @@ def build_bundle(recipe_paths: list[Path], runtime: int | None = None) -> str:
     if runtime is not None:
         compiled = [c for c in compiled if c.runtime <= runtime]
     body = "\n".join(f"-- {c.macro}: {c.title} ({c.recipe_id})\n{c.sql}" for c in compiled)
-    macros = (runtime_sql(RUNTIME if runtime is None else runtime) + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
+    macros = (runtime_sql() + "\n" + body + "\n" + _catalog_sql(recipes, compiled) + "\n" + _describe_sql(compiled)
               + "\n" + _search_sql(recipes, compiled) + "\n" + _catalog_search_sql())
     if runtime is None:  # embedded in the extension, which loads spatial itself when a function needs it
         return macros
     # a file for opendata_load
-    needs = max([1] + [c.runtime for c in compiled])
-    if runtime >= 3 and "_opendata_bbox(" in body:  # its helper calls opendata_bbox
-        needs = max(needs, 3)
+    needs = max([MIN_RUNTIME] + [c.runtime for c in compiled])
     return (f"-- opendata-runtime: {needs}\n"
             "-- opendata recipes for the extension: CALL opendata_update(), or CALL opendata_load('<this url>').\n"
             "-- Generated by `opendata docs` from recipes/. Do not edit.\n" + macros)
+
+
+def frozen_bundle() -> str:
+    """The recipe file of an extension older than MIN_RUNTIME: it refuses a file for a newer runtime, says to run
+    UPDATE EXTENSIONS, and keeps the functions it has."""
+    return (f"-- opendata-runtime: {MIN_RUNTIME}\n"
+            "-- Recipes need a newer opendata extension: UPDATE EXTENSIONS (opendata).\n")
 
 
 def macros_header(recipe_paths: list[Path]) -> str:

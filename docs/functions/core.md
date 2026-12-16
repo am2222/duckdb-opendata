@@ -346,5 +346,5 @@ INTEGER opendata_runtime()
 ### Description
 
 What recipe SQL may call in this extension: the recipe file `opendata_update` downloads is the one built
-for this number. 1 in 0.1.0; 2 adds request headers and `opendata_http`.
+for this number. See [which recipes an extension can run](/guide/updating-recipes#which-recipes-an-extension-can-run).
 

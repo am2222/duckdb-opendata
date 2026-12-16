@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from opendata.compiler import (
+    MIN_RUNTIME,
     RUNTIME,
     CompiledStream,
     Param,
@@ -16,6 +17,7 @@ from opendata.compiler import (
     auth_secret_sql,
     auth_summary,
     build_bundle,
+    frozen_bundle,
     example_call,
     compile_recipe,
     load_recipe,
@@ -209,7 +211,8 @@ def build_pages(recipe_paths: list[Path], root: Path) -> dict[str, str]:
     pages["public/llms.txt"] = llms_txt(recipe_paths)
     # what opendata_update() downloads: one file per extension runtime, each with the streams that runtime runs
     for runtime in range(1, RUNTIME + 1):
-        pages[f"public/recipes/recipes-r{runtime}.sql"] = build_bundle(recipe_paths, runtime=runtime)
+        pages[f"public/recipes/recipes-r{runtime}.sql"] = (
+            frozen_bundle() if runtime < MIN_RUNTIME else build_bundle(recipe_paths, runtime=runtime))
     return pages
 
 
