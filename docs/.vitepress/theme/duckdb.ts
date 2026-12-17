@@ -58,6 +58,33 @@ export async function registerFile(name: string, bytes: Uint8Array): Promise<voi
   await database.registerFileBuffer(name, bytes)
 }
 
+/**
+ * Why a query's request failed, when the browser is the reason. DuckDB-WASM can't tell: it reports a response the
+ * browser withheld as "HTTP 404". So ask for the URL in its message again. Failing with CORS but not without it means
+ * the server answers and doesn't let web pages read it; failing both ways means no answer at all.
+ */
+export async function requestProblem(message: string): Promise<{ kind: 'cors' | 'unreachable'; host: string } | null> {
+  if (!/HTTP (HEAD|GET) error on|no response/.test(message)) return null
+  const url = message.match(/https?:\/\/[^\s'"]+/)?.[0].replace(/:$/, '')
+  if (!url) return null
+  // GET, as some servers redirect only that (OFAC's, to a bucket without CORS); stopped once the headers are in
+  const answers = async (mode: RequestMode) => {
+    const stop = new AbortController()
+    const timer = setTimeout(() => stop.abort(), 15000)
+    try {
+      await fetch(url, { mode, cache: 'no-store', signal: stop.signal })
+      return true
+    } catch {
+      return false
+    } finally {
+      clearTimeout(timer)
+      stop.abort()
+    }
+  }
+  if (await answers('cors')) return null // readable from here: the message is right as it is
+  return { kind: (await answers('no-cors')) ? 'cors' : 'unreachable', host: new URL(url).host }
+}
+
 /** Query rows as plain objects: BIGINTs become numbers, and lists and structs JSON text, ready to show. */
 export async function rows(conn: Conn, sql: string): Promise<Record<string, unknown>[]> {
   const plain = (v: unknown): unknown =>

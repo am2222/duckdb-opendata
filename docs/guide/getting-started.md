@@ -94,6 +94,8 @@ A query never comes back empty because a source failed:
   `opendata: HTTP 503 Service Unavailable from <url>`. A source that doesn't answer at all raises
   `opendata: no response <reason> from <url>`; in the browser, that includes a request CORS or a content
   blocker stopped.
+- In the browser (DuckDB-WASM), a file on a server that doesn't let web pages read it (no CORS headers) fails with
+  `HTTP 404 Not Found`, though the file is there. Read that source with DuckDB on your computer.
 - An API that answers HTTP 200 with an error body (ArcGIS does) raises `API error: {...}` with that body.
 - With the extension, an error body that asks to come back later (`{"error": {"code": 429}}`, ArcGIS
   Online's per-minute quota) is retried with DuckDB's back-off first.

@@ -5,7 +5,7 @@
 // fields are known only once it is asked), the call is described first to find its geometry.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useData } from 'vitepress'
-import { duckdb, rows as query } from './duckdb'
+import { duckdb, requestProblem, rows as query } from './duckdb'
 
 const props = defineProps<{
   fn: string
@@ -25,6 +25,7 @@ const { isDark } = useData()
 const state = ref<'idle' | 'running' | 'done' | 'error'>('idle')
 const step = ref('')
 const error = ref('')
+const blocked = ref(false) // the source doesn't let web pages read it: trying again can't help
 const result = shallowRef<Record<string, unknown>[]>([])
 const seconds = ref(0)
 const elapsed = ref(0) // while it runs: some sources take most of a minute to answer
@@ -76,7 +77,13 @@ async function run() {
     await nextTick() // the map's element is rendered once the state is done
     if (geometry.value && mapped.value) await draw()
   } catch (e) {
-    error.value = (e as Error).message
+    const message = (e as Error).message
+    const problem = await requestProblem(message)
+    blocked.value = problem?.kind === 'cors'
+    error.value =
+      problem?.kind === 'cors' ? `${problem.host} doesn't let web pages read its data (CORS), so this sample can't run in the browser. Run the call above in DuckDB on your computer instead.`
+      : problem ? `${problem.host} didn't answer. The server may be down, or a content blocker stopped the request. Try again later, or run the call above in DuckDB on your computer.`
+      : message
     state.value = 'error'
   } finally {
     clearInterval(tick)
@@ -172,7 +179,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="state === 'idle' || state === 'running' || state === 'error'" class="panel" :class="{ tall: geometry }">
       <p class="what">Runs the call above in your browser with DuckDB-WASM and shows up to {{ LIMIT }} rows{{ geometry ? ' on a map' : '' }}.</p>
-      <button type="button" class="run" :disabled="state === 'running'" @click="run">
+      <button v-if="!blocked" type="button" class="run" :disabled="state === 'running'" @click="run">
         {{ state === 'running' ? `${step}… ${elapsed ? elapsed + ' s' : ''}` : state === 'error' ? 'Try again' : 'Load sample' }}
       </button>
       <p v-if="state === 'idle'" class="cost">Downloads about 7 MB the first time, then queries {{ source ?? `${fn}'s source` }} directly.</p>
