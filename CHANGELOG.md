@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/am2222/duckdb-opendata/compare/v0.2.2...v0.3.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** fetch recipe pages incrementally
+
+### Features
+
+* **api:** fetch recipe pages incrementally ([c79ea78](https://github.com/am2222/duckdb-opendata/commit/c79ea78fe661606a734d4cb787f7d26a961ff5ed))
+* **compiler:** handle null records as empty results in generated macros ([8b3117a](https://github.com/am2222/duckdb-opendata/commit/8b3117ad066e94c2659447ef0cfab617ddccc2ff))
+* **files:** support headerless CSVs and comment characters ([8b3117a](https://github.com/am2222/duckdb-opendata/commit/8b3117ad066e94c2659447ef0cfab617ddccc2ff))
+
+
+### Bug Fixes
+
+* **docs:** quote column names that require it in query examples ([8b3117a](https://github.com/am2222/duckdb-opendata/commit/8b3117ad066e94c2659447ef0cfab617ddccc2ff))
+
 ## [0.2.2](https://github.com/am2222/duckdb-opendata/compare/v0.2.1...v0.2.2) (2026-12-08)
 
 
