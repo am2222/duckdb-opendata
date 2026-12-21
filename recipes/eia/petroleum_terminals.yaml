@@ -28,7 +28,7 @@ metadata:
           petroleum_terminals: 0
     streams:
       petroleum_terminals:
-        title: U.S. petroleum product terminals
+        title: Petroleum_Terminals
         function: eia_petroleum_terminals
     tests:
     - stream: petroleum_terminals
