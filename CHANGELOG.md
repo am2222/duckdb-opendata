@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/am2222/duckdb-opendata/compare/v0.3.0...v0.3.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **docs:** explain CORS failures in browser samples ([#47](https://github.com/am2222/duckdb-opendata/issues/47)) ([93743b0](https://github.com/am2222/duckdb-opendata/commit/93743b051e54051a48c5b6dd2446907cf2beb493))
+
 ## [0.3.0](https://github.com/am2222/duckdb-opendata/compare/v0.2.2...v0.3.0) (2026-12-16)
 
 
