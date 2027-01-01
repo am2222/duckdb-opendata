@@ -64,8 +64,8 @@ GROUP BY ALL ORDER BY polygons DESC;
 
 ## Join sources
 
-Results are ordinary tables with `GEOMETRY` columns in EPSG:4326, so sources join with each other and
-with your data:
+Results are ordinary tables with `GEOMETRY` columns, in EPSG:4326 unless the column's type names another CRS, so sources
+join with each other and with your data:
 
 ```sql
 -- the largest hospitals in Jackson, MS, and their census tracts: a Parquet file joined with an API
@@ -85,6 +85,16 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
 ```
 
 `ST_Intersects` needs the spatial extension (`INSTALL spatial; LOAD spatial;`).
+
+TIGER/Line (`tiger_*`) is in EPSG:4269, so transform it first. Its larger layers have one file per state: filter on
+`state`, and only that state's file is read.
+
+```sql
+SELECT h.NAME AS hospital, p.NAMELSAD AS place
+FROM hifld_hospitals('-90.25,32.28,-90.15,32.36') h
+JOIN (SELECT NAMELSAD, ST_Transform(geometry, 'EPSG:4326', always_xy := true) AS geometry
+      FROM tiger_place() WHERE state = '28') p ON ST_Intersects(h.geometry, p.geometry);
+```
 
 ## When something fails
 

@@ -97,7 +97,8 @@ ORDER BY h.BEDS DESC NULLS LAST LIMIT 3;
 - An API that needs a key reads it from a DuckDB secret, so it never appears in a query, or from an
   `api_key := ...` argument ([API Keys](https://am2222.github.io/duckdb-opendata/guide/api-keys)):
   `CREATE SECRET road511 (TYPE http, EXTRA_HTTP_HEADERS MAP {'X-API-Key': '...'}, SCOPE 'https://api.road511.com/')`.
-- Geometry columns are `GEOMETRY` in EPSG:4326.
+- Geometry columns are `GEOMETRY` in EPSG:4326, unless the column's type names another CRS: a file recipe keeps the
+  file's own (`tiger_*` is in EPSG:4269). Joining two fails with an error until you `ST_Transform` one.
 - Results are ordinary tables: `CREATE TABLE hospitals AS FROM hifld_hospitals()`.
 
 New and fixed recipes reach an installed extension without a new release: `CALL opendata_update();`
@@ -112,6 +113,7 @@ From Python it is the same SQL after `LOAD opendata`.
 | `usgs_earthquakes(starttime, ...)` | USGS earthquake catalog |
 | `fema_flood_zones(bbox, ...)` | FEMA National Flood Hazard Layer |
 | `census_tracts(bbox, ...)`, `census_block_groups(bbox, ...)` | Census TIGERweb |
+| `tiger_county`, `tiger_tract`, `tiger_place`, `tiger_cd`, `tiger_zcta520` and 34 more (all `bbox := NULL`) | Census TIGER/Line 2026, every layer with a file for the country or per state (GeoParquet) |
 | `usfws_wetlands(bbox, ...)` | USFWS National Wetlands Inventory |
 | `usfws_critical_habitat_final_critical_habitat_features(bbox, ...)`, `..._proposed_...` | USFWS Critical Habitat (generated) |
 | `road511_events(...)`, `road511_features(feature_type, ...)` | Road511 traffic events and road features (needs an API key) |
