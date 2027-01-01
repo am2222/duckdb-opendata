@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/am2222/duckdb-opendata/compare/v0.3.1...v0.3.2) (2027-01-01)
+
+
+### Features
+
+* **tiger:** add Census TIGER/Line 2026 recipes ([#50](https://github.com/am2222/duckdb-opendata/issues/50)) ([a1bb159](https://github.com/am2222/duckdb-opendata/commit/a1bb159902f59723606c072b035be5d73a90a6d6))
+
 ## [0.3.1](https://github.com/am2222/duckdb-opendata/compare/v0.3.0...v0.3.1) (2026-12-21)
 
 
